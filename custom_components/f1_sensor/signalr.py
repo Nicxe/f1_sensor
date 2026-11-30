@@ -40,6 +40,7 @@ def timing_source_payload(
     """Preserve timing and lifecycle provenance without changing provider objects."""
     if stream not in OBSERVATION_STREAMS | {
         "Heartbeat",
+        "LapCount",
         "SessionStatus",
         "SessionData",
     } or not isinstance(payload, dict):
