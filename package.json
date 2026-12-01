@@ -60,7 +60,7 @@
     "@semantic-release/release-notes-generator": "^14.1.1",
     "conventional-changelog-conventionalcommits": "^9.3.1",
     "patch-package": "^8.0.0",
-    "semantic-release": "^25.0.5"
+    "semantic-release": "^26.0.1"
   },
   "browserslist": {
     "production": [
