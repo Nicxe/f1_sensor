@@ -53,6 +53,7 @@ class LiveDelayCalibrationManager:
         self._reference_unsub: Callable[[], None] | None = None
         self._formation_unsub: Callable[[], None] | None = None
         self._lapcount_unsub: Callable[[], None] | None = None
+        self._lap_sync_baseline: int | None = None
         self._recorded_lap: int | None = None
         self._recorded_lap_utc = None
         self._state = self._initial_state()
@@ -93,10 +94,7 @@ class LiveDelayCalibrationManager:
             with suppress(Exception):
                 self._formation_unsub()
             self._formation_unsub = None
-        if self._lapcount_unsub:
-            with suppress(Exception):
-                self._lapcount_unsub()
-            self._lapcount_unsub = None
+        self._remove_lapcount_listener()
 
     async def async_prepare(self, *, source: str = "button") -> dict[str, Any]:
         """Arm calibration and wait for session start."""
@@ -454,6 +452,7 @@ class LiveDelayCalibrationManager:
             _LOGGER.debug("Failed to subscribe to LapCount for lap sync")
 
     def _remove_lapcount_listener(self) -> None:
+        self._lap_sync_baseline = None
         if self._lapcount_unsub is None:
             return
         with suppress(Exception):
@@ -476,7 +475,18 @@ class LiveDelayCalibrationManager:
             current_lap = int(current_lap)
         except (ValueError, TypeError):
             return
-        completed_lap = max(0, current_lap - 1)
+        if current_lap < 1:
+            return
+
+        # LiveBus can replay a cached count when subscribing. A reconnect
+        # snapshot also establishes the current lap without timing a crossing.
+        if self._lap_sync_baseline is None or msg.get("_f1_snapshot") is True:
+            self._lap_sync_baseline = current_lap
+            return
+        if current_lap <= self._lap_sync_baseline:
+            return
+
+        completed_lap = current_lap - 1
         now = dt_util.utcnow()
         self._recorded_lap = completed_lap
         self._recorded_lap_utc = now

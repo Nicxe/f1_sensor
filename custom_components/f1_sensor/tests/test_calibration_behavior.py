@@ -17,6 +17,7 @@ from custom_components.f1_sensor.const import (
     LIVE_DELAY_REFERENCE_SESSION,
 )
 from custom_components.f1_sensor.replay_mode import ReplayState
+from custom_components.f1_sensor.signalr import LiveBus
 
 
 class _Bus:
@@ -203,13 +204,16 @@ async def test_lap_sync_validation_tick_and_timeout_notifications(hass) -> None:
         manager._handle_lapcount_message(payload)  # type: ignore[arg-type]
         assert manager.snapshot()["mode"] == "waiting"
     manager._handle_lapcount_message({"LapCount": "1"})
+    assert manager.snapshot()["mode"] == "waiting"
+
+    manager._handle_lapcount_message({"LapCount": "2"})
     running = manager.snapshot()
     assert running["mode"] == "running"
-    assert running["recorded_lap"] == 0
-    assert running["message"].startswith("Lap 0 completed")
+    assert running["recorded_lap"] == 1
+    assert running["message"].startswith("Lap 1 completed")
 
     await manager.async_cancel(source="timeout")
-    assert "Lap 0 was recorded" in manager._notify_user.call_args.args[1]
+    assert "Lap 1 was recorded" in manager._notify_user.call_args.args[1]
     manager._recorded_lap = None
     manager._reference = LIVE_DELAY_REFERENCE_FORMATION
     manager._state["mode"] = "running"
@@ -217,6 +221,49 @@ async def test_lap_sync_validation_tick_and_timeout_notifications(hass) -> None:
     assert manager._notify_user.call_args.args[1] == (
         "Calibration timed out without changing the delay."
     )
+
+
+async def test_lap_sync_measures_from_next_completed_lap(hass, monkeypatch) -> None:
+    now = datetime(2026, 9, 1, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr(calibration.dt_util, "utcnow", lambda: now)
+    bus = LiveBus(hass, Mock())
+    manager, controller = _manager(hass, bus=bus)
+    manager._handle_reference_update(LIVE_DELAY_REFERENCE_LAP_SYNC)
+
+    try:
+        bus.inject_message("LapCount", {"CurrentLap": 23})
+        assert (await manager.async_prepare())["mode"] == "waiting"
+        assert manager.snapshot()["started_at"] is None
+
+        now += timedelta(seconds=5)
+        with pytest.raises(RuntimeError, match="not running"):
+            await manager.async_complete()
+        controller.async_set_delay.assert_not_awaited()
+
+        bus.inject_message("LapCount", {"CurrentLap": 22})
+        bus.inject_message("LapCount", {"CurrentLap": 23})
+        assert manager.snapshot()["mode"] == "waiting"
+
+        now += timedelta(seconds=20)
+        bus.inject_message("LapCount", {"CurrentLap": 24})
+        running = manager.snapshot()
+        assert running["mode"] == "running"
+        assert running["recorded_lap"] == 23
+        assert running["started_at"] == now.isoformat()
+
+        now += timedelta(seconds=45)
+        completed = await manager.async_complete()
+        controller.async_set_delay.assert_awaited_once_with(45, source="calibration")
+        assert completed["last_result"]["seconds"] == 45
+
+        assert (await manager.async_prepare())["mode"] == "waiting"
+        bus._process_payload({"R": {"LapCount": {"CurrentLap": 25}}})
+        bus.inject_message("LapCount", {"CurrentLap": 25})
+        assert manager.snapshot()["mode"] == "waiting"
+        bus.inject_message("LapCount", {"CurrentLap": 26})
+        assert manager.snapshot()["recorded_lap"] == 25
+    finally:
+        await manager.async_close()
 
 
 async def test_replay_blocks_calibration_and_invalid_completion(hass) -> None:
