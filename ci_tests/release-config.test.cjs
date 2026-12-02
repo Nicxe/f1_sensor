@@ -2,12 +2,24 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {createRequire} = require('node:module');
 const config = require('../release.config.cjs');
 
 test('always creates drafts for manual publication in the GitHub web interface', () => {
   const github = config.plugins.find(plugin => Array.isArray(plugin)
     && plugin[0] === '@semantic-release/github');
   assert.equal(github[1].draftRelease, true);
+});
+
+test('disables the unused npm publishing plugin', () => {
+  const configuredPlugins = config.plugins.map(plugin => Array.isArray(plugin) ? plugin[0] : plugin);
+  assert.ok(!configuredPlugins.includes('@semantic-release/npm'));
+
+  const requireFromSemanticRelease = createRequire(require.resolve('semantic-release'));
+  assert.throws(
+    () => requireFromSemanticRelease('@semantic-release/npm'),
+    /npm package publishing is disabled for F1 Sensor releases/
+  );
 });
 
 test('does not release the known internal-only fixes again', () => {
