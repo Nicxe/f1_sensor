@@ -1,0 +1,7 @@
+{
+  "name": "@semantic-release/npm",
+  "version": "13.2.0",
+  "private": true,
+  "description": "Local substitute for the unused npm publishing plugin in F1 Sensor's GitHub release pipeline",
+  "main": "index.cjs"
+}
