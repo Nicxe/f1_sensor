@@ -6,12 +6,12 @@
         "data": {
           "sensor_name": "Apparaatnaam",
           "enabled_sensors": "Ingeschakelde sensoren",
-          "operation_mode": "Operation mode",
-          "replay_file": "Replay dump path",
+          "operation_mode": "Werkingsmodus",
+          "replay_file": "Pad naar replay-dump",
           "race_week_start_day": "Eerste dag van de raceweek",
-          "live_timing_auth_header": "Manual backup: F1TV authorization value",
+          "live_timing_auth_header": "Handmatige back-up: F1TV-autorisatiewaarde",
           "start_f1tv_pairing": "Aangeraden: verbind F1TV via de token helper",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Meegeleverde dashboardkaarten installeren",
           "install_legacy_cards": "Oudere dashboardkaarten installeren",
           "enable_race_control": "Inschakelen live F1 API (race controlle/baan/sessie)",
           "clear_live_timing_auth_header": "verwijder F1TV authorizatie waarde"
@@ -23,8 +23,10 @@
           "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
           "race_week_start_day": "Kies of de raceweek start op zaterdag, zondag of maandag.",
           "replay_file": "Locatie waar een opgenomen SignalR dump bestand staat. Alleen nodig in Ontwikkel modus.",
-          "enable_race_control": "Verbindt naar Formule 1 live tijdsmeting via SignalR om live updates te ontvangen. Als dit niet aan staat, worden live sensoren niet aangemaakt."
-        }
+          "enable_race_control": "Verbindt naar Formule 1 live tijdsmeting via SignalR om live updates te ontvangen. Als dit niet aan staat, worden live sensoren niet aangemaakt.",
+          "operation_mode": "Kies Live om te verbinden met Formula 1 SignalR, of Development om een opgeslagen dump lokaal af te spelen."
+        },
+        "description": "De F1 Sensor-kaart haalt zijn gegevens automatisch op. Ingeschakelde sensoren bepalen alleen welke entiteiten in Home Assistant zichtbaar zijn. Houd sensoren aan die door oudere kaarten, templates of automatiseringen worden gebruikt. Live timing en F1TV-toegang volgen hun eigen instellingen."
       },
       "reconfigure": {
         "title": "F1-sensor opnieuw configureren",
@@ -42,23 +44,27 @@
           "enable_race_control": "Schakel live F1 API in"
         },
         "data_description": {
-          "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste a new full Bearer token only as an advanced fallback. Leave blank to keep the current value.",
+          "live_timing_auth_header": "Handmatige back-up als koppelen via Token Helper niet werkt. Plak alleen als geavanceerde terugvaloptie een nieuwe volledige Bearer-token. Laat leeg om de huidige waarde te houden.",
           "clear_live_timing_auth_header": "Remove the saved F1TV authorization value and continue with public live timing only.",
           "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optional; public live timing continues without it.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "install_dashboard_cards": "Registreert de meegeleverde F1 Sensor-kaarten in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Bestaande F1-dashboardkaarten werken dan niet meer nadat je de browser herlaadt.",
           "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
-          "operation_mode": "Kies Live om te verbinden met Formule 1 SignalR, of Development om een een lokale dump af te spelen."
-        }
+          "operation_mode": "Kies Live om te verbinden met Formule 1 SignalR, of Development om een een lokale dump af te spelen.",
+          "replay_file": "Absoluut pad naar een opgenomen SignalR-dumpbestand. Alleen nodig in Development-modus.",
+          "enable_race_control": "Verbindt met Formula 1 Live Timing om live updates te ontvangen. Als dit uit staat, worden deze live sensoren niet aangemaakt.",
+          "race_week_start_day": "Kies of de raceweek op zaterdag, zondag of maandag begint."
+        },
+        "description": "De F1 Sensor-kaart haalt zijn gegevens automatisch op. Ingeschakelde sensoren bepalen alleen welke entiteiten in Home Assistant zichtbaar zijn. Houd sensoren aan die door oudere kaarten, templates of automatiseringen worden gebruikt. Live timing en F1TV-toegang volgen hun eigen instellingen."
       },
       "reauth_confirm": {
-        "title": "Update F1TV live timing authorization",
+        "title": "F1TV-autorisatie voor live timing bijwerken",
         "data": {
-          "live_timing_auth_header": "Manual backup: F1TV authorization value",
-          "clear_live_timing_auth_header": "Clear F1TV authorization value",
-          "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper"
+          "live_timing_auth_header": "Handmatige back-up: F1TV-autorisatiewaarde",
+          "clear_live_timing_auth_header": "F1TV-autorisatiewaarde wissen",
+          "start_f1tv_pairing": "Aanbevolen: F1TV-toegang koppelen met Token Helper"
         },
         "data_description": {
-          "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste a new full Bearer token only as an advanced fallback.",
+          "live_timing_auth_header": "Handmatige back-up als koppelen via Token Helper niet werkt. Plak alleen als geavanceerde terugvaloptie een nieuwe volledige Bearer-token.",
           "clear_live_timing_auth_header": "Remove the saved F1TV authorization value and continue with public live timing only.",
           "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optional; public live timing continues without it."
         }
@@ -66,20 +72,30 @@
       "f1tv_pairing": {
         "title": "Verbindt F1TV access",
         "description": "Use the F1TV Token Helper to send your token to Home Assistant. F1TV access is optional, and this pairing expires at {expires_at}."
+      },
+      "sensor_review": {
+        "title": "Sensorwijzigingen controleren",
+        "description": "Sensoren die uit je vorige selectie zijn gehaald: {removed_sensors}. Oudere kaarten, templates en automatiseringen die deze entiteiten gebruiken, kunnen stoppen met werken. Gewoon uitschakelen in Home Assistant bewaart de registergegevens. Sensoren weghalen via deze selectie van de integratie kan hun registervermeldingen verwijderen; als je ze later opnieuw aanmaakt, kunnen eigen namen en entiteit-ID's veranderen. Je andere instellingen en opgeslagen gegevens blijven behouden.",
+        "data": {
+          "confirm": "Sensorwijzigingen bevestigen"
+        }
       }
     },
     "error": {
-      "replay_required": "Select a replay dump file when Development mode is enabled.",
-      "replay_missing": "Replay dump file not found or unreadable.",
-      "auth_header_required": "Enter the F1TV authorization value or select clear.",
-      "invalid_auth_header": "Enter a valid Bearer token value.",
-      "auth_token_missing_exp": "The token does not include an expiry time.",
-      "auth_token_expired": "The token has expired.",
-      "auth_token_expiring_soon": "The token expires too soon. Generate a new token and try again."
+      "replay_required": "Kies een replay-dumpbestand als Development-modus aan staat.",
+      "replay_missing": "Replay-dumpbestand niet gevonden of niet leesbaar.",
+      "auth_header_required": "Vul de F1TV-autorisatiewaarde in of kies wissen.",
+      "invalid_auth_header": "Vul een geldige Bearer-token in.",
+      "auth_token_missing_exp": "De token bevat geen verlooptijd.",
+      "auth_token_expired": "De token is verlopen.",
+      "auth_token_expiring_soon": "De token verloopt te snel. Maak een nieuwe token aan en probeer het opnieuw.",
+      "invalid_choice": "Kies een geldige configuratie.",
+      "confirmation_required": "Bevestig de gecontroleerde keuzes voordat je opslaat."
     },
     "abort": {
-      "f1tv_pairing_unavailable": "F1TV pairing is not available in this build.",
-      "f1tv_pairing_failed": "F1TV pairing did not complete. Start a new pairing session and try again."
+      "f1tv_pairing_unavailable": "Koppelen met F1TV is niet beschikbaar in deze versie.",
+      "f1tv_pairing_failed": "Koppelen met F1TV is niet gelukt. Start een nieuwe koppelsessie en probeer het opnieuw.",
+      "reconfigure_successful": "F1 Sensor is opnieuw geconfigureerd."
     }
   },
   "entity": {
@@ -130,40 +146,123 @@
         "name": "Track limits"
       },
       "investigations": {
-        "name": "Investigations & penalties"
+        "name": "Onderzoeken en straffen"
       },
       "f1tv_token_status": {
-        "name": "F1TV token status",
+        "name": "Status F1TV-token",
         "state": {
-          "not_configured": "Not configured",
-          "valid": "Valid",
-          "expiring_soon": "Expiring soon",
-          "expired": "Expired",
-          "invalid": "Invalid",
-          "rejected": "Rejected"
+          "not_configured": "Niet ingesteld",
+          "valid": "Geldig",
+          "expiring_soon": "Verloopt binnenkort",
+          "expired": "Verlopen",
+          "invalid": "Ongeldig",
+          "rejected": "Geweigerd"
         }
       },
       "f1tv_token_expires_at": {
-        "name": "F1TV token expires at"
+        "name": "F1TV-token verloopt om"
+      },
+      "track_time": {
+        "name": "Lokale tijd circuit"
+      },
+      "track_weather": {
+        "name": "Weer op het circuit"
+      },
+      "session_rain_risk": {
+        "name": "Regenrisico sessie"
+      },
+      "top_three_p1": {
+        "name": "Top drie (P1)"
+      },
+      "top_three_p2": {
+        "name": "Top drie (P2)"
+      },
+      "top_three_p3": {
+        "name": "Top drie (P3)"
+      },
+      "championship_prediction_drivers": {
+        "name": "Kampioenschapsvoorspelling (coureurs)"
+      },
+      "championship_prediction_teams": {
+        "name": "Kampioenschapsvoorspelling (teams)"
+      },
+      "driver_positions": {
+        "name": "Posities coureurs"
+      },
+      "favorite_driver": {
+        "name": "Favoriete coureur"
+      },
+      "starting_grid": {
+        "name": "Startopstelling"
+      },
+      "straight_mode": {
+        "name": "Straight mode",
+        "state": {
+          "normal_grip": "Normale grip",
+          "low_grip": "Weinig grip",
+          "disabled": "Uitgeschakeld"
+        }
+      },
+      "track_status": {
+        "name": "Baanstatus"
+      },
+      "session_status": {
+        "name": "Sessiestatus"
+      },
+      "session_time_remaining": {
+        "name": "Resterende sessietijd"
+      },
+      "session_time_elapsed": {
+        "name": "Verstreken sessietijd"
+      },
+      "race_time_to_three_hour_limit": {
+        "name": "Tijd tot 3-uurslimiet"
+      },
+      "driver_list": {
+        "name": "Coureurslijst"
+      },
+      "current_tyres": {
+        "name": "Huidige banden"
+      },
+      "tyre_statistics": {
+        "name": "Bandenstatistieken"
+      },
+      "team_radio": {
+        "name": "Teamradio"
+      },
+      "race_lap_count": {
+        "name": "Aantal ronden race"
+      },
+      "driver_points_progression": {
+        "name": "Puntenverloop coureurs"
+      },
+      "constructor_points_progression": {
+        "name": "Puntenverloop constructeurs"
+      },
+      "replay_status": {
+        "name": "Replaystatus"
       }
     },
     "media_player": {
       "replay_player": {
-        "name": "Replay player"
+        "name": "Replayspeler"
       }
     },
     "select": {
       "live_delay_reference": {
-        "name": "Live delay reference"
+        "name": "Referentie live vertraging"
       },
       "replay_year": {
-        "name": "Replay year"
+        "name": "Replayjaar"
       },
       "replay_session": {
-        "name": "Replay session"
+        "name": "Replaysessie"
       },
       "replay_start_reference": {
-        "name": "Replay start reference"
+        "name": "Startreferentie replay"
+      },
+      "favorite_driver": {
+        "name": "Favoriete coureur"
       }
     },
     "binary_sensor": {
@@ -183,12 +282,18 @@
         "name": "Mogelijk incident op de baan"
       },
       "formation_start": {
-        "name": "Formation start"
+        "name": "Formatiestart"
+      },
+      "overtake_mode": {
+        "name": "Overtake mode"
       }
     },
     "switch": {
       "no_spoiler_mode": {
         "name": "Geen-spoilermodus"
+      },
+      "delay_calibration": {
+        "name": "Vertraging kalibreren"
       }
     },
     "weather": {
@@ -198,41 +303,117 @@
     },
     "button": {
       "clear_f1tv_access": {
-        "name": "Clear F1TV access"
+        "name": "F1TV-toegang wissen"
+      },
+      "delay_calibration_match": {
+        "name": "Live vertraging gelijkzetten"
+      },
+      "replay_load": {
+        "name": "Sessie laden"
+      },
+      "replay_play": {
+        "name": "Afspelen"
+      },
+      "replay_pause": {
+        "name": "Pauzeren"
+      },
+      "replay_back_30": {
+        "name": "30 seconden terug"
+      },
+      "replay_forward_30": {
+        "name": "30 seconden vooruit"
+      },
+      "replay_stop": {
+        "name": "Stoppen"
+      },
+      "replay_refresh": {
+        "name": "Sessies vernieuwen"
+      },
+      "jolpica_ua_test": {
+        "name": "Jolpica user-agenttest"
+      },
+      "refresh_f1tv_access": {
+        "name": "F1TV-toegang vernieuwen"
+      }
+    },
+    "number": {
+      "live_delay": {
+        "name": "Live vertraging"
+      }
+    },
+    "calendar": {
+      "season_calendar": {
+        "name": "Seizoenskalender"
       }
     }
   },
   "issues": {
     "f1tv_token_attention_required": {
-      "title": "F1TV live timing token needs attention",
+      "title": "F1TV-token voor live timing vraagt aandacht",
       "fix_flow": {
         "step": {
           "confirm": {
             "data": {
-              "live_timing_auth_header": "F1TV authorization value",
-              "clear_live_timing_auth_header": "Clear F1TV authorization value"
+              "live_timing_auth_header": "F1TV-autorisatiewaarde",
+              "clear_live_timing_auth_header": "F1TV-autorisatiewaarde wissen",
+              "start_f1tv_pairing": "Aanbevolen: F1TV-toegang koppelen met Token Helper"
             },
             "data_description": {
-              "live_timing_auth_header": "Paste a new Bearer token value from the F1TV Token Helper for F1TV access.",
-              "clear_live_timing_auth_header": "Remove the saved F1TV token and continue with public live timing only."
+              "live_timing_auth_header": "Plak een nieuwe Bearer-token uit de F1TV Token Helper voor F1TV-toegang.",
+              "clear_live_timing_auth_header": "Remove the saved F1TV token and continue with public live timing only.",
+              "start_f1tv_pairing": "Aanbevolen route. Start een kortlopende koppelsessie en stuur de token vanuit de browserextensie, zonder hem handmatig te kopiëren."
             },
             "description": "The saved F1TV token for {name} needs attention. Public live timing continues to work, but F1TV live data will not be used until the token is replaced.",
-            "title": "Update F1TV live timing token"
+            "title": "F1TV-token voor live timing bijwerken"
+          },
+          "f1tv_pairing": {
+            "title": "F1TV-toegang koppelen",
+            "description": "Gebruik de F1TV Token Helper om je Formula 1-account te koppelen. Een gratis account is genoeg voor Replay-modus; extra live gegevens hangen af van de rechten van je account en de beschikbaarheid van de sessie. Openbare live timing werkt ook zonder token. Deze koppeling verloopt om {expires_at}."
           }
         }
       }
+    },
+    "stale_live_data_card_resources": {
+      "description": "Home Assistant heeft nog verouderde Lovelace-resources voor de oude losse F1-kaart ({stale_resource_count} gevonden). Die kunnen dubbele kaarten veroorzaken of F1-kaarten zichtbaar houden nadat de meegeleverde dashboardkaarten zijn uitgeschakeld. Verwijder de oude losse HACS-dashboardrepository en de verouderde Lovelace-resources, herstart daarna Home Assistant of herlaad de Lovelace-resources en ververs de browser volledig.",
+      "title": "Resources van oude losse F1 live-datakaart gevonden"
     }
   },
   "options": {
     "step": {
       "init": {
         "data": {
-          "install_legacy_cards": "Oudere dashboardkaarten installeren"
+          "install_legacy_cards": "Oudere dashboardkaarten installeren",
+          "enabled_sensors": "Ingeschakelde sensoren",
+          "enable_race_control": "Live F1 API inschakelen",
+          "install_dashboard_cards": "Meegeleverde dashboardkaarten installeren",
+          "race_week_start_day": "Eerste dag van de raceweek",
+          "operation_mode": "Werkingsmodus",
+          "replay_file": "Pad naar replay-dump"
         },
         "data_description": {
-          "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt."
+          "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
+          "enable_race_control": "Verbind alleen met Formula 1 Live Timing als live functies zijn ingeschakeld.",
+          "install_dashboard_cards": "Registreert de meegeleverde F1 Sensor-kaarten in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Bestaande F1-dashboardkaarten werken dan niet meer nadat je de browser herlaadt.",
+          "race_week_start_day": "Kies of de raceweek op zaterdag, zondag of maandag begint.",
+          "operation_mode": "Kies Live of de lokale replay-modus Development.",
+          "replay_file": "Absoluut pad naar een replay-dump, alleen gebruikt in Development-modus."
+        },
+        "title": "Functies van F1 Sensor instellen",
+        "description": "De F1 Sensor-kaart haalt zijn gegevens automatisch op. Ingeschakelde sensoren bepalen alleen welke entiteiten in Home Assistant zichtbaar zijn. Houd sensoren aan die door oudere kaarten, templates of automatiseringen worden gebruikt. Live timing en F1TV-toegang volgen hun eigen instellingen."
+      },
+      "sensor_review": {
+        "title": "Sensorwijzigingen controleren",
+        "description": "Sensoren die uit je vorige selectie zijn gehaald: {removed_sensors}. Oudere kaarten, templates en automatiseringen die deze entiteiten gebruiken, kunnen stoppen met werken. Gewoon uitschakelen in Home Assistant bewaart de registergegevens. Sensoren weghalen via deze selectie van de integratie kan hun registervermeldingen verwijderen; als je ze later opnieuw aanmaakt, kunnen eigen namen en entiteit-ID's veranderen. Je andere instellingen en opgeslagen gegevens blijven behouden.",
+        "data": {
+          "confirm": "Sensorwijzigingen bevestigen"
         }
       }
+    },
+    "error": {
+      "replay_required": "Kies een replay-dumpbestand als Development-modus aan staat.",
+      "replay_missing": "Replay-dumpbestand niet gevonden of niet leesbaar.",
+      "invalid_choice": "Kies een geldige configuratie.",
+      "confirmation_required": "Bevestig de gecontroleerde keuzes voordat je opslaat."
     }
   },
   "device_automation": {
@@ -265,6 +446,30 @@
       "favorite_driver_retired": "Favoriete rijder is uitgeschakeld",
       "live_timing_online": "Live timing is online gekomen",
       "live_timing_offline": "Live timing is offline gegaan"
+    }
+  },
+  "exceptions": {
+    "card_data_notification_title": {
+      "message": "F1 Sensor: automatische kaartgegevens"
+    },
+    "card_data_notification": {
+      "message": "{name} levert nu automatisch gegevens aan de F1 Sensor-kaart. Je bestaande sensoren, instellingen en automatiseringen blijven werken. Je kunt desgewenst minder sensoren in Home Assistant tonen via [F1 Sensor-instellingen]({integration_url}) → Configureren. Houd sensoren aan die door oudere kaarten, templates of automatiseringen worden gebruikt. Je hoeft niets in te stellen. Je kunt dit bericht sluiten; het komt niet terug na een herstart of herlaad."
+    }
+  },
+  "services": {
+    "clear_race_control_log": {
+      "name": "Race Control-log wissen",
+      "description": "Wis opgeslagen Race Control-berichten voor één F1 Sensor-installatie. Geef een sensorentiteit of een configuratie-item op.",
+      "fields": {
+        "entity_id": {
+          "name": "Race Control-entiteit",
+          "description": "Race Control-sensor van deze installatie. Laat leeg als je entry_id gebruikt."
+        },
+        "entry_id": {
+          "name": "F1 Sensor-configuratie-item",
+          "description": "Gebruik dit in plaats van entity_id als er geen Race Control-sensor zichtbaar is. Geef één van beide op."
+        }
+      }
     }
   }
 }
