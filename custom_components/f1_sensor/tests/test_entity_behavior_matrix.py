@@ -41,6 +41,43 @@ class _Aux(F1AuxEntity):
     _attr_translation_key = "track_status"
 
 
+def test_observation_availability_follows_evidence_and_transport(hass) -> None:
+    from custom_components.f1_sensor.entity import F1LiveObservationEntity
+
+    class Observation(F1LiveObservationEntity, _Base):
+        pass
+
+    coordinator = SimpleNamespace(available=False)
+    entity = Observation(coordinator)
+    entity.hass = hass
+    entity._attr_extra_state_attributes = {"last_observation": "old"}
+    tracker = SimpleNamespace(is_live=False, reason="init", is_scheduled_idle=False)
+    bus = SimpleNamespace(last_stream_activity_age=lambda: 91)
+    runtime = hass.data.setdefault(DOMAIN, {})["entry"] = {
+        "live_state": tracker,
+        "live_bus": bus,
+    }
+    assert entity.available is False
+    tracker.is_scheduled_idle = True
+    assert entity.available is True
+    assert entity.extra_state_attributes == {}
+    tracker.is_scheduled_idle = False
+    tracker.is_live = True
+    coordinator.available = True
+    assert entity._live_feed_health is False
+    assert entity.available is False
+    bus.last_stream_activity_age = lambda: 1
+    assert entity.available is True
+    assert entity.extra_state_attributes == {"last_observation": "old"}
+    coordinator.last_update_success = False
+    assert entity.available is False
+    coordinator.last_update_success = True
+    runtime["replay_controller"] = SimpleNamespace(state=ReplayState.PAUSED)
+    bus.last_stream_activity_age = lambda: None
+    assert entity._live_feed_health is None
+    assert entity.available is True
+
+
 def test_entity_naming_invalid_mode_and_fallbacks() -> None:
     register_entry_name_settings(
         "invalid", {"entity_name_mode": "bad", "entity_name_language": "sv_SE"}

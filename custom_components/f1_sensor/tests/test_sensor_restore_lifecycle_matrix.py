@@ -93,9 +93,11 @@ async def test_track_and_session_status_startup_lifecycle(hass) -> None:
     assert session.extra_state_attributes["track_grip"] is None
 
 
-async def test_track_and_session_status_restore_when_payload_missing(hass) -> None:
+async def test_replay_track_and_session_status_restore_when_payload_missing(
+    hass,
+) -> None:
     hass.data.setdefault(DOMAIN, {})["entry"] = {
-        "live_state": SimpleNamespace(is_live=True, reason="live")
+        "live_state": SimpleNamespace(is_live=True, reason="replay")
     }
     track = F1TrackStatusSensor(_coordinator(hass), "track_restore", "entry", "F1")
     _ready(track, hass, "sensor.track_restore")
@@ -131,6 +133,7 @@ async def test_track_and_session_status_restore_when_payload_missing(hass) -> No
 async def test_current_session_restore_and_live_payload_startup(hass) -> None:
     status_coordinator = _coordinator(hass, {"Status": "Inactive"})
     hass.data.setdefault(DOMAIN, {})["entry"] = {
+        "session_info_coordinator": _coordinator(hass, {"Key": 77}),
         "live_state": SimpleNamespace(is_live=True, reason="live"),
         "session_status_coordinator": status_coordinator,
     }
@@ -142,6 +145,7 @@ async def test_current_session_restore_and_live_payload_startup(hass) -> None:
         return_value=SimpleNamespace(
             state="Race",
             attributes={
+                "session_key": 77,
                 "end": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),
                 "meeting_name": "Old GP",
             },
@@ -223,11 +227,12 @@ async def test_race_control_and_team_radio_startup_payloads(hass) -> None:
 async def test_officials_sensors_restore_then_process_live_messages(hass) -> None:
     live_listener = Mock(return_value=Mock())
     hass.data.setdefault(DOMAIN, {})["entry"] = {
+        "session_info_coordinator": _coordinator(hass, {"Key": 77}),
         "live_state": SimpleNamespace(
             is_live=True,
             reason="live",
             add_listener=live_listener,
-        )
+        ),
     }
     limits_coordinator = _coordinator(hass)
     limits_coordinator.data_list = [
@@ -242,6 +247,7 @@ async def test_officials_sensors_restore_then_process_live_messages(hass) -> Non
         return_value=SimpleNamespace(
             state="1",
             attributes={
+                "session_key": 77,
                 "by_driver": {
                     "PIA": {
                         "racing_number": "81",
@@ -250,7 +256,7 @@ async def test_officials_sensors_restore_then_process_live_messages(hass) -> Non
                         "penalty": None,
                         "violations": [],
                     }
-                }
+                },
             },
         )
     )
@@ -273,6 +279,7 @@ async def test_officials_sensors_restore_then_process_live_messages(hass) -> Non
         return_value=SimpleNamespace(
             state="0",
             attributes={
+                "session_key": 77,
                 "noted": [],
                 "under_investigation": [],
                 "no_further_action": [],

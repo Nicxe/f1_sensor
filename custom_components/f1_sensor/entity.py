@@ -21,7 +21,7 @@ from .const import (
     OPERATION_MODE_DEVELOPMENT,
 )
 from .runtime import runtime_from_hass
-from .stream_state import StreamStateMixin
+from .stream_state import StreamStateMixin, has_recent_stream_activity, replay_is_active
 
 _TRANSLATIONS_DIR = Path(__file__).parent / "translations"
 _ENTRY_NAME_SETTINGS: dict[str, tuple[str, str]] = {}
@@ -290,6 +290,74 @@ def is_auth_gated_stream_active(
 def is_no_spoiler_live_state(reason: str | None) -> bool:
     """Return True when live availability changed because No Spoiler Mode is active."""
     return reason == _NO_SPOILER_LIVE_STATE_REASON
+
+
+class F1LiveObservationEntity:
+    """Expose scheduled idle as a missing observation in Home Assistant."""
+
+    @property
+    def _scheduled_idle(self) -> bool:
+        registry = entry_runtime_registry(self.hass, self._entry_id)
+        tracker = registry.get("live_state")
+        return getattr(tracker, "is_scheduled_idle", False) is True
+
+    @property
+    def _live_feed_health(self) -> bool | None:
+        """Return transport health only when live timing is expected."""
+        registry = entry_runtime_registry(self.hass, self._entry_id)
+        tracker = registry.get("live_state")
+        if (
+            getattr(tracker, "is_live", False) is not True
+            or registry.get(CONF_OPERATION_MODE) == OPERATION_MODE_DEVELOPMENT
+            or getattr(tracker, "reason", None) in _REPLAY_ONLY_ACTIVE_REASONS
+            or replay_is_active(registry)
+        ):
+            return None
+        return has_recent_stream_activity(registry.get("live_bus"))
+
+    @property
+    def _live_feed_healthy(self) -> bool:
+        return self._live_feed_health is True
+
+    @property
+    def available(self) -> bool:
+        if (
+            getattr(getattr(self, "coordinator", None), "last_update_success", True)
+            is False
+        ):
+            return False
+        return self._scheduled_idle or (
+            self._live_feed_health is not False and super().available
+        )
+
+    @property
+    def extra_state_attributes(self):
+        if self._scheduled_idle:
+            return {}
+        return super().extra_state_attributes
+
+    def _handle_observation_live_state(self, is_live: bool, reason: str | None) -> None:
+        """Discard the last session's observation before the next window opens."""
+        if self._scheduled_idle and (
+            clear_state := getattr(self, "_clear_state", None)
+        ):
+            clear_state()
+        self._safe_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        registry = entry_runtime_registry(self.hass, self._entry_id)
+        tracker = registry.get("live_state")
+        if tracker is None:
+            return
+        with suppress(AttributeError, RuntimeError):
+            self.async_on_remove(
+                tracker.add_listener(self._handle_observation_live_state)
+            )
+        with suppress(AttributeError, RuntimeError):
+            self.async_on_remove(
+                tracker.add_feed_health_listener(self._safe_write_ha_state)
+            )
 
 
 class F1BaseEntity(StreamStateMixin, CoordinatorEntity):

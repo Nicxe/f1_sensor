@@ -17,6 +17,7 @@ Track limits violations per driver (deletions, warnings, penalties).
 ## State
 
 - Integer: total number of track limit violations (deletions + warnings) in this session.
+- `unknown` during a scheduled break or while waiting for the first live Race Control message.
 
 **Example**
 ```text
