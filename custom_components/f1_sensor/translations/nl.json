@@ -6,25 +6,25 @@
         "data": {
           "sensor_name": "Apparaatnaam",
           "enabled_sensors": "Ingeschakelde sensoren",
-          "operation_mode": "Werkingsmodus",
-          "replay_file": "Pad naar replay-dump",
+          "operation_mode": "Bedrijfsmodus",
+          "replay_file": "Opslaglocatie voor herhaling",
           "race_week_start_day": "Eerste dag van de raceweek",
           "live_timing_auth_header": "Handmatige back-up: F1TV-autorisatiewaarde",
-          "start_f1tv_pairing": "Aangeraden: verbind F1TV via de token helper",
-          "install_dashboard_cards": "Meegeleverde dashboardkaarten installeren",
+          "start_f1tv_pairing": "Aangeraden: Verbind F1TV via de Helper Token",
+          "install_dashboard_cards": "Installeer gebundelde dashboard kaarten",
           "install_legacy_cards": "Oudere dashboardkaarten installeren",
-          "enable_race_control": "Inschakelen live F1 API (race controlle/baan/sessie)",
-          "clear_live_timing_auth_header": "verwijder F1TV authorizatie waarde"
+          "enable_race_control": "Schakel de live F1-API in (Race Control/Circuit/Sessie)",
+          "clear_live_timing_auth_header": "Verwijder F1TV authorizatie waarde"
         },
         "data_description": {
           "live_timing_auth_header": "Handmatige backup als token helper pairing niet werkt. Plak de volledige bearer token uit de F1TV token helper alleen als geavanceerde reserve optie. Laat leeg om de publieke live timing te gebruiken zonder replay mode of gearchiveerde media.",
-          "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optioneel; publieke live tijdsmeting werkt ook zonder.",
+          "start_f1tv_pairing": "Aanbevolen werkwijze. Koppel je Formula 1-account voor de Replay-modus en om gegevens te archiveren. Voor de Replay-modus volstaat een gratis account; of je toegang hebt tot extra livegegevens hangt af van je accountrechten en de beschikbaarheid van de sessie. De openbare live-timing gaat ook zonder dit gewoon door.",
           "install_dashboard_cards": "Make de gebundelde F1 Sensor cards in Home Assistant. Schakel dit uit als je alleen entities en automations gebruikt. Bestaande F1 dashboard cards werken niet meer na een browser reload.",
           "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
           "race_week_start_day": "Kies of de raceweek start op zaterdag, zondag of maandag.",
           "replay_file": "Locatie waar een opgenomen SignalR dump bestand staat. Alleen nodig in Ontwikkel modus.",
           "enable_race_control": "Verbindt naar Formule 1 live tijdsmeting via SignalR om live updates te ontvangen. Als dit niet aan staat, worden live sensoren niet aangemaakt.",
-          "operation_mode": "Kies Live om te verbinden met Formula 1 SignalR, of Development om een opgeslagen dump lokaal af te spelen."
+          "operation_mode": "Kies Live om te verbinden met Formule 1 SignalR, of Ontwikkelaar om lokaal opgeslagen replays te spelen."
         },
         "description": "De F1 Sensor-kaart haalt zijn gegevens automatisch op. Ingeschakelde sensoren bepalen alleen welke entiteiten in Home Assistant zichtbaar zijn. Houd sensoren aan die door oudere kaarten, templates of automatiseringen worden gebruikt. Live timing en F1TV-toegang volgen hun eigen instellingen."
       },
@@ -45,11 +45,11 @@
         },
         "data_description": {
           "live_timing_auth_header": "Handmatige back-up als koppelen via Token Helper niet werkt. Plak alleen als geavanceerde terugvaloptie een nieuwe volledige Bearer-token. Laat leeg om de huidige waarde te houden.",
-          "clear_live_timing_auth_header": "Remove the saved F1TV authorization value and continue with public live timing only.",
-          "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optional; public live timing continues without it.",
+          "clear_live_timing_auth_header": "Verwijder de opgeslagen F1TV-autorisatiewaarde en ga verder met de openbare live-timing. De herhalingsmodus en het mediarchief zijn dan niet beschikbaar.",
+          "start_f1tv_pairing": "Aanbevolen werkwijze. Koppel je Formula 1-account voor de Replay-modus en om gegevens in het archief te plaatsen. Voor de Replay-modus volstaat een gratis account; of je toegang hebt tot extra livegegevens hangt af van je accountrechten en de beschikbaarheid van de sessie. De openbare live-timing gaat ook zonder dit gewoon door.",
           "install_dashboard_cards": "Registreert de meegeleverde F1 Sensor-kaarten in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Bestaande F1-dashboardkaarten werken dan niet meer nadat je de browser herlaadt.",
           "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
-          "operation_mode": "Kies Live om te verbinden met Formule 1 SignalR, of Development om een een lokale dump af te spelen.",
+          "operation_mode": "Kies Live om te verbinden met Formule 1 SignalR, of Development om een lokale dump af te spelen.",
           "replay_file": "Absoluut pad naar een opgenomen SignalR-dumpbestand. Alleen nodig in Development-modus.",
           "enable_race_control": "Verbindt met Formula 1 Live Timing om live updates te ontvangen. Als dit uit staat, worden deze live sensoren niet aangemaakt.",
           "race_week_start_day": "Kies of de raceweek op zaterdag, zondag of maandag begint."
@@ -65,13 +65,13 @@
         },
         "data_description": {
           "live_timing_auth_header": "Handmatige back-up als koppelen via Token Helper niet werkt. Plak alleen als geavanceerde terugvaloptie een nieuwe volledige Bearer-token.",
-          "clear_live_timing_auth_header": "Remove the saved F1TV authorization value and continue with public live timing only.",
-          "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optional; public live timing continues without it."
+          "clear_live_timing_auth_header": "Verwijder de opgeslagen F1TV-autorisatiewaarde en ga verder met de openbare live-timing. De herhalingsmodus en het mediarchief zijn dan niet beschikbaar.",
+          "start_f1tv_pairing": "Aanbevolen werkwijze. Koppel je Formula 1-account voor de Replay-modus en om gegevens in het archief te plaatsen. Voor de Replay-modus volstaat een gratis account; of je toegang hebt tot extra livegegevens hangt af van je accountrechten en de beschikbaarheid van de sessie. De openbare live-timing gaat ook zonder dit gewoon door."
         }
       },
       "f1tv_pairing": {
         "title": "Verbindt F1TV access",
-        "description": "Use the F1TV Token Helper to send your token to Home Assistant. F1TV access is optional, and this pairing expires at {expires_at}."
+        "description": "Gebruik de F1TV Token Helper om je Formule 1-account te koppelen. Voor de Replay-modus volstaat een gratis account; of je toegang hebt tot extra livegegevens hangt af van je accountrechten en de beschikbaarheid van de sessie. De openbare live-timing blijft ook zonder token gewoon doorgaan. Deze koppeling verloopt om {expires_at}."
       },
       "sensor_review": {
         "title": "Sensorwijzigingen controleren",
@@ -131,7 +131,7 @@
         "name": "Rondepositieprogressie"
       },
       "race_control": {
-        "name": "Race control"
+        "name": "Wedstrijdleiding"
       },
       "pitstops": {
         "name": "Pitstops"
@@ -143,7 +143,7 @@
         "name": "Live timing-modus"
       },
       "track_limits": {
-        "name": "Track limits"
+        "name": "Tracklimieten"
       },
       "investigations": {
         "name": "Onderzoeken en straffen"
@@ -196,7 +196,7 @@
         "name": "Startopstelling"
       },
       "straight_mode": {
-        "name": "Straight mode",
+        "name": "Standaardmodus",
         "state": {
           "normal_grip": "Normale grip",
           "low_grip": "Weinig grip",
@@ -270,7 +270,7 @@
         "name": "Raceweek"
       },
       "live_timing_online": {
-        "name": "Live timing online"
+        "name": "Live-timing online"
       },
       "safety_car": {
         "name": "Safety car"
@@ -360,10 +360,10 @@
             },
             "data_description": {
               "live_timing_auth_header": "Plak een nieuwe Bearer-token uit de F1TV Token Helper voor F1TV-toegang.",
-              "clear_live_timing_auth_header": "Remove the saved F1TV token and continue with public live timing only.",
+              "clear_live_timing_auth_header": "Verwijder het opgeslagen F1TV-token en ga verder met de openbare live-timing. De herhalingsmodus en het mediarchief zijn dan niet beschikbaar.",
               "start_f1tv_pairing": "Aanbevolen route. Start een kortlopende koppelsessie en stuur de token vanuit de browserextensie, zonder hem handmatig te kopiëren."
             },
-            "description": "The saved F1TV token for {name} needs attention. Public live timing continues to work, but F1TV live data will not be used until the token is replaced.",
+            "description": "Het opgeslagen F1TV-token voor {name} moet worden aangepakt. De openbare live-timing werkt nog steeds, maar voor de Replay-modus, archiefmedia en extra F1TV-livegegevens is een nieuw token nodig.",
             "title": "F1TV-token voor live timing bijwerken"
           },
           "f1tv_pairing": {
