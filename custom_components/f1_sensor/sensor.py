@@ -58,8 +58,11 @@ from .data_helpers import (
 from .entity import (
     F1AuxEntity,
     F1BaseEntity,
+    F1LiveObservationEntity,
     default_object_id,
     entry_runtime_registry,
+    is_no_spoiler_live_state,
+    is_replay_only_stream_active,
     set_default_entity_id,
 )
 from .favorite_driver import FavoriteDriverController
@@ -67,6 +70,7 @@ from .live_window import _to_utc
 from .race_weather import weather_icon
 from .replay_entities import F1ReplayStatusSensor
 from .runtime import F1ConfigEntry, entry_value
+from .stream_state import replay_is_active
 
 
 class _ReplayOrAuthGatedStreamMixin:
@@ -291,7 +295,7 @@ async def async_setup_entry(
     async_add_entities(sensors, False)
 
 
-class F1FavoriteDriverSensor(F1AuxEntity, SensorEntity):
+class F1FavoriteDriverSensor(F1LiveObservationEntity, F1AuxEntity, SensorEntity):
     """Live position and automation attributes for the selected driver."""
 
     _device_category = "drivers"
@@ -311,6 +315,7 @@ class F1FavoriteDriverSensor(F1AuxEntity, SensorEntity):
         self._unsub = None
 
     async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
         if self._unsub is None:
             self._unsub = self._controller.add_listener(self._handle_update)
 
@@ -321,16 +326,27 @@ class F1FavoriteDriverSensor(F1AuxEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
+        if self._scheduled_idle:
+            return True
+        health = self._live_feed_health
+        if health is False:
+            return False
+        if not self._controller.selected_tla:
+            return True
+        if health is True:
+            return self._controller.coordinator.available
         return self._controller.available
 
     @property
     def native_value(self) -> int | None:
+        if self._scheduled_idle:
+            return None
         snapshot = self._controller.snapshot
         return snapshot.get("position") if snapshot else None
 
     @property
     def extra_state_attributes(self) -> dict:
-        snapshot = self._controller.snapshot or {}
+        snapshot = {} if self._scheduled_idle else self._controller.snapshot or {}
         return {"selected": self._controller.selected_tla, **snapshot}
 
     @callback
@@ -646,7 +662,70 @@ class _PointsProgressionBase(F1BaseEntity, RestoreEntity, SensorEntity):
         return _static_models.PointsProjection._get_sprint_results(self)
 
 
-class _CoordinatorStreamSensorBase(F1BaseEntity, SensorEntity):
+class _LiveObservationSensor(F1LiveObservationEntity, F1BaseEntity):
+    """Expose an empty measurement while the scheduled source is idle."""
+
+    @property
+    def native_value(self):
+        return None if self._scheduled_idle else self._attr_native_value
+
+    @property
+    def _allow_empty_observation(self) -> bool:
+        return self._scheduled_idle or self._live_feed_healthy
+
+    async def _async_get_session_restore(self):
+        """Restore a production observation only with matching session identity."""
+        if self._scheduled_idle:
+            return None
+        last = await self.async_get_last_state()
+        if last is None:
+            return None
+        registry = entry_runtime_registry(self.hass, self._entry_id)
+        tracker = registry.get("live_state")
+        if (
+            registry.get(CONF_OPERATION_MODE) == OPERATION_MODE_DEVELOPMENT
+            or is_replay_only_stream_active(self.hass, self._entry_id)
+            or replay_is_active(registry)
+            or is_no_spoiler_live_state(getattr(tracker, "reason", None))
+        ):
+            return last
+        if not getattr(tracker, "is_live", False):
+            return None
+        info = getattr(registry.get("session_info_coordinator"), "data", None)
+        current_key = info.get("Key") if isinstance(info, dict) else None
+        stored_key = last.attributes.get("session_key")
+        if (
+            current_key
+            and stored_key
+            and str(current_key).strip() == str(stored_key).strip()
+        ):
+            return last
+        return None
+
+    def _clear_delivered_reset(self, empty: bool) -> bool:
+        """Clear the observation when the coordinator delivers a live session reset."""
+        if not empty or self._live_feed_health is None:
+            return False
+        self._clear_state()
+        self._safe_write_ha_state()
+        return True
+
+    def _received_message_reset(self) -> bool:
+        return self._clear_delivered_reset(
+            self.coordinator.data is None
+            and getattr(self.coordinator, "data_list", None) == []
+        )
+
+
+class _RawLiveObservationSensor(_LiveObservationSensor):
+    """Keep the existing raw state representation, including feed timestamps."""
+
+    @property
+    def state(self):
+        return self.native_value
+
+
+class _CoordinatorStreamSensorBase(_RawLiveObservationSensor, SensorEntity):
     """Base class for coordinator-driven live sensors with change detection."""
 
     _device_category = "drivers"
@@ -668,6 +747,11 @@ class _CoordinatorStreamSensorBase(F1BaseEntity, SensorEntity):
         self.async_write_ha_state()
 
     def _handle_coordinator_update(self) -> None:
+        data = self.coordinator.data
+        if self._clear_delivered_reset(
+            isinstance(data, dict) and data.get("drivers") == {}
+        ):
+            return
         return _live_models.CoordinatorStreamProjection.refresh_data(self)
 
     def _notify(self, *args) -> None:
@@ -677,7 +761,7 @@ class _CoordinatorStreamSensorBase(F1BaseEntity, SensorEntity):
         return _live_models.CoordinatorStreamProjection._update_from_coordinator(self)
 
 
-class _ChampionshipPredictionBase(F1BaseEntity, RestoreEntity, SensorEntity):
+class _ChampionshipPredictionBase(_LiveObservationSensor, RestoreEntity, SensorEntity):
     """Base for championship prediction sensors with shared restore logic."""
 
     _device_category = "championship"
@@ -1225,11 +1309,11 @@ class F1ConstructorPointsProgressionSensor(_PointsProgressionBase):
         )
 
 
-class F1TrackWeatherSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1TrackWeatherSensor(_LiveObservationSensor, RestoreEntity, SensorEntity):
     """Sensor for live track weather via WeatherData feed.
 
     State: air temperature (Celsius). Attributes include track temp, humidity, pressure, rainfall,
-    wind speed and direction, with units. Waits for fresh stream data before becoming available.
+    wind speed and direction, with units. A missing measurement has an unknown state.
     """
 
     _device_category = "session"
@@ -1271,7 +1355,9 @@ class F1TrackWeatherSensor(F1BaseEntity, RestoreEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._attr_native_value is not None
+        return super().available and (
+            self._attr_native_value is not None or self._allow_empty_observation
+        )
 
     def _to_float(self, value):
         return _live_models.TrackWeatherModel._to_float(self, value)
@@ -1291,6 +1377,8 @@ class F1TrackWeatherSensor(F1BaseEntity, RestoreEntity, SensorEntity):
     # Use default attributes storage; do not force placeholders
 
     def _handle_coordinator_update(self) -> None:
+        if self._received_message_reset():
+            return
         return _live_models.TrackWeatherModel.refresh_data(self)
 
     def _notify(self, *args) -> None:
@@ -1317,12 +1405,13 @@ class F1TrackWeatherSensor(F1BaseEntity, RestoreEntity, SensorEntity):
                 self.schedule_update_ha_state()
 
 
-class F1TrackStatusSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1TrackStatusSensor(_RawLiveObservationSensor, RestoreEntity, SensorEntity):
     """Track status sensor independent from flag logic."""
 
     _device_category = "session"
 
     _attr_translation_key = "track_status"
+    _attr_extra_state_attributes = {}
 
     def __init__(self, coordinator, unique_id, entry_id, device_name):
         super().__init__(coordinator, unique_id, entry_id, device_name)
@@ -1365,7 +1454,7 @@ class F1TrackStatusSensor(F1BaseEntity, RestoreEntity, SensorEntity):
                 )
         else:
             if self._is_stream_active():
-                last = await self.async_get_last_state()
+                last = await self._async_get_session_restore()
                 if last and last.state not in (None, "unknown", "unavailable"):
                     self._attr_native_value = last.state
                     with suppress(Exception):
@@ -1392,18 +1481,10 @@ class F1TrackStatusSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         return _live_models.TrackStatusModel._extract_current(self)
 
     @property
-    def native_value(self):
-        return _live_models.TrackStatusModel.__dict__["native_value"].fget(self)
-
-    @property
-    def state(self):
-        return _live_models.TrackStatusModel.__dict__["state"].fget(self)
-
-    @property
     def available(self) -> bool:
         if not super().available:
             return False
-        return not self._forced_unavailable
+        return not self._forced_unavailable or self._allow_empty_observation
 
     def _session_is_terminal(self) -> bool:
         return _live_models.TrackStatusModel._session_is_terminal(self)
@@ -1412,22 +1493,18 @@ class F1TrackStatusSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         return _live_models.TrackStatusModel._handle_session_status_update(self)
 
     def _handle_coordinator_update(self) -> None:
+        if self._received_message_reset():
+            return
         return _live_models.TrackStatusModel.refresh_data(self)
 
     def _notify(self, *args) -> None:
         self.async_write_ha_state(*args)
 
-    @property
-    def extra_state_attributes(self):
-        return _live_models.TrackStatusModel.__dict__["extra_state_attributes"].fget(
-            self
-        )
-
     def _clear_state(self) -> None:
         return _live_models.TrackStatusModel._clear_state(self)
 
 
-class F1TopThreePositionSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1TopThreePositionSensor(_RawLiveObservationSensor, RestoreEntity, SensorEntity):
     """Live Top Three sensor for a single position (P1, P2 eller P3).
 
     - State: TLA (t.ex. VER) för vald position när Withheld är False.
@@ -1467,7 +1544,7 @@ class F1TopThreePositionSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self._update_from_coordinator(initial=True)
         if self._attr_native_value is None:
             if self._is_stream_active():
-                last = await self.async_get_last_state()
+                last = await self._async_get_session_restore()
                 if last and last.state not in (None, "unknown", "unavailable"):
                     self._attr_native_value = last.state
                     with suppress(Exception):
@@ -1686,24 +1763,12 @@ class F1TopThreePositionSensor(F1BaseEntity, RestoreEntity, SensorEntity):
             return
         self._update_from_coordinator(initial=False)
 
-    @property
-    def native_value(self):
-        return self._attr_native_value
-
-    @property
-    def state(self):
-        return self._attr_native_value
-
-    @property
-    def extra_state_attributes(self):
-        return self._attr_extra_state_attributes
-
     def _clear_state(self) -> None:
         self._attr_native_value = None
         self._attr_extra_state_attributes = {}
 
 
-class F1SessionStatusSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1SessionStatusSensor(_LiveObservationSensor, RestoreEntity, SensorEntity):
     """Sensor mapping SessionStatus to semantic states for automations."""
 
     _device_category = "session"
@@ -1749,7 +1814,7 @@ class F1SessionStatusSensor(F1BaseEntity, RestoreEntity, SensorEntity):
                 )
         else:
             if self._is_stream_active():
-                last = await self.async_get_last_state()
+                last = await self._async_get_session_restore()
                 if last and last.state not in (None, "unknown", "unavailable"):
                     self._attr_native_value = last.state
                     # Also restore session info attributes
@@ -1809,21 +1874,11 @@ class F1SessionStatusSensor(F1BaseEntity, RestoreEntity, SensorEntity):
     def _notify(self, *args) -> None:
         self.async_write_ha_state(*args)
 
-    @property
-    def native_value(self):
-        return _live_models.SessionStatusModel.__dict__["native_value"].fget(self)
-
-    @property
-    def extra_state_attributes(self):
-        return _live_models.SessionStatusModel.__dict__["extra_state_attributes"].fget(
-            self
-        )
-
     def _clear_state(self) -> None:
         return _live_models.SessionStatusModel._clear_state(self)
 
 
-class F1SessionClockBaseSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1SessionClockBaseSensor(_LiveObservationSensor, RestoreEntity, SensorEntity):
     """Base sensor for derived session clock values."""
 
     _device_category = "session"
@@ -1836,7 +1891,7 @@ class F1SessionClockBaseSensor(F1BaseEntity, RestoreEntity, SensorEntity):
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
-        last = await self.async_get_last_state()
+        last = await self._async_get_session_restore()
         if last and last.state not in (None, "unknown", "unavailable"):
             self._attr_native_value = last.state
             self._attr_extra_state_attributes = dict(
@@ -1867,9 +1922,7 @@ class F1SessionClockBaseSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self._safe_write_ha_state(*args)
 
     @property
-    def available(self) -> bool:
-        if not super().available:
-            return False
+    def _has_current_clock_value(self) -> bool:
         state = self._extract_state()
         if not isinstance(state, dict):
             return False
@@ -1877,14 +1930,22 @@ class F1SessionClockBaseSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         return self._is_value_available(state, value)
 
     @property
+    def available(self) -> bool:
+        return super().available and (
+            self._allow_empty_observation or self._has_current_clock_value
+        )
+
+    @property
     def native_value(self):
-        return _live_models.SessionClockModel.__dict__["native_value"].fget(self)
+        if self._live_feed_healthy and not self._has_current_clock_value:
+            return None
+        return super().native_value
 
     @property
     def extra_state_attributes(self):
-        return _live_models.SessionClockModel.__dict__["extra_state_attributes"].fget(
-            self
-        )
+        if self._live_feed_healthy and not self._has_current_clock_value:
+            return {}
+        return super().extra_state_attributes
 
     def _clear_state(self) -> None:
         return _live_models.SessionClockModel._clear_state(self)
@@ -1952,7 +2013,7 @@ class F1RaceTimeToThreeHourLimitSensor(F1SessionClockBaseSensor):
         return attrs
 
 
-class F1CurrentSessionSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1CurrentSessionSensor(_RawLiveObservationSensor, RestoreEntity, SensorEntity):
     """Live sensor reporting current session label (e.g., Practice 1, Qualifying/Q1, Sprint Qualifying/SQ1, Sprint, Race).
 
     - State: compact label string
@@ -2005,7 +2066,7 @@ class F1CurrentSessionSensor(F1BaseEntity, RestoreEntity, SensorEntity):
 
         # Restore last known state immediately; prevents unknown on restart mid-session
         if self._is_stream_active():
-            last = await self.async_get_last_state()
+            last = await self._async_get_session_restore()
             if last and last.state not in (None, "unknown", "unavailable"):
                 # Restore last attributes as well for better end-detection and UI context
                 attrs = dict(getattr(last, "attributes", {}) or {})
@@ -2100,15 +2161,11 @@ class F1CurrentSessionSensor(F1BaseEntity, RestoreEntity, SensorEntity):
     def _handle_status_update(self) -> None:
         return _live_models.CurrentSessionModel._handle_status_update(self)
 
-    @property
-    def state(self):
-        return _live_models.CurrentSessionModel.__dict__["state"].fget(self)
-
     def _clear_state(self) -> None:
         return _live_models.CurrentSessionModel._clear_state(self)
 
 
-class F1SessionRainRiskSensor(F1BaseEntity, SensorEntity):
+class F1SessionRainRiskSensor(_LiveObservationSensor, SensorEntity):
     """Numeric Race Control assessment for the verified current session."""
 
     _device_category = "officials"
@@ -2118,14 +2175,18 @@ class F1SessionRainRiskSensor(F1BaseEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | float | None:
-        return (self.coordinator.data or {}).get("percentage")
+        return (
+            None
+            if self._scheduled_idle
+            else (self.coordinator.data or {}).get("percentage")
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return dict(self.coordinator.data or {})
+        return {} if self._scheduled_idle else dict(self.coordinator.data or {})
 
 
-class F1RaceControlSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1RaceControlSensor(_RawLiveObservationSensor, RestoreEntity, SensorEntity):
     """Expose the latest Race Control message as an easy-to-use sensor."""
 
     _device_category = "officials"
@@ -2151,7 +2212,7 @@ class F1RaceControlSensor(F1BaseEntity, RestoreEntity, SensorEntity):
             self._apply_payload(payload, force=True)
         else:
             if self._is_stream_active():
-                last = await self.async_get_last_state()
+                last = await self._async_get_session_restore()
                 if last and last.state not in (None, "unknown", "unavailable"):
                     self._attr_native_value = last.state
                     self._attr_extra_state_attributes = dict(
@@ -2191,14 +2252,12 @@ class F1RaceControlSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         return _live_models.RaceControlModel._apply_payload(self, payload, force=force)
 
     def _handle_coordinator_update(self) -> None:
+        if self._received_message_reset():
+            return
         return _live_models.RaceControlModel.refresh_data(self)
 
     def _notify(self, *args) -> None:
         self._safe_write_ha_state(*args)
-
-    @property
-    def state(self):
-        return _live_models.RaceControlModel.__dict__["state"].fget(self)
 
     def _clear_state(self) -> None:
         return _live_models.RaceControlModel._clear_state(self)
@@ -2220,7 +2279,42 @@ _TRACK_LIMITS_PENALTY = re.compile(
 )
 
 
-class F1TrackLimitsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class _RaceControlCountSensor(_RawLiveObservationSensor, RestoreEntity, SensorEntity):
+    """Publish a zero count once the current Race Control feed supplies evidence."""
+
+    _had_messages = False
+
+    @property
+    def _waiting_for_messages(self) -> bool:
+        return self._live_feed_healthy and not getattr(
+            self.coordinator, "data_list", None
+        )
+
+    @property
+    def native_value(self):
+        return None if self._waiting_for_messages else super().native_value
+
+    @property
+    def extra_state_attributes(self):
+        return {} if self._waiting_for_messages else super().extra_state_attributes
+
+    def _handle_observation_live_state(self, is_live: bool, reason: str | None) -> None:
+        if not self._scheduled_idle:
+            self._handle_live_state(is_live, reason)
+        super()._handle_observation_live_state(is_live, reason)
+
+    def _handle_coordinator_update(self) -> None:
+        if self._received_message_reset():
+            self._had_messages = False
+            return
+        self._refresh_counts()
+        has_messages = bool(getattr(self.coordinator, "data_list", None))
+        if has_messages != self._had_messages:
+            self._had_messages = has_messages
+            self._safe_write_ha_state()
+
+
+class F1TrackLimitsSensor(_RaceControlCountSensor):
     """Sensor tracking track limits violations per driver.
 
     State: Total number of track limit violations in this session.
@@ -2242,7 +2336,6 @@ class F1TrackLimitsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self._attr_native_value = 0
         self._by_driver: dict[str, dict] = {}
         self._processed_ids: set[str] = set()
-        self._live_state_unsub = None
         self._attr_extra_state_attributes = {
             "by_driver": {},
             "total_deletions": 0,
@@ -2253,17 +2346,6 @@ class F1TrackLimitsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
-
-        reg = entry_runtime_registry(self.hass, self._entry_id)
-        live_state = reg.get("live_state")
-        if live_state is not None and hasattr(live_state, "add_listener"):
-            try:
-                self._live_state_unsub = live_state.add_listener(
-                    self._handle_live_state
-                )
-                self.async_on_remove(self._live_state_unsub)
-            except Exception:
-                self._live_state_unsub = None
 
         # Restore prior state first, then apply any live messages.
         stream_active = self._is_stream_active()
@@ -2278,7 +2360,7 @@ class F1TrackLimitsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self.async_write_ha_state()
 
     async def _restore_from_last(self) -> None:
-        last = await self.async_get_last_state()
+        last = await self._async_get_session_restore()
         if not last or last.state in (None, "unknown", "unavailable"):
             return
         try:
@@ -2328,15 +2410,11 @@ class F1TrackLimitsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
     def _update_attributes(self) -> None:
         return _live_models.TrackLimitsModel._update_attributes(self)
 
-    def _handle_coordinator_update(self) -> None:
+    def _refresh_counts(self) -> None:
         return _live_models.TrackLimitsModel.refresh_data(self)
 
     def _notify(self, *args) -> None:
         self._safe_write_ha_state(*args)
-
-    @property
-    def state(self):
-        return _live_models.TrackLimitsModel.__dict__["state"].fget(self)
 
     def _clear_state(self) -> None:
         return _live_models.TrackLimitsModel._clear_state(self)
@@ -2402,7 +2480,7 @@ _REASON_PATTERN = re.compile(
 )
 
 
-class F1InvestigationsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1InvestigationsSensor(_RaceControlCountSensor):
     """Sensor tracking current investigations and penalties.
 
     Shows only currently relevant information:
@@ -2437,7 +2515,6 @@ class F1InvestigationsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self._nfi: dict[str, dict] = {}  # Includes nfi_utc for expiry
         self._penalties: list[dict] = []
         self._processed_ids: set[str] = set()
-        self._live_state_unsub = None
         self._session_info_coordinator = None
         self._session_key: str | None = None
         self._session_time: datetime.datetime | None = (
@@ -2477,16 +2554,6 @@ class F1InvestigationsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         await super().async_added_to_hass()
 
         reg = entry_runtime_registry(self.hass, self._entry_id)
-        live_state = reg.get("live_state")
-        if live_state is not None and hasattr(live_state, "add_listener"):
-            try:
-                self._live_state_unsub = live_state.add_listener(
-                    self._handle_live_state
-                )
-                self.async_on_remove(self._live_state_unsub)
-            except Exception:
-                self._live_state_unsub = None
-
         self._session_info_coordinator = reg.get("session_info_coordinator")
         if self._session_info_coordinator is not None and hasattr(
             self._session_info_coordinator, "async_add_listener"
@@ -2513,7 +2580,7 @@ class F1InvestigationsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self.async_write_ha_state()
 
     async def _restore_from_last(self) -> None:
-        last = await self.async_get_last_state()
+        last = await self._async_get_session_restore()
         if not last or last.state in (None, "unknown", "unavailable"):
             return
         attrs = dict(getattr(last, "attributes", {}) or {})
@@ -2616,22 +2683,21 @@ class F1InvestigationsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
     def _update_attributes(self) -> None:
         return _live_models.InvestigationsModel._update_attributes(self)
 
-    def _handle_coordinator_update(self) -> None:
+    def _refresh_counts(self) -> None:
         return _live_models.InvestigationsModel.refresh_data(self)
 
     def _notify(self, *args) -> None:
         self._safe_write_ha_state(*args)
-
-    @property
-    def state(self):
-        return _live_models.InvestigationsModel.__dict__["state"].fget(self)
 
     def _clear_state(self) -> None:
         return _live_models.InvestigationsModel._clear_state(self)
 
 
 class F1TeamRadioSensor(
-    _ReplayOrAuthGatedStreamMixin, F1BaseEntity, RestoreEntity, SensorEntity
+    _ReplayOrAuthGatedStreamMixin,
+    _RawLiveObservationSensor,
+    RestoreEntity,
+    SensorEntity,
 ):
     """Sensor exposing the latest Team Radio clip."""
 
@@ -2695,21 +2761,24 @@ class F1TeamRadioSensor(
         return _live_models.TeamRadioModel._apply_payload(self, payload, force=force)
 
     def _handle_coordinator_update(self) -> None:
+        data = self.coordinator.data
+        if self._clear_delivered_reset(
+            isinstance(data, dict)
+            and data.get("history") == []
+            and not data.get("latest")
+        ):
+            return
         return _live_models.TeamRadioModel.refresh_data(self)
 
     def _notify(self, *args) -> None:
         self._safe_write_ha_state(*args)
-
-    @property
-    def state(self):
-        return _live_models.TeamRadioModel.__dict__["state"].fget(self)
 
     def _clear_state(self) -> None:
         return _live_models.TeamRadioModel._clear_state(self)
 
 
 class F1PitStopsSensor(
-    _ReplayOrAuthGatedStreamMixin, F1BaseEntity, RestoreEntity, SensorEntity
+    _ReplayOrAuthGatedStreamMixin, _LiveObservationSensor, RestoreEntity, SensorEntity
 ):
     """Live pit stops for all cars (aggregated).
 
@@ -2740,7 +2809,7 @@ class F1PitStopsSensor(
             self._apply_payload(init, force=True)
         else:
             if self._is_stream_active():
-                last = await self.async_get_last_state()
+                last = await self._async_get_session_restore()
                 if last and last.state not in (None, "unknown", "unavailable"):
                     try:
                         self._attr_native_value = int(float(str(last.state)))
@@ -2768,8 +2837,17 @@ class F1PitStopsSensor(
         return _live_models.PitStopsModel._parse_last_reset(value)
 
     @property
+    def native_value(self):
+        if self._live_feed_healthy and not (
+            self._attr_extra_state_attributes.get("last_update")
+            or self._attr_extra_state_attributes.get("cars")
+        ):
+            return None
+        return super().native_value
+
+    @property
     def last_reset(self) -> datetime.datetime | None:
-        return _live_models.PitStopsModel.__dict__["last_reset"].fget(self)
+        return None if self._scheduled_idle else self._last_reset
 
     def _handle_coordinator_update(self) -> None:
         return _live_models.PitStopsModel.refresh_data(self)
@@ -2778,6 +2856,7 @@ class F1PitStopsSensor(
         self._safe_write_ha_state(*args)
 
     def _clear_state(self) -> None:
+        self._last_reset = None
         return _live_models.PitStopsModel._clear_state(self)
 
 
@@ -2813,7 +2892,7 @@ class F1ChampionshipPredictionTeamsSensor(_ChampionshipPredictionBase):
         )
 
 
-class F1RaceLapCountSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1RaceLapCountSensor(_LiveObservationSensor, RestoreEntity, SensorEntity):
     """Live race lap count based on LapCount coordinator.
 
     - State: current lap (int)
@@ -2846,7 +2925,7 @@ class F1RaceLapCountSensor(F1BaseEntity, RestoreEntity, SensorEntity):
                 )
         else:
             if self._is_stream_active():
-                last = await self.async_get_last_state()
+                last = await self._async_get_session_restore()
                 if last and last.state not in (None, "unknown", "unavailable"):
                     self._attr_native_value = self._to_int(last.state)
                     attrs = dict(getattr(last, "attributes", {}) or {})
@@ -2965,6 +3044,8 @@ class F1RaceLapCountSensor(F1BaseEntity, RestoreEntity, SensorEntity):
                 self.schedule_update_ha_state()
 
     def _handle_coordinator_update(self) -> None:
+        if self._received_message_reset():
+            return
         return _live_models.LapCountModel.refresh_data(self)
 
     def _notify(self, *args) -> None:
@@ -3151,10 +3232,6 @@ class F1CurrentTyresSensor(_CoordinatorStreamSensorBase):
     def _clear_state(self) -> None:
         return _live_models.CurrentTyresModel._clear_state(self)
 
-    @property
-    def state(self):
-        return _live_models.CurrentTyresModel.__dict__["state"].fget(self)
-
 
 class F1TyreStatisticsSensor(_CoordinatorStreamSensorBase):
     """Live sensor exposing aggregated tyre statistics per compound.
@@ -3206,10 +3283,6 @@ class F1TyreStatisticsSensor(_CoordinatorStreamSensorBase):
 
     def _clear_state(self) -> None:
         return _live_models.TyreStatisticsModel._clear_state(self)
-
-    @property
-    def state(self):
-        return _live_models.TyreStatisticsModel.__dict__["state"].fget(self)
 
 
 class F1StartingGridSensor(F1BaseEntity, RestoreEntity, SensorEntity):
@@ -3300,7 +3373,7 @@ class F1StartingGridSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         )
 
 
-class F1DriverPositionsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
+class F1DriverPositionsSensor(_RawLiveObservationSensor, RestoreEntity, SensorEntity):
     """Live sensor tracking driver positions and lap times.
 
     - State: current lap number (leader's lap)
@@ -3416,7 +3489,7 @@ class F1DriverPositionsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
 
     async def _restore_state(self) -> None:
         """Restore state from Home Assistant's state history."""
-        last = await self.async_get_last_state()
+        last = await self._async_get_session_restore()
         if not last or last.state in (None, "unknown", "unavailable"):
             return
         try:
@@ -3435,6 +3508,11 @@ class F1DriverPositionsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
             )
 
     def _handle_coordinator_update(self) -> None:
+        data = self.coordinator.data
+        if self._clear_delivered_reset(
+            isinstance(data, dict) and data.get("drivers") == {}
+        ):
+            return
         prev_state = self._attr_native_value
         prev_attrs = self._attr_extra_state_attributes
         updated = self._update_from_coordinator(initial=False)
@@ -3560,12 +3638,8 @@ class F1DriverPositionsSensor(F1BaseEntity, RestoreEntity, SensorEntity):
 
             self._pending_write_cancel = async_call_later(self.hass, delay, _do_write)
 
-    @property
-    def state(self):
-        return _live_models.DriverPositionsModel.__dict__["state"].fget(self)
 
-
-class F1StraightModeSensor(F1BaseEntity, SensorEntity):
+class F1StraightModeSensor(_LiveObservationSensor, SensorEntity):
     """Report the session-wide permission to use active aerodynamic zones."""
 
     _device_category = "session"
@@ -3603,20 +3677,10 @@ class F1StraightModeSensor(F1BaseEntity, SensorEntity):
         self.async_write_ha_state(*args)
 
     @property
-    def native_value(self):
-        return _live_models.StraightModeModel.__dict__["native_value"].fget(self)
-
-    @property
     def available(self) -> bool:
         if not super().available:
             return False
-        return self._attr_native_value is not None
-
-    @property
-    def extra_state_attributes(self):
-        return _live_models.StraightModeModel.__dict__["extra_state_attributes"].fget(
-            self
-        )
+        return self._attr_native_value is not None or self._allow_empty_observation
 
     def _clear_state(self) -> None:
         return _live_models.StraightModeModel._clear_state(self)

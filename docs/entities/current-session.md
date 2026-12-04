@@ -17,7 +17,7 @@ Human-readable label for the session being followed. Practice, Sprint, and Race 
 ## State
 
 State type: enum/string.
-- `Practice 1`, `Practice 2`, `Practice 3`, `Qualifying`, `Sprint Qualifying`, `Sprint`, `Race`, or `unknown` when there is no current label. The entity can be `unavailable` outside its data window.
+- `Practice 1`, `Practice 2`, `Practice 3`, `Qualifying`, `Sprint Qualifying`, `Sprint`, `Race`, or `unknown` when there is no current label. A confirmed break between sessions also shows `unknown`.
 
 **Example**
 ```text

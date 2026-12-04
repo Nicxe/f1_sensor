@@ -2666,6 +2666,7 @@ async def _async_setup_entry(
         http_session=session,
         archive_client=archive_client,
         availability_guard=_formation_start_stream_active,
+        live_state=live_state,
     )
     transaction.track(formation_tracker)
 
@@ -3974,7 +3975,7 @@ class IncidentCoordinator(DataUpdateCoordinator):
         observed_at: datetime,
         data_quality: str,
     ) -> None:
-        if self._closed or _is_no_spoiler_blocked(self):
+        if self._closed or not self.available or _is_no_spoiler_blocked(self):
             return
         if (
             data_quality == DATA_QUALITY_BOOTSTRAP
@@ -3998,6 +3999,15 @@ class IncidentCoordinator(DataUpdateCoordinator):
                 self._drivers[signal.driver.racing_number] = signal.driver
         changes = self._detector.process_signals(signals)
         if not changes:
+            if (
+                self._state["data_quality"] is None
+                and data_quality == DATA_QUALITY_LIVE
+                and stream
+                in {"TrackStatus", "TimingData", "RaceControlMessages", "CarData.z"}
+            ):
+                # The detector has now observed the current feed with no incidents.
+                self._state = {**self._state, "data_quality": data_quality}
+                self.async_set_updated_data(self._state)
             return
         self._refresh_state(changes[-1])
         if data_quality == DATA_QUALITY_BOOTSTRAP:
@@ -10969,6 +10979,7 @@ class LiveSessionCoordinator(DataUpdateCoordinator):
         self._archive_client = archive_client
         self.year = year
         self._last_good_index: dict | None = None
+        self.last_index_fetch_succeeded = False
         # Expose last HTTP status so the live window supervisor can distinguish
         # "index not published yet" (403/404) from other failures.
         self.last_http_status: int | None = None
@@ -10998,6 +11009,7 @@ class LiveSessionCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self):
         payload = await self._fetch_index()
+        self.last_index_fetch_succeeded = bool(payload)
         if payload:
             self._last_good_index = payload
             return payload

@@ -17,7 +17,8 @@ This assessment is separate from the weather provider's [forecast](/entities/wea
 ## State
 
 - Number: rain risk from `0` to `100`, in percent.
-- `unknown` while the source is active but no valid assessment is available for the identified session; `unavailable` while the source is inactive.
+- `unknown` during a scheduled break or while waiting for a valid assessment for the current session.
+- `unavailable` when an expected live source is unreachable.
 
 Missing data does not mean `0 %`; an explicitly published `0 %` is valid information.
 

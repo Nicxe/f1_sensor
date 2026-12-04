@@ -2,15 +2,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
+from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.favorite_driver import (
     FAVORITE_DRIVER_EVENT,
     FAVORITE_DRIVER_NONE,
     FavoriteDriverController,
     _position,
 )
+from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
 from custom_components.f1_sensor.select import F1FavoriteDriverSelect
 from custom_components.f1_sensor.sensor import F1FavoriteDriverSensor
 
@@ -166,8 +169,34 @@ async def test_favorite_driver_sensor_and_select_project_controller_state(hass) 
     await select.async_select_option("No driver")
 
     assert select.current_option == "No driver"
-    assert sensor.available is False
+    assert sensor.available is True
     assert sensor.native_value is None
+
+
+async def test_favorite_driver_known_idle_masks_old_position_and_preserves_selection(
+    hass,
+) -> None:
+    tracker = LiveAvailabilityTracker()
+    coordinator = _Coordinator(_driver(position=1))
+    entry_id = "selected-driver-availability"
+    hass.data[DOMAIN] = {
+        entry_id: {
+            "live_state": tracker,
+            "live_bus": Mock(last_stream_activity_age=lambda: 0.0),
+        }
+    }
+    controller = FavoriteDriverController(hass, entry_id, coordinator)
+    await controller.async_set_driver("VER")
+    sensor = F1FavoriteDriverSensor(controller, "favorite", entry_id, "F1")
+    sensor.hass = hass
+    tracker.set_state(False, "waiting-Practice 1", scheduled_idle=True)
+    assert sensor.available
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes == {"selected": "VER"}
+    tracker.set_state(True, "live-Practice 1")
+    hass.data[DOMAIN][entry_id]["live_bus"].last_stream_activity_age = lambda: 95.0
+    assert not sensor.available
+    await controller.async_shutdown()
 
 
 async def test_favorite_driver_exact_scalar_listener_and_bus_paths(hass) -> None:

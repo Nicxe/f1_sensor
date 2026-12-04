@@ -16,13 +16,13 @@ Live position and timing details for a driver selected in select.f1_favorite_dri
 
 Enable **Favorite driver** in the integration options first. It is disabled by default for both new and existing configurations.
 
-`sensor.f1_favorite_driver` exposes that driver's current position as its state. Its attributes include the driver name, team color in hex and RGB formats, racing number, grid position, gap, interval, lap times, pit state, retirement state, and tyre information. The sensor is unavailable until the selected driver appears in live timing. The RGB value can be passed directly to compatible Home Assistant lights.
+`sensor.f1_favorite_driver` exposes that driver's current position as its state. Its attributes include the driver name, team color in hex and RGB formats, racing number, grid position, gap, interval, lap times, pit state, retirement state, and tyre information. The RGB value can be passed directly to compatible Home Assistant lights.
 
 The Drivers device also provides triggers for the selected driver gaining or losing a position, entering or exiting the pits, and retiring. These triggers respect the integration's configured [Live Delay](/features/live-delay).
 
 ## State
 
-`sensor.f1_favorite_driver` has the selected driver’s position as its numeric state, or no value if the available timing has no position. It is unavailable when the selected driver has no snapshot or the timing source is unavailable.
+`sensor.f1_favorite_driver` has the selected driver’s position as its numeric state, or no value if the available timing has no position. During a confirmed scheduled break, it shows `unknown` and keeps the selected driver. A healthy live feed can also report `unknown` while waiting for that driver’s position. An expected timing feed that stops responding makes the sensor `unavailable`.
 
 ```text
 4

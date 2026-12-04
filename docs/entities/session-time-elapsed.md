@@ -20,7 +20,7 @@ This sensor is currently in beta. The behavior has not been verified across all 
 
 ## State
 
-- String: elapsed time formatted as `H:MM:SS` (e.g., `0:23:45`), or `unavailable` when no data is available.
+- Elapsed time in `H:MM:SS` format (for example, `0:23:45`). A scheduled break shows `unknown`.
 
 **Example**
 ```text

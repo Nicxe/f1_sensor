@@ -4,7 +4,7 @@ import logging
 from unittest.mock import AsyncMock
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import State
 from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -164,7 +164,7 @@ async def test_mode_entities_display_confirmed_session_restore_and_updates(
 
     coordinator.session_is_terminal = True
     coordinator.async_set_updated_data(payload)
-    assert hass.states.get(entity.entity_id).state == STATE_UNAVAILABLE
+    assert hass.states.get(entity.entity_id).state == STATE_UNKNOWN
 
 
 @pytest.mark.parametrize(
@@ -492,7 +492,7 @@ async def test_replay_capable_sensors_stay_unavailable_during_public_live(
             "3",
             {"cars": {}, "last_update": "2026-03-08T04:00:00+00:00"},
             "PitStopSeries",
-            "3",
+            STATE_UNKNOWN,
         ),
     ],
 )
@@ -519,7 +519,7 @@ async def test_replay_capable_sensors_handle_restored_state_during_auth_live(
 
     state = await _add_entity_and_get_state(hass, "sensor", entity)
 
-    # Radio URLs need captures in the current store; pit stop totals can restore.
+    # New sessions need a current clip or a pit stop total linked to this session.
     assert state.state == expected_state
     if stream == "TeamRadio":
         assert not state.attributes.get("history")
@@ -683,10 +683,13 @@ async def test_championship_prediction_sensors_restore_during_auth_live(
     assert state.state == restored_state
 
 
-@pytest.mark.parametrize("reason", ["live-Race", "replay"])
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [("live-Race", STATE_UNKNOWN), ("replay", STATE_UNAVAILABLE)],
+)
 @pytest.mark.asyncio
 async def test_track_weather_does_not_restore_before_first_payload(
-    hass, reason
+    hass, reason, expected
 ) -> None:
     entry_id = "test_entry"
     hass.data.setdefault(DOMAIN, {})[entry_id] = {
@@ -711,12 +714,12 @@ async def test_track_weather_does_not_restore_before_first_payload(
 
     state = await _add_entity_and_get_state(hass, "sensor", entity)
 
-    assert state.state == STATE_UNAVAILABLE
+    assert state.state == expected
     entity.async_get_last_state.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_track_weather_becomes_available_after_first_payload(hass) -> None:
+async def test_track_weather_publishes_first_payload(hass) -> None:
     entry_id = "test_entry"
     hass.data.setdefault(DOMAIN, {})[entry_id] = {
         CONF_OPERATION_MODE: OPERATION_MODE_LIVE,
@@ -732,7 +735,7 @@ async def test_track_weather_becomes_available_after_first_payload(hass) -> None
     )
 
     initial = await _add_entity_and_get_state(hass, "sensor", entity)
-    assert initial.state == STATE_UNAVAILABLE
+    assert initial.state == STATE_UNKNOWN
 
     coordinator.async_set_updated_data(
         {

@@ -263,7 +263,8 @@ def test_driver_positions_status_restore_and_session_helpers() -> None:
 
 async def test_lap_count_and_driver_list_restore_lifecycle(hass) -> None:
     hass.data.setdefault(DOMAIN, {})["entry"] = {
-        "live_state": SimpleNamespace(is_live=True, reason="live")
+        "session_info_coordinator": _ha_coordinator(hass, {"Key": 77}),
+        "live_state": SimpleNamespace(is_live=True, reason="live"),
     }
     lap_coordinator = _ha_coordinator(hass)
     lap_sensor = F1RaceLapCountSensor(lap_coordinator, "laps_restore", "entry", "F1")
@@ -273,6 +274,7 @@ async def test_lap_count_and_driver_list_restore_lifecycle(hass) -> None:
         return_value=SimpleNamespace(
             state="7",
             attributes={
+                "session_key": 77,
                 "total_laps": 70,
                 "measurement_time": "2026-09-01T11:00:00Z",
                 "measurement_age_seconds": 5,
@@ -283,7 +285,7 @@ async def test_lap_count_and_driver_list_restore_lifecycle(hass) -> None:
     lap_sensor._safe_write_ha_state = Mock()
     await lap_sensor.async_added_to_hass()
     assert lap_sensor._attr_native_value == 7
-    assert lap_sensor.extra_state_attributes == {"total_laps": 70}
+    assert lap_sensor.extra_state_attributes == {"session_key": 77, "total_laps": 70}
     assert lap_sensor._safe_write_ha_state.called
     lap_sensor._stale_timer = Mock()
     await lap_sensor.async_will_remove_from_hass()
@@ -299,6 +301,7 @@ async def test_lap_count_and_driver_list_restore_lifecycle(hass) -> None:
         return_value=SimpleNamespace(
             state="1",
             attributes={
+                "session_key": 77,
                 "headshot": "old",
                 "drivers": [{"racing_number": "4", "headshot": "old"}],
             },
@@ -453,7 +456,7 @@ async def test_track_limits_and_investigations_restore_payloads() -> None:
     track = F1TrackLimitsSensor(
         _coordinator(data_list=[]), "limits_restore", "entry", "F1"
     )
-    track.async_get_last_state = AsyncMock(
+    track._async_get_session_restore = AsyncMock(
         return_value=SimpleNamespace(
             state="bad",
             attributes={"by_driver": {"NOR": {"deletions": 2}}},
@@ -462,13 +465,13 @@ async def test_track_limits_and_investigations_restore_payloads() -> None:
     await track._restore_from_last()
     assert track._attr_native_value == 0
     assert "NOR" in track._by_driver
-    track.async_get_last_state = AsyncMock(return_value=None)
+    track._async_get_session_restore = AsyncMock(return_value=None)
     await track._restore_from_last()
 
     investigations = F1InvestigationsSensor(
         _coordinator(data_list=[]), "investigations_restore", "entry", "F1"
     )
-    investigations.async_get_last_state = AsyncMock(
+    investigations._async_get_session_restore = AsyncMock(
         return_value=SimpleNamespace(
             state="bad",
             attributes={
@@ -573,7 +576,7 @@ async def test_investigations_do_not_restore_a_different_session() -> None:
         _coordinator(data_list=[]), "investigations_restore_session", "entry", "F1"
     )
     sensor._session_key = "11388"
-    sensor.async_get_last_state = AsyncMock(
+    sensor._async_get_session_restore = AsyncMock(
         return_value=SimpleNamespace(
             state="1",
             attributes={

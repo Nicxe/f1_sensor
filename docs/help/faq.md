@@ -48,7 +48,7 @@ The card's [Pit stops module](/cards/modular#show-pit-stops) shows reported coun
 
 ### Why do live sensors stop between sessions?
 
-Live entities follow active practice, qualifying, sprint or race sessions. Outside the live window they can be inactive, unchanged or unavailable. Schedules and other non-live data continue to serve different purposes.
+Between scheduled sessions, live observations show `unknown` until new data arrives. This is normal in Integration Health. If a live source fails during a session, affected entities show `unavailable`. The [live entity guide](/entities/live-data#availability-model) explains how to use these states in automations.
 
 ### How do I match updates to the TV?
 

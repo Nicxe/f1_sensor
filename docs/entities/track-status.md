@@ -12,7 +12,7 @@ Current track status.
 
 <span id="state-and-attributes"></span>
 
-Current track status from live or replay timing. Outside an active data window the entity can become unavailable; do not interpret a previous `CLEAR` value as confirmation that a session is running.
+Current track status from live or replay timing. During a scheduled break the state is `unknown`. A `CLEAR` reading belongs to the session that reported it.
 
 ## State
 

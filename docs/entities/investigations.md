@@ -17,6 +17,7 @@ Active steward investigations and pending penalties.
 ## State
 
 - Integer: count of actionable items (noted incidents + under investigation + pending penalties).
+- `unknown` during a scheduled break or while waiting for the first live Race Control message.
 
 **Example**
 ```text

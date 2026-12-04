@@ -22,7 +22,7 @@ This sensor counts down to three hours after the recorded race start, independen
 
 ## State
 
-- String: remaining time formatted as `H:MM:SS` (e.g., `2:14:30`), or `unavailable` when no data is available or outside the main race.
+- Remaining time in `H:MM:SS` format (for example, `2:14:30`). A scheduled break shows `unknown`.
 
 **Example**
 ```text
@@ -48,7 +48,7 @@ This sensor counts down to three hours after the recorded race start, independen
 | race_start_utc | string | ISO‑8601 timestamp of the race start |
 | race_three_hour_cap_utc | string | ISO‑8601 timestamp of the three-hour deadline |
 :::info[Info]
-This sensor is only available during the main race session. It becomes unavailable during practice, qualifying, and sprint sessions.
+Only the main race has a three-hour deadline. During other sessions a healthy live feed has no countdown to report.
 :::
 
 ## Related references

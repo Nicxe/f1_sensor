@@ -194,7 +194,8 @@ async def test_favorite_and_points_restore_exact_lifecycle(hass) -> None:
 
 async def test_top_three_race_control_and_current_session_restore_paths(hass) -> None:
     hass.data.setdefault(DOMAIN, {})["entry"] = {
-        "live_state": SimpleNamespace(is_live=True, reason="live")
+        "session_info_coordinator": _coordinator(hass, {"Key": 77}),
+        "live_state": SimpleNamespace(is_live=True, reason="live"),
     }
     top = F1TopThreePositionSensor(
         _coordinator(hass, None), "top_exact", "entry", "F1", 0
@@ -202,7 +203,9 @@ async def test_top_three_race_control_and_current_session_restore_paths(hass) ->
     top.hass = hass
     top.entity_id = "sensor.top_exact"
     top.async_get_last_state = AsyncMock(
-        return_value=SimpleNamespace(state="NOR", attributes={"team": "McLaren"})
+        return_value=SimpleNamespace(
+            state="NOR", attributes={"session_key": 77, "team": "McLaren"}
+        )
     )
     top.async_write_ha_state = Mock()
     await top.async_added_to_hass()
@@ -215,7 +218,11 @@ async def test_top_three_race_control_and_current_session_restore_paths(hass) ->
     race.async_get_last_state = AsyncMock(
         return_value=SimpleNamespace(
             state="Yellow",
-            attributes={"event_id": "one", "history": [{"message": "Yellow"}, "bad"]},
+            attributes={
+                "session_key": 77,
+                "event_id": "one",
+                "history": [{"message": "Yellow"}, "bad"],
+            },
         )
     )
     race.async_write_ha_state = Mock()
@@ -233,7 +240,7 @@ async def test_top_three_race_control_and_current_session_restore_paths(hass) ->
     current.async_get_last_state = AsyncMock(
         return_value=SimpleNamespace(
             state="Practice 1",
-            attributes={"end": "bad", "meeting_name": "Test GP"},
+            attributes={"session_key": 77, "end": "bad", "meeting_name": "Test GP"},
         )
     )
     current.async_write_ha_state = Mock()

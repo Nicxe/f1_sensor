@@ -157,9 +157,9 @@ def test_formation_start_update_and_clear_without_hass() -> None:
     assert sensor._is_on is True
     assert sensor.extra_state_attributes["source"] == "live"
     sensor._is_stream_active = lambda: False
-    sensor._handle_live_state(False, "window-ended")
+    sensor._handle_observation_live_state(False, "window-ended")
     assert sensor._is_on is False
-    sensor._handle_live_state(False, "no-spoiler")
+    sensor._handle_observation_live_state(False, "no-spoiler")
 
 
 def test_live_timing_connectivity_modes_and_overtake_state(hass) -> None:
@@ -292,6 +292,7 @@ async def test_incident_and_formation_entity_lifecycle(hass) -> None:
     await formation.async_added_to_hass()
     formation._handle_update({"status": "ready"})
     assert formation.is_on is True
+    formation._call_on_remove_callbacks()
     await formation.async_will_remove_from_hass()
     tracker_remove.assert_called_once()
     live_remove.assert_called_once()

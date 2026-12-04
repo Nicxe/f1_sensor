@@ -23,7 +23,8 @@ Counts and detailed stops are separate. Public timing can contain per-driver pit
 ## State
 
 - Integer: total reported pit count for the current session. A pit entry can increase this count before a timed stop record is available.
-- `0`: no count or detail records have been accumulated in the ready dataset. This alone does not prove that no real pit visits occurred.
+- `unknown` during a scheduled break or while a healthy, eligible live source has yet to supply pit data.
+- A reported count of `0` is valid.
 - `unavailable`: the live or replay source does not currently meet the entity's availability requirements.
 
 **Example**

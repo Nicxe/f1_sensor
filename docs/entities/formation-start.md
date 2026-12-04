@@ -21,7 +21,9 @@ Indicates when the formation start procedure is ready. Useful for triggering aut
 ## State
 
 State type: on/off.
-- `on` when formation start procedure is ready; otherwise `off`.
+- `on` when the formation start procedure is ready.
+- `off` when the current data shows that the procedure is not ready.
+- `unknown` between scheduled sessions.
 
 **Example**
 ```text

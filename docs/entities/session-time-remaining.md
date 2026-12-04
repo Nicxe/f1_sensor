@@ -20,7 +20,7 @@ This sensor is currently in beta. The behavior has not been verified across all 
 
 ## State
 
-- String: remaining time formatted as `H:MM:SS` (e.g., `0:36:15`), or `unavailable` when no data is available.
+- Remaining time in `H:MM:SS` format (for example, `0:36:15`). A scheduled break shows `unknown`.
 
 **Example**
 ```text
