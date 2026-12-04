@@ -25,7 +25,8 @@
           "replay_file": "Absoluter Pfad zu einer aufgezeichneten SignalR-Dumpdatei. Nur im Entwicklungsmodus erforderlich.",
           "enable_race_control": "Stellt über SignalR eine Verbindung zum Formel-1-Live-Timing her, um Live-Updates zu empfangen. Wenn deaktiviert, werden diese Live-Sensoren nicht erstellt.",
           "race_week_start_day": "Lege fest, ob die Rennwoche am Samstag, Sonntag oder Montag beginnt."
-        }
+        },
+        "description": "Die F1-Sensor-Karte erhält ihre Daten automatisch. „Aktivierte Sensoren“ steuert nur, welche Entitäten in Home Assistant erscheinen. Behalte Sensoren, die von älteren Karten, Templates oder Automationen genutzt werden. Live-Timing und F1TV-Zugang folgen ihren eigenen Einstellungen."
       },
       "reconfigure": {
         "title": "F1-Sensor neu konfigurieren",
@@ -52,7 +53,8 @@
           "replay_file": "Absoluter Pfad zu einer aufgezeichneten SignalR-Dumpdatei. Nur im Entwicklungsmodus erforderlich.",
           "enable_race_control": "Stellt eine Verbindung zum Formel-1-Live-Timing her, um Live-Updates zu empfangen. Wenn deaktiviert, werden diese Live-Sensoren nicht erstellt.",
           "race_week_start_day": "Lege fest, ob die Rennwoche am Samstag, Sonntag oder Montag beginnt."
-        }
+        },
+        "description": "Die F1-Sensor-Karte erhält ihre Daten automatisch. „Aktivierte Sensoren“ steuert nur, welche Entitäten in Home Assistant erscheinen. Behalte Sensoren, die von älteren Karten, Templates oder Automationen genutzt werden. Live-Timing und F1TV-Zugang folgen ihren eigenen Einstellungen."
       },
       "reauth_confirm": {
         "title": "F1TV-Autorisierung für das Live-Timing aktualisieren",
@@ -70,6 +72,13 @@
       "f1tv_pairing": {
         "title": "F1TV-Zugang verbinden",
         "description": "Verwende den F1TV Token Helper, um ein aktives, kostenpflichtiges Abonnement zu verbinden. Für das öffentliche Live-Timing ist keine Authentifizierung erforderlich. Der Replay-Modus und Archivmedien setzen jedoch einen F1TV-Zugang voraus. Diese Kopplung läuft am {expires_at} ab."
+      },
+      "sensor_review": {
+        "title": "Sensoränderungen prüfen",
+        "description": "Aus deiner bisherigen Auswahl entfernte Sensoren: {removed_sensors}. Ältere Karten, Templates und Automationen, die diese Entitäten nutzen, funktionieren dann eventuell nicht mehr. Normales Deaktivieren in Home Assistant behält die Registry-Daten. Das Entfernen über diese Sensorauswahl der Integration kann die Registry-Einträge löschen; beim späteren Neuanlegen können sich eigene Namen und Entitäts-IDs ändern. Deine übrigen Einstellungen und gespeicherten Daten bleiben erhalten.",
+        "data": {
+          "confirm": "Sensoränderungen bestätigen"
+        }
       }
     },
     "error": {
@@ -79,7 +88,9 @@
       "invalid_auth_header": "Gib einen gültigen Bearer-Token ein.",
       "auth_token_missing_exp": "Der Token enthält keine Ablaufzeit.",
       "auth_token_expired": "Der Token ist abgelaufen.",
-      "auth_token_expiring_soon": "Der Token läuft zu bald ab. Erstelle einen neuen Token und versuche es erneut."
+      "auth_token_expiring_soon": "Der Token läuft zu bald ab. Erstelle einen neuen Token und versuche es erneut.",
+      "invalid_choice": "Wähle eine gültige Konfiguration.",
+      "confirmation_required": "Bestätige die geprüfte Auswahl vor dem Speichern."
     },
     "abort": {
       "f1tv_pairing_unavailable": "Die F1TV-Kopplung ist in dieser Version nicht verfügbar.",
@@ -138,7 +149,7 @@
         "name": "Untersuchungen & Strafen"
       },
       "f1tv_token_status": {
-        "name": "F1TV token status",
+        "name": "F1TV-Token-Status",
         "state": {
           "not_configured": "Nicht konfiguriert",
           "valid": "Gültig",
@@ -227,6 +238,9 @@
       },
       "replay_status": {
         "name": "Replay-Status"
+      },
+      "session_rain_risk": {
+        "name": "Regenrisiko der Session"
       }
     },
     "media_player": {
@@ -384,12 +398,22 @@
           "operation_mode": "Wähle zwischen dem Live-Modus und dem Entwicklungsmodus für die lokale Wiedergabe.",
           "replay_file": "Absoluter Pfad zur Replay-Aufzeichnung, die ausschließlich im Entwicklungsmodus verwendet wird."
         },
-        "title": "F1-Sensorfunktionen konfigurieren"
+        "title": "F1-Sensorfunktionen konfigurieren",
+        "description": "Die F1-Sensor-Karte erhält ihre Daten automatisch. „Aktivierte Sensoren“ steuert nur, welche Entitäten in Home Assistant erscheinen. Behalte Sensoren, die von älteren Karten, Templates oder Automationen genutzt werden. Live-Timing und F1TV-Zugang folgen ihren eigenen Einstellungen."
+      },
+      "sensor_review": {
+        "title": "Sensoränderungen prüfen",
+        "description": "Aus deiner bisherigen Auswahl entfernte Sensoren: {removed_sensors}. Ältere Karten, Templates und Automationen, die diese Entitäten nutzen, funktionieren dann eventuell nicht mehr. Normales Deaktivieren in Home Assistant behält die Registry-Daten. Das Entfernen über diese Sensorauswahl der Integration kann die Registry-Einträge löschen; beim späteren Neuanlegen können sich eigene Namen und Entitäts-IDs ändern. Deine übrigen Einstellungen und gespeicherten Daten bleiben erhalten.",
+        "data": {
+          "confirm": "Sensoränderungen bestätigen"
+        }
       }
     },
     "error": {
       "replay_required": "Wähle eine Replay-Aufzeichnungsdatei aus, wenn der Entwicklungsmodus aktiviert ist.",
-      "replay_missing": "Replay-Aufzeichnungsdatei nicht gefunden oder nicht lesbar."
+      "replay_missing": "Replay-Aufzeichnungsdatei nicht gefunden oder nicht lesbar.",
+      "invalid_choice": "Wähle eine gültige Konfiguration.",
+      "confirmation_required": "Bestätige die geprüfte Auswahl vor dem Speichern."
     }
   },
   "device_automation": {
@@ -422,6 +446,30 @@
       "favorite_driver_retired": "Lieblingsfahrer hat das Rennen aufgegeben",
       "live_timing_online": "Live-Timing ist jetzt verfügbar",
       "live_timing_offline": "Live-Timing ist nicht mehr verfügbar"
+    }
+  },
+  "exceptions": {
+    "card_data_notification_title": {
+      "message": "F1 Sensor: automatische Kartendaten"
+    },
+    "card_data_notification": {
+      "message": "{name} liefert jetzt automatisch Daten an die F1-Sensor-Karte. Deine bestehenden Sensoren, Einstellungen und Automationen funktionieren weiter. Optional kannst du die in Home Assistant angezeigten Sensoren unter [F1-Sensor-Einstellungen]({integration_url}) → Konfigurieren reduzieren. Behalte Sensoren, die von älteren Karten, Templates oder Automationen genutzt werden. Es ist keine Konfiguration nötig. Du kannst diese Meldung schließen; sie erscheint nach einem Neustart oder Neuladen nicht wieder."
+    }
+  },
+  "services": {
+    "clear_race_control_log": {
+      "name": "Rennleitungs-Protokoll löschen",
+      "description": "Löscht gespeicherte Rennleitungsmeldungen für eine F1-Sensor-Installation. Gib entweder eine Sensor-Entität oder einen Konfigurationseintrag an.",
+      "fields": {
+        "entity_id": {
+          "name": "Rennleitungs-Entität",
+          "description": "Rennleitungs-Sensor dieser Installation. Weglassen, wenn entry_id verwendet wird."
+        },
+        "entry_id": {
+          "name": "F1-Sensor-Konfigurationseintrag",
+          "description": "Statt entity_id verwenden, wenn kein Rennleitungs-Sensor vorhanden ist. Gib nur eine Adresse an."
+        }
+      }
     }
   }
 }
