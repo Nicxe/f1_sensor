@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
+from homeassistant.const import EVENT_STATE_CHANGED
+from homeassistant.core import Event
+from homeassistant.helpers.entity_component import EntityComponent
+from homeassistant.helpers.json import json_bytes
+from homeassistant.util.json import json_loads
 import pytest
 
 from custom_components.f1_sensor import LiveDriversCoordinator
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.live_data_models import CurrentTyresModel
+from custom_components.f1_sensor.sensor import F1CurrentTyresSensor
 
 
 @pytest.fixture
@@ -32,6 +39,57 @@ def projected(coord):
     model = CurrentTyresModel(coord, None, None, None)
     assert model._update_from_coordinator()
     return model._attr_extra_state_attributes["drivers"][0]
+
+
+async def test_full_grid_tyre_history_stays_live_and_recorder_keeps_lap_counts(
+    hass,
+    coordinator,
+    cleanup_test_entity_components,
+    f1_recorder_attribute_schema,
+    caplog,
+):
+    max_bytes, state_attributes = f1_recorder_attribute_schema
+    hass.data[DOMAIN] = {
+        "entry": {
+            "live_state": SimpleNamespace(is_live=True, reason="live"),
+            "live_bus": SimpleNamespace(last_stream_activity_age=lambda: 0),
+        }
+    }
+    component = EntityComponent(logging.getLogger(__name__), "sensor", hass)
+    hass.data.setdefault("_f1_sensor_test_entity_components", []).append(component)
+    sensor = F1CurrentTyresSensor(coordinator, "current_tyres", "entry", "F1")
+    sensor.entity_id = "sensor.f1_current_tyres"
+    await component.async_add_entities([sensor])
+
+    compounds = ["MEDIUM", "SOFT", "HARD"]
+    stints = [
+        {"Compound": compound, "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 8}
+        for compound in compounds
+    ]
+    coordinator._on_timingapp(
+        {"Lines": {str(number): {"Stints": stints} for number in range(1, 23)}}
+    )
+    coordinator._on_lapcount({"CurrentLap": 24, "TotalLaps": 58})
+    await hass.async_block_till_done()
+
+    state = hass.states.get(sensor.entity_id)
+    assert state is not None
+    assert state.state == "22"
+    drivers = state.attributes["drivers"]
+    assert len(drivers) == 22
+    for driver in drivers:
+        assert [stint["compound"] for stint in driver["stints"]] == compounds
+    assert len(json_bytes(drivers)) > max_bytes
+
+    event = Event(
+        EVENT_STATE_CHANGED,
+        {"entity_id": state.entity_id, "old_state": None, "new_state": state},
+    )
+    recorded = json_loads(state_attributes.shared_attrs_bytes_from_event(event, None))
+    assert "exceed maximum size" not in caplog.text
+    assert "drivers" not in recorded
+    assert recorded["lap_current"] == 24
+    assert recorded["lap_total"] == 58
 
 
 @pytest.mark.parametrize("age", [0, "0", 3, "3"])

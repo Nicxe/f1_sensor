@@ -31,6 +31,8 @@ Shows the current tyre compound for each driver in the active session.
 | lap_current | number or null | Current reported session lap |
 | lap_total | number or null | Scheduled session laps, when provided by the source |
 
+Home Assistant Recorder stores the driver count and lap attributes. The `drivers` list, including each driver's stint history, is available in the live entity for dashboards and automations and is excluded from Recorder history.
+
 ### `drivers` entries
 
 | Field | Type | Description |
