@@ -238,11 +238,11 @@ def test_data_and_history_static_normalizers() -> None:
         coordinator._extract_season({"MRData": {"RaceTable": {"season": " "}}}) is None
     )
     coordinator._url = "other"
-    coordinator._last_seen_season = "2025"
+    coordinator._cached_current_seasons = {"2025"}
     coordinator._handle_season_rollover_if_needed(
         {"MRData": {"RaceTable": {"season": "2026"}}}
     )
-    assert coordinator._last_seen_season == "2025"
+    assert coordinator._cached_current_seasons == {"2025"}
     saved = Mock()
     coordinator._url = API_URL
     coordinator._cache = {f"{API_URL}/drivers": 1, "other": 2}
@@ -253,7 +253,7 @@ def test_data_and_history_static_normalizers() -> None:
     coordinator._handle_season_rollover_if_needed(
         {"MRData": {"RaceTable": {"season": "2026"}}}
     )
-    assert coordinator._last_seen_season == "2026"
+    assert coordinator._cached_current_seasons == {"2026"}
     assert all("/current" not in key for key in coordinator._cache)
     assert all("/current" not in key for key in coordinator._persist)
     assert saved.called

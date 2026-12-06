@@ -29,6 +29,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
+from yarl import URL
 
 from . import const
 from .analysis import Phase4AnalysisStore
@@ -8954,32 +8955,35 @@ class F1DataCoordinator(DataUpdateCoordinator):
         self._persist = persist_map
         self._persist_save = persist_save
         self._provider_registry = provider_registry
-        self._last_seen_season: str | None = None
+        self._cached_current_seasons: set[str] = set()
+        if self._url == API_URL and isinstance(self._persist, dict):
+            # The schedule may have expired while dependent records survive,
+            # or a previous version may have persisted a mix of two seasons.
+            schedule_keys = {self._request_url, API_URL}
+            for key, record in self._persist.items():
+                if key in schedule_keys or "/ergast/f1/current/" in key:
+                    if isinstance(record, dict) and (
+                        season := self._extract_season(record.get("data"))
+                    ):
+                        self._cached_current_seasons.add(season)
 
-        # Initialize last-seen season from persisted current.json payload if present.
-        # This makes rollover detection work immediately after a restart, even if the
-        # first read is served from cache before the first network MISS.
-        with suppress(Exception):
-            if self._url == API_URL and isinstance(self._persist, dict):
-                rec = self._persist.get(API_URL)
-                payload = rec.get("data") if isinstance(rec, dict) else None
-                season = self._extract_season(payload) if payload else None
-                if season:
-                    self._last_seen_season = season
+    @property
+    def _request_url(self) -> str:
+        return str(URL(self._url).update_query({"limit": "100"}))
 
     def _extract_season(self, payload: Any) -> str | None:
         """Best-effort extraction of season (year) from Ergast/Jolpica payloads."""
         try:
             mr = (payload or {}).get("MRData", {}) if isinstance(payload, dict) else {}
-            rt = mr.get("RaceTable", {}) if isinstance(mr, dict) else {}
-            season = rt.get("season")
+            table = mr.get("RaceTable") or mr.get("StandingsTable", {})
+            season = table.get("season")
             if season is not None:
                 s = str(season).strip()
                 return s if s else None
-            # Fallback: infer from first race if available
-            races = rt.get("Races") if isinstance(rt, dict) else None
-            if isinstance(races, list) and races:
-                season2 = races[0].get("season")
+            # Some responses include the season only on the first row.
+            rows = table.get("Races") or table.get("StandingsLists")
+            if isinstance(rows, list) and rows:
+                season2 = rows[0].get("season")
                 if season2 is not None:
                     s2 = str(season2).strip()
                     return s2 if s2 else None
@@ -8997,33 +9001,30 @@ class F1DataCoordinator(DataUpdateCoordinator):
         season = self._extract_season(payload)
         if not season:
             return
-        if self._last_seen_season is None:
-            self._last_seen_season = season
+        previous_seasons = self._cached_current_seasons - {season}
+        self._cached_current_seasons = {season}
+        if not previous_seasons:
             return
-        if season == self._last_seen_season:
-            return
-
-        prev = self._last_seen_season
-        self._last_seen_season = season
         _LOGGER.info(
             "Detected season rollover %s -> %s; invalidating Jolpica /current cache",
-            prev,
+            ", ".join(sorted(previous_seasons)),
             season,
         )
 
-        # Invalidate in-memory cache entries for /current endpoints
+        # Keep the new schedule as the baseline for the next restart.
+        request_url = self._request_url
         with suppress(Exception):
             if isinstance(self._cache, dict):
                 for k in list(self._cache.keys()):
                     ks = str(k)
-                    if "/ergast/f1/current" in ks:
+                    if ks != request_url and "/ergast/f1/current" in ks:
                         self._cache.pop(k, None)
         # Invalidate persisted cache too, so restarts don't re-seed stale 'current' data
         with suppress(Exception):
             if isinstance(self._persist, dict):
                 for k in list(self._persist.keys()):
                     ks = str(k)
-                    if "/ergast/f1/current" in ks:
+                    if ks != request_url and "/ergast/f1/current" in ks:
                         self._persist.pop(k, None)
                 if callable(self._persist_save):
                     self._persist_save()
@@ -9063,9 +9064,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self):
         """Fetch data from the F1 API."""
         try:
-            from yarl import URL
-
-            request_url = str(URL(self._url).update_query({"limit": "100"}))
+            request_url = self._request_url
 
             def _validate(payload: dict[str, Any]) -> None:
                 if "/driverstandings.json" in request_url:
@@ -11008,6 +11007,12 @@ class LiveSessionCoordinator(DataUpdateCoordinator):
         self._archive_client = archive_client
 
     async def _async_update_data(self):
+        year = dt_util.utcnow().year
+        if self.year != year:
+            self.year = year
+            self.data = None
+            self._last_good_index = None
+            self.last_http_status = None
         payload = await self._fetch_index()
         self.last_index_fetch_succeeded = bool(payload)
         if payload:
