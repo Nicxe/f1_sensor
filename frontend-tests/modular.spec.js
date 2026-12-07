@@ -7,6 +7,38 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.modularReady);
 });
 
+test('archive best lap column marks the published fastest and exposes its lap number', async ({ page }) => {
+  await page.evaluate(() => {
+    window.mountModular({ config: { modules: [{
+      type: 'archive', fields: ['result_position', 'driver', 'best_lap'],
+      options: { year: 2024, round: '1', session_key: 'demo:2024:1:race', profile: 'custom' },
+    }] } });
+    const card = window.fixtureCard, demo = window.fixtureDemo;
+    card.previewData = { ...demo.preview, history: query => {
+      const state = structuredClone(demo.preview.history(query));
+      if (query.type.endsWith('/results')) {
+        state.data.payload.results[0].fastest_lap_time = '1:22.670';
+        state.data.payload.results[0].fastest_lap_rank = 6;
+        state.data.payload.results[1].fastest_lap_time = '1:22.091';
+        state.data.payload.results[1].fastest_lap_rank = 1;
+        state.data.payload.results[1].fastest_lap_number = 43;
+      }
+      return state;
+    } };
+    card.hass = { ...demo.hass };
+  });
+  const table = page.getByRole('table', { name: 'Historical archive', exact: true });
+  await expect(table.getByRole('columnheader', { name: 'Best lap', exact: true })).toBeVisible();
+  await expect(table.getByRole('row').nth(1)).toContainText('1:22.670');
+  await expect(table.getByRole('row').nth(1)).not.toContainText('Race fastest lap');
+  await expect(table.getByRole('row').nth(2)).toContainText('1:22.091');
+  await expect(table.getByRole('row').nth(2)).toContainText('Race fastest lap');
+  await expect(table.getByRole('row').nth(3).getByRole('cell').last()).toHaveText('—');
+  await table.getByRole('row').nth(2).getByRole('button').click();
+  await expect(table.getByRole('definition').filter({ hasText: '43' })).toBeVisible();
+  await expect(table.getByText('Best lap number', { exact: true })).toBeVisible();
+});
+
 test('qualifying timing table shows a rounded gap instead of a raw float', async ({ page }) => {
   await page.evaluate(() => {
     window.mountModular({ scene: 'qualifying', config: { modules: [{ type: 'timing', fields: ['driver', 'qualifying_gap'], options: { profile: 'custom' } }] } });

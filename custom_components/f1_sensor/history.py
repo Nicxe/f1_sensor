@@ -434,6 +434,9 @@ class HistoryService:
         for item in _sequence(_mapping(race).get(source_key)):
             driver = _mapping(item.get("Driver"))
             constructor = _mapping(item.get("Constructor"))
+            fastest_lap = (
+                _mapping(item.get("FastestLap")) if source_key == "Results" else {}
+            )
             status_text = (_text(item.get("status")) or "classified").lower()
             status = (
                 "disqualified"
@@ -472,6 +475,11 @@ class HistoryService:
                     "q1": item.get("Q1"),
                     "q2": item.get("Q2"),
                     "q3": item.get("Q3"),
+                    "fastest_lap_time": _text(
+                        _mapping(fastest_lap.get("Time")).get("time")
+                    ),
+                    "fastest_lap_number": _as_int(fastest_lap.get("lap")),
+                    "fastest_lap_rank": _as_int(fastest_lap.get("rank")),
                 }
             )
         self._registry.normalize(

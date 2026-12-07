@@ -208,6 +208,9 @@ async def test_history_results_normalize_jolpica_classification(
         "q1": None,
         "q2": None,
         "q3": None,
+        "fastest_lap_time": None,
+        "fastest_lap_number": None,
+        "fastest_lap_rank": None,
     }
     assert result["coverage"]["provider"] == "jolpica"
     assert result["coverage"]["results"] == "available"

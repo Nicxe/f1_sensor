@@ -281,6 +281,7 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
     return { id: id ?? `unidentified:${index}`, stableId, sharedCar, number: key(item.driver_number), driver: text(item.driver_acronym) ?? name ?? stableId ?? '—', name: name ?? stableId ?? '—',
       team: text(item.constructor_name), team_id: text(item.constructor_id), result_position: position, grid_position: Number.isInteger(grid) && grid >= 0 ? grid : null,
       position_change: positionChange(position, grid), laps: number(item.laps), points: number(item.points), result_time: text(item.duration), result_status: text(item.status_detail) ?? text(item.status),
+      best_lap: seconds(item.fastest_lap_time), best_lap_number: positiveInteger(item.fastest_lap_number), fastest_lap_rank: positiveInteger(item.fastest_lap_rank),
       q1_time: seconds(item.q1), q2_time: seconds(item.q2), q3_time: seconds(item.q3), history: [] };
   }));
   const selectedIds = options.selected, filteredRows = selectedIds.length ? rows.filter(row => selectedIds.includes(row.stableId) || selectedIds.includes(row.id)) : rows;

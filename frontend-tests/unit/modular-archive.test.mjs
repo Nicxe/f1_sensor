@@ -11,6 +11,37 @@ const demo = makeDemo('race'), read = demo.preview.history;
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
 
+test('GP best laps preserve classification order and depend on the published rank', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../custom_components/f1_sensor/tests/fixtures/jolpica_2026_australia_results.json', import.meta.url))).MRData.RaceTable.Races[0];
+  const results = raw.Results.map(row => ({
+    driver_id: row.Driver.driverId, driver_number: row.number, position: row.position,
+    fastest_lap_time: row.FastestLap?.Time?.time, fastest_lap_number: row.FastestLap?.lap, fastest_lap_rank: row.FastestLap?.rank,
+  }));
+  const read = query => ({ status: 'ready', data: { payload: query.type.endsWith('/catalog')
+    ? { year: 2026, meetings: [{ round: 1, sessions: [{ session_key: 'race', kind: 'race', date: raw.date }] }] }
+    : { results } } });
+  const config = module({ year: 2026, round: '1', session_key: 'race', profile: 'custom' }, { fields: ['result_position', 'driver', 'best_lap'] });
+  const model = archiveModel(config, 'one', read);
+  assert.equal(model.rows.length, 22);
+  assert.deepEqual(model.rows.map(row => row.stableId), results.map(row => row.driver_id));
+  assert.equal(model.rows.filter(row => row.best_lap != null).length, 20);
+  const fastest = model.rows.find(row => row.fastest_lap_rank === 1);
+  assert.equal(fastest.stableId, 'max_verstappen');
+  assert.ok(Math.abs(fastest.best_lap - 82.091) < 0.000001);
+  assert.equal(fastest.best_lap_number, 43);
+  assert.equal(fieldDefinition(config, 'best_lap').path, 'results[].fastest_lap_time');
+  assert.equal(fieldDefinition(config, 'best_lap').source, 'history/results');
+  assert.equal(model.requests.length, 2);
+  assert.ok(model.requests.every(query => !query.type.endsWith('/laps')));
+  results[0].fastest_lap_time = '1:00.000';
+  results[0].fastest_lap_rank = undefined;
+  assert.equal(archiveModel(config, 'one', read).rows[0].fastest_lap_rank, null);
+  results.forEach(row => { delete row.fastest_lap_time; delete row.fastest_lap_number; delete row.fastest_lap_rank; });
+  const oldBackend = archiveModel(config, 'one', read);
+  assert.equal(oldBackend.rows.length, 22);
+  assert.ok(oldBackend.rows.every(row => row.best_lap === null));
+});
+
 test('shared-car classifications preserve each car while driver selection and lap joins use the driver identity', () => {
   const raw = JSON.parse(readFileSync(new URL('../../custom_components/f1_sensor/tests/fixtures/jolpica_1955_argentina_results.json', import.meta.url))).MRData.RaceTable.Races[0];
   const results = raw.Results.map(row => ({ driver_id: row.Driver.driverId, driver_number: Number(row.number), driver_name: row.Driver.givenName + ' ' + row.Driver.familyName, position: Number(row.position) }));

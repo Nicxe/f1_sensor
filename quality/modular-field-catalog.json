@@ -402,6 +402,44 @@
             },
             {
               "capability": "history",
+              "comparison": "published_fastest_lap_rank",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "archive_selection",
+              "id": "best_lap",
+              "identity": [
+                "entry",
+                "season",
+                "round",
+                "session",
+                "driver"
+              ],
+              "label": "Best lap",
+              "mobile": 2,
+              "modes": [
+                "history"
+              ],
+              "path": "results[].fastest_lap_time",
+              "presentations": [
+                "table",
+                "detail"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "history/results",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "classification_duration",
+              "unit": "s"
+            },
+            {
+              "capability": "history",
               "filterable": false,
               "freshness": "published",
               "generation": "archive_selection",
