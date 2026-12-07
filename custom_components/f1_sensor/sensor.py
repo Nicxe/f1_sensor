@@ -3188,17 +3188,7 @@ class F1DriverListSensor(F1BaseEntity, RestoreEntity, SensorEntity):
 
 
 class F1CurrentTyresSensor(_CoordinatorStreamSensorBase):
-    """Live sensor exposing current tyre compound per car.
-
-    - State: number of drivers exposed in the list.
-    - Attributes: drivers: [
-        {
-          racing_number,
-          compound, compound_short, compound_color,
-          new, stint_laps
-        }
-      ]
-    """
+    """Expose the driver count, current tyres and session stint history."""
 
     # Simple mappings for UI-friendly representation
     _COMPOUND_SHORT = {
@@ -3219,6 +3209,7 @@ class F1CurrentTyresSensor(_CoordinatorStreamSensorBase):
     }
 
     _attr_translation_key = "current_tyres"
+    _unrecorded_attributes = frozenset({"drivers"})
 
     def __init__(self, coordinator, unique_id, entry_id, device_name):
         super().__init__(coordinator, unique_id, entry_id, device_name)
