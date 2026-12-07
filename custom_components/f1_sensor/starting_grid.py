@@ -112,6 +112,9 @@ class StartingGridCoordinator(DataUpdateCoordinator):
             CONTEXT_RACE: {},
         }
         self._state = self._empty_state()
+        self.grid_observed_at: datetime | None = None
+        self.grid_observation = 0
+        self._grid_session_path: str | None = None
 
     async def async_close(self, *_: Any) -> None:
         for unsub in list(self._unsubs):
@@ -220,6 +223,75 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         if self._is_no_spoiler_active():
             return
         self.async_set_updated_data(dict(self._state))
+
+    def _observe_grid(self) -> None:
+        """Record timing evidence, independently of roster and entity updates."""
+        self.grid_observation += 1
+        self.grid_observed_at = dt_util.utcnow()
+        self._grid_session_path = self._current_session.get("path") or None
+
+    def _grid_updated_at(self, rows, status, context, source) -> str:
+        if (
+            self._state.get("grid") != rows
+            or self._state.get("status") != status
+            or self._state.get("grid_context") != context
+            or self._state.get("source") != source
+        ):
+            self.grid_observed_at = dt_util.utcnow()
+        return self._now_iso()
+
+    def grid_matches_card_session(self, info: dict[str, Any] | None) -> bool:
+        """Check the published grid against the card's delayed session identity."""
+        grid = self.data
+        context = grid.get("grid_context")
+        if context not in (CONTEXT_SPRINT, CONTEXT_RACE):
+            return False
+        if not info:
+            # SessionInfo clears between live windows. Resolve the upcoming
+            # start from the schedule, including the night after qualifying.
+            now = dt_util.utcnow()
+            upcoming = (
+                session
+                for session in self._index_sessions_for_weekend(grid.get("weekend_key"))
+                if self._session_kind_from_values(
+                    session.get("Name"), session.get("Type")
+                )
+                == context
+                and (
+                    start := self._parse_session_datetime(
+                        session.get("StartDate"), session.get("GmtOffset")
+                    )
+                )
+                is not None
+                and start > now
+            )
+            session = next(upcoming, None)
+            if session is None:
+                return False
+            info = {**session, "Meeting": session.get("_meeting")}
+        weekend = self._weekend_key_from_session_info(info)
+        if not weekend or weekend != grid.get("weekend_key"):
+            return False
+        kind = self._session_kind_from_values(info.get("Name"), info.get("Type"))
+        info_key, grid_key = self._session_key(info), grid.get("session_key")
+        same_session = (
+            info_key == grid_key
+            if info_key and grid_key
+            else bool(
+                self._grid_session_path and self._grid_session_path == info.get("Path")
+            )
+        )
+        if grid["status"] == STATUS_CONFIRMED:
+            return kind == context and same_session
+        qualifying = self._source_session_name(context)
+        if kind == self._session_kind_from_values(qualifying, "Qualifying"):
+            return same_session or (
+                grid["source"] == SOURCE_ARCHIVE and grid.get("session_key") is None
+            )
+        # Qualifying and the start it sets have different session keys.
+        return kind == context and (
+            same_session or grid.get("source_session_name") == qualifying
+        )
 
     def _is_replay_active(self) -> bool:
         reason = getattr(self._live_state, "reason", None)
@@ -499,6 +571,7 @@ class StartingGridCoordinator(DataUpdateCoordinator):
             CONTEXT_SPRINT if kind == SESSION_KIND_SPRINT_QUALIFYING else CONTEXT_RACE
         )
         if self._merge_timing_data(payload, context):
+            self._observe_grid()
             if self._current_status in FINISHED_STATUSES:
                 self._build_provisional_grid(context, source=SOURCE_LIVE_QUALIFYING)
             elif self._state.get("status") != STATUS_COLLECTING:
@@ -547,7 +620,21 @@ class StartingGridCoordinator(DataUpdateCoordinator):
                 positions[rn_key] = (grid_pos, line)
                 changed = True
         if changed:
+            self._observe_grid()
             self._build_confirmed_grid(context)
+        elif (
+            self._state.get("status") == STATUS_CONFIRMED
+            and positions
+            and all(
+                isinstance(row := lines.get(rn), dict)
+                and self._parse_int(row.get("GridPos")) == grid_pos
+                for rn, (grid_pos, _) in positions.items()
+            )
+        ):
+            # A full retransmission can re-establish ownership after a replay
+            # or delay change even when no public sensor value changes.
+            self._observe_grid()
+            self.async_update_listeners()
 
     def _merge_driver_list(self, payload: dict[str, Any]) -> bool:
         changed = False
@@ -642,7 +729,9 @@ class StartingGridCoordinator(DataUpdateCoordinator):
                 or self._source_session_name(context),
                 "target_session_name": self._target_session_name(context),
                 "source": source,
-                "source_updated_at": self._now_iso(),
+                "source_updated_at": self._grid_updated_at(
+                    rows, STATUS_PROVISIONAL, context, source
+                ),
                 "cleared_at": None,
                 "cleared_reason": None,
                 "grid": rows,
@@ -695,7 +784,9 @@ class StartingGridCoordinator(DataUpdateCoordinator):
                 "source_session_name": self._current_session.get("name"),
                 "target_session_name": self._target_session_name(context),
                 "source": SOURCE_GRIDPOS,
-                "source_updated_at": self._now_iso(),
+                "source_updated_at": self._grid_updated_at(
+                    rows, STATUS_CONFIRMED, context, SOURCE_GRIDPOS
+                ),
                 "cleared_at": None,
                 "cleared_reason": None,
                 "grid": rows,
@@ -767,6 +858,7 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         if len(set(resolved.values())) != len(resolved):
             return
         self._confirmed_grid_positions[context] = candidate
+        self._observe_grid()
         self._build_confirmed_grid(context)
 
     @classmethod
@@ -906,12 +998,16 @@ class StartingGridCoordinator(DataUpdateCoordinator):
             if self._is_replay_active():
                 return
             if timing_data:
+                updated = False
                 for payload in self._iter_json_stream(timing_data):
-                    self._merge_timing_data(payload, context)
+                    if self._merge_timing_data(payload, context):
+                        updated = True
                 if self._state.get("status") not in (
                     STATUS_CONFIRMED,
                     STATUS_UNAVAILABLE,
                 ):
+                    if updated:
+                        self._observe_grid()
                     self._build_provisional_grid(context, source=SOURCE_ARCHIVE)
         except asyncio.CancelledError:
             raise
@@ -1207,7 +1303,7 @@ class StartingGridCoordinator(DataUpdateCoordinator):
 
     @staticmethod
     def _session_key(payload: dict[str, Any]) -> str | None:
-        key = payload.get("Key")
+        key = payload.get("Key") or payload.get("SessionKey")
         return str(key).strip() if key is not None else None
 
     @staticmethod

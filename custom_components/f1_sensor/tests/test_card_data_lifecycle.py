@@ -24,6 +24,7 @@ from custom_components.f1_sensor import (
 )
 from custom_components.f1_sensor.card_data import CardDataStore
 from custom_components.f1_sensor.const import DOMAIN
+from custom_components.f1_sensor.live_delay import LiveDelayController
 from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
 from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
 from custom_components.f1_sensor.replay_mode import (
@@ -36,6 +37,7 @@ from custom_components.f1_sensor.replay_mode import (
 from custom_components.f1_sensor.runtime import active_sensor_demand
 from custom_components.f1_sensor.sensor import F1TrackLimitsSensor
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.starting_grid import StartingGridCoordinator
 
 
 class Source:
@@ -162,6 +164,335 @@ async def test_session_change_retires_generation_and_spoiler_clears_reconnect(ha
     await owner.async_close()
 
 
+_QUALIFYING = {
+    "Key": 11432,
+    "Name": "Qualifying",
+    "Type": "Qualifying",
+    "SessionStatus": "Started",
+    "Meeting": {"Key": 1302, "Name": "Abu Dhabi Grand Prix"},
+}
+_RACE = {
+    **_QUALIFYING,
+    "Key": 11436,
+    "Type": "Race",
+    "Name": "Race",
+    "SessionStatus": "Inactive",
+}
+_GRID_POSITIONS = {
+    "Lines": {"6": {"Line": 1, "GridPos": "1"}, "12": {"Line": 2, "GridPos": "2"}}
+}
+_CORRECTED_GRID = {
+    "Lines": {"6": {"Line": 2, "GridPos": "2"}, "12": {"Line": 1, "GridPos": "1"}}
+}
+
+
+@pytest.fixture
+async def starting_grid_card(hass):
+    entry, data, owner = setup(hass)
+    live = data["live_state"] = LiveAvailabilityTracker()
+    live.set_state(True, "live_window")
+    delay = data["live_delay_controller"] = LiveDelayController(hass, entry.entry_id)
+    await delay.async_initialize(0)
+    delay._store.async_save = AsyncMock()
+    session = data["session_info_coordinator"] = Source(hass, _QUALIFYING)
+    schedule = data["session_coordinator"] = SimpleNamespace(data={})
+    grid = data["starting_grid_coordinator"] = StartingGridCoordinator(
+        hass, schedule, live_state=live
+    )
+    grid._on_session_info(_QUALIFYING)
+    owner._storage.async_load = AsyncMock(return_value=None)
+    owner._storage.async_save = AsyncMock()
+    await owner.async_start()
+    stop = owner.subscribe(["session_context"], lambda _message: None)
+    try:
+        yield owner, grid, session, delay, data
+    finally:
+        stop()
+        await owner.async_close()
+        await grid.async_close()
+        await delay.async_close()
+
+
+async def test_confirmed_grid_waits_for_delayed_race_then_notifies_open_card(
+    hass, starting_grid_card, freezer
+):
+    owner, grid, session, delay, _ = starting_grid_card
+    freezer.move_to("2026-12-06T12:07:39Z")
+    await delay.async_set_delay(50)
+    messages = []
+    stop = owner.subscribe(["starting_grid"], messages.append)
+    try:
+        # GridPos reaches the grid coordinator before the delayed SessionInfo.
+        grid._on_session_info(_RACE)
+        grid._on_timing_app_data(_GRID_POSITIONS)
+        assert grid.data["status"] == "confirmed"
+        assert owner.snapshot("starting_grid")["payload"] is None
+
+        freezer.move_to("2026-12-06T12:08:21Z")
+        session.data = _RACE
+        session.update()
+        assert owner.snapshot("starting_grid")["payload"] is None
+
+        freezer.move_to("2026-12-06T12:08:31Z")
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        latest = messages[-1]
+        assert latest["context"]["session_id"] == "11436"
+        assert latest["status"] == "ready"
+        assert latest["payload"]["state"] == "confirmed"
+        assert latest["payload"]["attributes"]["grid_count"] == 2
+    finally:
+        stop()
+
+
+@pytest.mark.parametrize(
+    ("field", "identity", "other"),
+    [
+        ("Key", 11436, 11400),
+        ("SessionKey", 11436, 11400),
+        (
+            "Path",
+            "2026/2026-12-06_Abu_Dhabi_Grand_Prix/2026-12-06_Race/",
+            "2026/2026-12-06_Abu_Dhabi_Grand_Prix/2026-12-05_Qualifying/",
+        ),
+    ],
+)
+async def test_late_starting_grid_subscriber_gets_already_confirmed_grid(
+    starting_grid_card, field, identity, other
+):
+    owner, grid, session, _, _ = starting_grid_card
+    race = _RACE.copy()
+    del race["Key"]
+    race[field] = identity
+    session.data = race
+    session.update()
+    grid._on_session_info(race)
+    grid._on_timing_app_data(_GRID_POSITIONS)
+
+    messages = []
+    stop = owner.subscribe(["starting_grid"], messages.append)
+    try:
+        assert messages[-1]["status"] == "ready"
+        assert messages[-1]["payload"]["attributes"]["grid_count"] == 2
+        # A session name can repeat. The same weekend and label do not suffice.
+        session.data = {**race, field: other}
+        session.update()
+        assert owner.snapshot("starting_grid")["payload"] is None
+    finally:
+        stop()
+
+
+@pytest.mark.parametrize(
+    ("qualifying", "target"), [("Qualifying", "Race"), ("Sprint Qualifying", "Sprint")]
+)
+async def test_qualifying_provisional_grid_visible_before_confirmation(
+    starting_grid_card, freezer, qualifying, target
+):
+    owner, grid, session, _, data = starting_grid_card
+    freezer.move_to("2026-12-05T19:00:00Z")
+    session.data = {**_QUALIFYING, "Name": qualifying}
+    session.update()
+    grid._on_session_info(session.data)
+    grid._on_timing_data(
+        {"Lines": {"6": {"Position": "1", "BestLapTime": {"Value": "1:23.456"}}}}
+    )
+    grid._on_session_status({"Status": "Finalised"})
+    snapshot = owner.snapshot("starting_grid")
+    assert snapshot["status"] == "ready"
+    assert snapshot["payload"]["state"] == "provisional"
+    assert snapshot["payload"]["attributes"]["target_session_name"] == target
+    # Between sessions only the weekend schedule can identify the upcoming grid.
+    upcoming = {
+        "Key": _RACE["Key"],
+        "Type": "Race",
+        "Name": target,
+        "StartDate": "2026-12-06T13:00:00",
+        "GmtOffset": "00:00:00",
+    }
+    completed = {
+        "Key": _QUALIFYING["Key"],
+        "Type": "Qualifying",
+        "Name": qualifying,
+        "StartDate": "2026-12-05T17:00:00",
+        "EndDate": "2026-12-05T18:00:00",
+        "GmtOffset": "00:00:00",
+    }
+    meeting = {**_RACE["Meeting"], "Sessions": [completed, upcoming]}
+    schedule = data["session_coordinator"]
+    schedule.data = {"Meetings": [meeting]}
+    session.data = None
+    session.update()
+    data["live_state"].set_state(False, f"waiting-{target}", scheduled_idle=True)
+    idle = owner.snapshot("starting_grid")
+    assert idle["status"] == "ready"
+    assert idle["payload"]["state"] == "provisional"
+    schedule.data = {"Meetings": [{**meeting, "Key": 1400}]}
+    assert owner.snapshot("starting_grid")["payload"] is None
+    schedule.data = {
+        "Meetings": [
+            {**meeting, "Sessions": [{**upcoming, "StartDate": "2026-12-04T13:00:00"}]}
+        ]
+    }
+    assert owner.snapshot("starting_grid")["payload"] is None
+
+    schedule.data = {"Meetings": [meeting]}
+    data["live_state"].set_state(True, "live_window")
+    session.data = {
+        **upcoming,
+        "SessionStatus": "Inactive",
+        "Meeting": _RACE["Meeting"],
+    }
+    session.update()
+    grid._on_session_info(session.data)
+    assert owner.snapshot("starting_grid")["payload"]["state"] == "provisional"
+    session.data = {**_RACE, "Key": 11500, "Meeting": {"Key": 1400}}
+    session.update()
+    assert owner.snapshot("starting_grid")["payload"] is None
+
+
+async def test_repeat_qualifying_status_does_not_postpone_provisional_grid(
+    hass, starting_grid_card, freezer
+):
+    owner, grid, _, delay, _ = starting_grid_card
+    freezer.move_to("2026-12-05T15:00:00Z")
+    start = dt_util.utcnow()
+    await delay.async_set_delay(50)
+    messages = []
+    stop = owner.subscribe(["starting_grid"], messages.append)
+    try:
+        grid._on_timing_data(
+            {"Lines": {"6": {"Position": "1", "BestLapTime": {"Value": "1:23.456"}}}}
+        )
+        for elapsed in (0, 20, 40):
+            freezer.move_to(start + timedelta(seconds=elapsed))
+            grid._on_session_status({"Status": "Finalised"})
+            assert grid.data["status"] == "provisional"
+            assert owner.snapshot("starting_grid")["payload"] is None
+
+        freezer.move_to(start + timedelta(seconds=51))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert messages[-1]["status"] == "ready"
+        assert messages[-1]["payload"]["state"] == "provisional"
+        assert messages[-1]["payload"]["attributes"]["grid"][0]["racing_number"] == "6"
+        grid._on_session_status({"Status": "Finalised"})
+        assert owner.snapshot("starting_grid")["status"] == "ready"
+    finally:
+        stop()
+
+
+async def test_grid_correction_appears_after_its_own_delay(
+    hass, starting_grid_card, freezer
+):
+    owner, grid, session, delay, _ = starting_grid_card
+    freezer.move_to("2026-12-06T12:07:39Z")
+    start = dt_util.utcnow()
+    await delay.async_set_delay(50)
+    session.data = _RACE
+    session.update()
+    grid._on_session_info(_RACE)
+    messages = []
+    stop = owner.subscribe(["starting_grid"], messages.append)
+    try:
+        grid._on_timing_app_data(_GRID_POSITIONS)
+        freezer.move_to(start + timedelta(seconds=20))
+        grid._on_timing_app_data(_CORRECTED_GRID)
+        assert grid.data["grid"][0]["racing_number"] == "12"
+        assert owner.snapshot("starting_grid")["payload"] is None
+
+        for elapsed, leader in [(51, "6"), (71, "12")]:
+            freezer.move_to(start + timedelta(seconds=elapsed))
+            async_fire_time_changed(hass, dt_util.utcnow())
+            await hass.async_block_till_done()
+            assert messages[-1]["status"] == "ready"
+            rows = messages[-1]["payload"]["attributes"]["grid"]
+            assert rows[0]["racing_number"] == leader
+            assert rows[0]["grid_position"] == 1
+    finally:
+        stop()
+
+
+@pytest.mark.parametrize("retirement", ["weekend", "replay", "delay"])
+async def test_previous_grid_cannot_cross_context_barrier(
+    starting_grid_card, retirement
+):
+    owner, grid, session, delay, data = starting_grid_card
+    session.data = _RACE
+    session.update()
+    stop = owner.subscribe(["starting_grid"], lambda _message: None)
+    try:
+        grid._on_session_info(_RACE)
+        grid._on_timing_app_data(_GRID_POSITIONS)
+        assert owner.snapshot("starting_grid")["status"] == "ready"
+        if retirement == "weekend":
+            session.data = {**_RACE, "Key": 11500, "Meeting": {"Key": 1400}}
+            session.update()
+        elif retirement == "replay":
+            data["replay_controller"] = SimpleNamespace(
+                replay_active=True, active_session_id="11436"
+            )
+            data["live_state"].set_state(True, "replay")
+        else:
+            await delay.async_set_delay(30)
+            await delay.async_set_delay(0)
+        assert owner.snapshot("starting_grid")["payload"] is None
+        # A regular coordinator refresh republishes the retained sensor state.
+        # It does not observe new grid positions in the new context.
+        await grid.async_refresh()
+        assert owner.snapshot("starting_grid")["payload"] is None
+        if retirement == "replay":
+            data["replay_controller"].replay_active = False
+            data["live_state"].set_state(False, "replay-stopped")
+            data["live_state"].set_state(True, "live_window")
+            assert owner.snapshot("starting_grid")["payload"] is None
+            await grid.async_refresh()
+            assert owner.snapshot("starting_grid")["payload"] is None
+        if retirement in {"replay", "delay"}:
+            grid._on_driver_list({"6": {"TeamColour": "123456"}})
+            assert grid.data["grid"][0]["team_color"] == "#123456"
+            assert owner.snapshot("starting_grid")["payload"] is None
+            # A complete fresh GridPos message can confirm the same order again.
+            grid._on_timing_app_data(_GRID_POSITIONS)
+            assert owner.snapshot("starting_grid")["payload"]["state"] == "confirmed"
+    finally:
+        stop()
+
+
+async def test_grid_subscription_after_unobserved_delay_round_trip(hass):
+    entry, data, owner = setup(hass)
+    # This installation has no coordinator for any background history product.
+    del data["race_control_coordinator"]
+    live = data["live_state"] = LiveAvailabilityTracker()
+    live.set_state(True, "live_window")
+    data["session_info_coordinator"].data = _RACE
+    grid = data["starting_grid_coordinator"] = StartingGridCoordinator(
+        hass, SimpleNamespace(data={}), live_state=live
+    )
+    delay = data["live_delay_controller"] = LiveDelayController(hass, entry.entry_id)
+    await delay.async_initialize(0)
+    delay._store.async_save = AsyncMock()
+    await owner.async_start()
+    try:
+        grid._on_session_info(_RACE)
+        grid._on_timing_app_data(_GRID_POSITIONS)
+        assert grid.data["status"] == "confirmed"
+        await delay.async_set_delay(30)
+        await delay.async_set_delay(0)
+
+        messages = []
+        stop = owner.subscribe(["starting_grid"], messages.append)
+        try:
+            assert messages[-1]["payload"] is None
+            grid._on_timing_app_data(_GRID_POSITIONS)
+            assert owner.snapshot("starting_grid")["payload"]["state"] == "confirmed"
+        finally:
+            stop()
+    finally:
+        await owner.async_close()
+        await grid.async_close()
+        await delay.async_close()
+
+
 async def test_timing_publications_are_coalesced_but_context_is_immediate(hass):
     entry, data, owner = setup(hass)
     messages = []
@@ -261,8 +592,6 @@ async def test_replay_delay_clock_and_final_unsubscribe_are_owned_by_runtime(has
 
     from homeassistant.util import dt as dt_util
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
-
-    from custom_components.f1_sensor.live_delay import LiveDelayController
 
     entry, data, owner = setup(hass)
     replay_callbacks = []

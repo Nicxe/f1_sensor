@@ -530,7 +530,9 @@ class FormationStartTracker:
         ).total_seconds()
         delay = max(0.0, delay)
         session_id = self._session_id
-        self._task = self._hass.async_create_task(self._run_probe(delay, session_id))
+        self._task = self._hass.async_create_background_task(
+            self._run_probe(delay, session_id), "F1 formation start probe"
+        )
 
     def _cancel_task(self) -> None:
         if self._task is None:
