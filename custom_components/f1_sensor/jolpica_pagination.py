@@ -160,7 +160,9 @@ def result_leaf_keys(
                 raise JolpicaPaginationError(
                     f"Jolpica {collection} leaf is missing its identity"
                 )
-            keys.append((season, round_number, driver_id))
+            # A driver could race multiple cars in historical Grands Prix.
+            car_number = str(row.get("number") or "").strip()
+            keys.append((season, round_number, driver_id, car_number))
     return keys
 
 
