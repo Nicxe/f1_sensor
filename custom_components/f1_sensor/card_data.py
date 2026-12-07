@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Iterable
 from copy import deepcopy
+from datetime import timedelta
 from time import monotonic
 from typing import Any
 from uuid import uuid4
@@ -71,6 +73,8 @@ class CardDataStore:
         self._restored = set()
         self._published = {}
         self._waiting_for_source = set()
+        self._retired_grid_observation = 0
+        self._grid_revisions = deque()
         self._storage = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_card_data_v1")
 
     async def async_start(self):
@@ -101,6 +105,7 @@ class CardDataStore:
             self._lifecycle_unsubs.append(
                 availability.add_listener(self._availability_changed)
             )
+        self._check_context()
         self._reconcile_listeners()
         for key in self._wanted():
             self.snapshot(key)
@@ -145,7 +150,10 @@ class CardDataStore:
         if self._context_token is not None and token != self._context_token:
             previous = self._context_token
             saved = self._persisted
-            self.reset_for_replay()
+            live_session_change = (
+                previous[0] == token[0] == "live" and previous[2:] == token[2:]
+            )
+            self.reset_for_replay(live_session_change=live_session_change)
             if (
                 previous[1] is None
                 and previous[0] == token[0]
@@ -167,8 +175,15 @@ class CardDataStore:
         return token
 
     @callback
-    def reset_for_replay(self):
+    def reset_for_replay(self, *, live_session_change=False):
         """Retire model state before a session/source change or replay rebuild."""
+        if not live_session_change:
+            # A matching session key alone cannot authorize an observation
+            # from before a replay, seek or live-delay change.
+            self._retired_grid_observation = getattr(
+                self.data.get("starting_grid_coordinator"), "grid_observation", 0
+            )
+        self._grid_revisions.clear()
         self.generation = uuid4().hex
         self._models.clear()
         self._waiting_for_source = set(LIVE_PRODUCTS)
@@ -227,6 +242,8 @@ class CardDataStore:
 
     @callback
     def _availability_changed(self, _live, _reason):
+        # Retire the prior delay/source even if no dashboard is currently open.
+        self._check_context()
         self._ensure_clock()
         for key in self._wanted():
             if key in self.allowed:
@@ -274,7 +291,7 @@ class CardDataStore:
         elapsed = monotonic() - self._last_sent.get(key, 0)
         if (
             key not in LIVE_PRODUCTS
-            or key in {"current_session", "session_status"}
+            or key in {"current_session", "session_status", "starting_grid"}
             or elapsed >= 1
         ):
             self._publish(key)
@@ -290,6 +307,51 @@ class CardDataStore:
     def snapshot(self, key: str) -> dict[str, Any]:
         """Read a protected projection without acquiring any background demand."""
         return deepcopy(self._snapshot(key))
+
+    def _waiting_for_observation(self, key, context):
+        waiting = key in self._waiting_for_source
+        if key != "starting_grid":
+            return waiting
+        coordinator = self.data.get("starting_grid_coordinator")
+        grid = getattr(coordinator, "data", None)
+        if not grid or grid.get("status") not in {"confirmed", "provisional"}:
+            return waiting
+        if context[0] != "live":
+            # The live grid coordinator ignores interactive replay frames.
+            return (
+                waiting
+                or getattr(self.data.get("replay_controller"), "replay_active", False)
+                is True
+            )
+        info = getattr(self.data.get("session_info_coordinator"), "data", None)
+        return (
+            coordinator.grid_observation <= self._retired_grid_observation
+            or not coordinator.grid_matches_card_session(info)
+        )
+
+    def _delayed_grid_payload(self, coordinator, payload, seconds):
+        """Deliver each observed grid in order at its configured live delay."""
+        key = "starting_grid"
+        cutoff = dt_util.utcnow() - timedelta(seconds=seconds)
+        observed = coordinator.grid_observed_at
+        if key not in self._listeners:
+            return payload if observed <= cutoff else None
+        revisions = self._grid_revisions
+        if not revisions or revisions[-1][0] != observed:
+            revisions.append((observed, payload))
+        while len(revisions) > 1 and revisions[1][0] <= cutoff:
+            revisions.popleft()
+        visible = revisions[0][0] <= cutoff
+        pending = 1 if visible else 0
+        if len(revisions) > pending and key not in self._delayed:
+
+            @callback
+            def publish_grid(_now):
+                self._publish(key)
+
+            remaining = revisions[pending][0] - cutoff
+            self._delayed[key] = async_call_later(self.hass, remaining, publish_grid)
+        return revisions[0][1] if visible else None
 
     def _snapshot(self, key: str) -> dict[str, Any]:
         """Retain an owned envelope internally; copy it before calling consumers."""
@@ -315,7 +377,7 @@ class CardDataStore:
         ):
             # A coordinator update cannot assign an unidentified active replay.
             status, reason = "loading", "waiting_for_current_context"
-        elif key in self._waiting_for_source:
+        elif self._waiting_for_observation(key, context_token):
             status, reason = "loading", "waiting_for_current_context"
         elif key == "session_context":
             payload = {
@@ -389,6 +451,20 @@ class CardDataStore:
                     status, reason, payload = "unavailable", "source_inactive", None
                 elif not getattr(coordinator, "last_update_success", True):
                     status, reason = "stale", "source_update_failed"
+        if key == "starting_grid":
+            if (
+                payload
+                and payload["state"] in {"confirmed", "provisional"}
+                and context_token[0] == "live"
+                and context_token[3] > 0
+            ):
+                payload = self._delayed_grid_payload(
+                    coordinator, payload, context_token[3]
+                )
+                if payload is None:
+                    status, reason = "loading", "waiting_for_current_context"
+            else:
+                self._grid_revisions.clear()
         attributes = payload["attributes"] if payload else {}
         live = key in LIVE_PRODUCTS or key in {"session_context", "replay_status"}
         context = (
@@ -483,6 +559,10 @@ class CardDataStore:
                 callbacks.discard(listener)
                 if not callbacks:
                     self._listeners.pop(key, None)
+                    if key == "starting_grid":
+                        self._grid_revisions.clear()
+                        if cancel := self._delayed.pop(key, None):
+                            cancel()
             self._reconcile_listeners()
             if not self._listeners and self._spoiler_unsub is not None:
                 self._spoiler_unsub()
