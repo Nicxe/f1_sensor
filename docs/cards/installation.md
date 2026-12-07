@@ -14,14 +14,14 @@ The **F1 Sensor** dashboard card is bundled with the integration. You do not nee
 4. Search for **F1 Sensor** and select the card.
 5. Choose a preset, review the preview and save.
 
-The integration registers `/local/f1-sensor-live-data-card/f1-sensor-live-data-card.js?v=...` as a JavaScript module. With one F1 Sensor installation, the card selects it automatically.
+The integration registers `/local/f1-sensor-live-data-card/register.js?v=...` as a JavaScript module. With one F1 Sensor installation, the card selects it automatically.
 
 ## Update the card
 
 Update the F1 Sensor integration, restart Home Assistant and reload the dashboard. If the editor or card still looks older, hard refresh the browser and check for duplicate resources before changing the card configuration.
 
 :::tip[Keep one managed resource]
-The current card and its supporting files are delivered together. Keep the integration-managed resource and remove stale copies from an earlier standalone card installation.
+The current card and its supporting files are delivered together. Keep the integration-managed resource and remove stale copies from an earlier standalone card installation. If you also use the frozen legacy package, keep its separate resource as described in the [archive instructions](https://github.com/Nicxe/f1-sensor-live-data-card).
 :::
 
 ## Remove a standalone resource
@@ -33,7 +33,7 @@ Confirm that the bundled **F1 Sensor** card opens before removing an old standal
 3. In Marketplace (or HACS on older Home Assistant versions), remove the old **F1 Sensor Live Data Card** dashboard repository if it is still installed.
 4. Open **Settings > Dashboards**, open the three-dot menu and select **Resources**.
 5. Remove stale entries such as `/local/f1-sensor-live-data-card.js` or `/hacsfiles/f1-sensor-live-data-card/...`.
-6. Keep the integration-managed `/local/f1-sensor-live-data-card/f1-sensor-live-data-card.js?v=...` JavaScript module.
+6. Keep the integration-managed `/local/f1-sensor-live-data-card/register.js?v=...` JavaScript module.
 7. Restart Home Assistant or reload dashboard resources, then hard refresh the browser.
 
 :::warning[Old standalone resources detected]
@@ -58,13 +58,15 @@ Do not remove a working integration to fix a browser resource problem. The integ
 <details>
 <summary>Use only when automatic resource registration is unavailable</summary>
 
-Copy the complete bundled directory from `custom_components/f1_sensor/www/f1-sensor-live-data-card/` to `config/www/f1-sensor-live-data-card/`. Keep all subdirectories and companion files together.
+Enable **Install the F1 Sensor dashboard card** and reload the integration. It copies the complete card into `config/www/f1-sensor-live-data-card/` and generates `localization/available-locales.json` there, including when Home Assistant manages resource URLs in YAML. Check that the generated file exists before adding the resource.
+
+If your YAML resource points directly to `f1-sensor-live-data-card.js`, replace that URL with the `register.js` URL below. The [frozen standalone package](https://github.com/Nicxe/f1-sensor-live-data-card) uses its own separate directory.
 
 Add this resource under **Settings > Dashboards > Resources**:
 
 | Field | Value |
 | --- | --- |
-| URL | `/local/f1-sensor-live-data-card/f1-sensor-live-data-card.js` |
+| URL | `/local/f1-sensor-live-data-card/register.js` |
 | Resource type | **JavaScript Module** |
 
 For a YAML-managed resource list:
@@ -72,7 +74,7 @@ For a YAML-managed resource list:
 ```yaml
 lovelace:
   resources:
-    - url: /local/f1-sensor-live-data-card/f1-sensor-live-data-card.js
+    - url: /local/f1-sensor-live-data-card/register.js
       type: module
 ```
 

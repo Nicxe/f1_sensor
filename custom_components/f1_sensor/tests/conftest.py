@@ -10,11 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 ROOT = Path(__file__).resolve().parents[3]
 CUSTOM_COMPONENTS = ROOT / "custom_components"
 BUNDLED_CARD_PATH = (
-    CUSTOM_COMPONENTS
-    / "f1_sensor"
-    / "www"
-    / "f1-sensor-live-data-card"
-    / "f1-sensor-live-data-card.js"
+    CUSTOM_COMPONENTS / "f1_sensor" / "www" / "f1-sensor-live-data-card" / "register.js"
 )
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))

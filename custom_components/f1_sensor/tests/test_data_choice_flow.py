@@ -82,7 +82,23 @@ async def test_migration_preserves_sensor_configuration_and_is_idempotent(hass, 
     config = entry(hass, minor_version=minor)
     before = (dict(config.data), dict(config.options))
     assert await async_migrate_entry(hass, config)
-    assert config.minor_version == 4
+    assert config.minor_version == 5
     assert (dict(config.data), dict(config.options)) == before
     assert await async_migrate_entry(hass, config)
     assert (dict(config.data), dict(config.options)) == before
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_retired_card_option_is_removed_on_upgrade(hass, enabled):
+    config = entry(hass, minor_version=4)
+    data = dict(config.data)
+    options = {**config.options, "install_dashboard_cards": enabled}
+    hass.config_entries.async_update_entry(
+        config,
+        data={**data, "install_legacy_cards": True},
+        options={**options, "install_legacy_cards": False},
+    )
+    assert await async_migrate_entry(hass, config)
+    assert config.data == data
+    assert config.options == options
+    assert config.minor_version == 5

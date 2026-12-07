@@ -92,7 +92,7 @@ No. On current backends, the modular card gets [data automatically](/features/ca
 
 ### Do I install the cards separately?
 
-No. They are bundled with the integration. Restart Home Assistant after installation and refresh your browser. Follow [Your first dashboard](/getting-started/first-dashboard).
+The modular F1 Sensor card comes with the integration. Restart Home Assistant after installation and refresh your browser, then follow [Your first dashboard](/getting-started/first-dashboard). The retired single-purpose cards are available separately in the [frozen archive](https://github.com/Nicxe/f1-sensor-live-data-card).
 
 ### Why do I still see an old card after updating?
 

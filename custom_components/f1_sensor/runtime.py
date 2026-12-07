@@ -12,7 +12,6 @@ from homeassistant.helpers.event import async_call_later
 
 from .const import (
     CONF_INSTALL_DASHBOARD_CARDS,
-    CONF_INSTALL_LEGACY_CARDS,
     CONF_LIVE_DELAY_REFERENCE,
     CONF_OPERATION_MODE,
     CONF_RACE_WEEK_START_DAY,
@@ -30,7 +29,6 @@ OPTION_KEYS = frozenset(
         "exposed_sensor_keys",
         "enable_race_control",
         CONF_INSTALL_DASHBOARD_CARDS,
-        CONF_INSTALL_LEGACY_CARDS,
         "live_delay_seconds",
         CONF_LIVE_DELAY_REFERENCE,
         CONF_OPERATION_MODE,

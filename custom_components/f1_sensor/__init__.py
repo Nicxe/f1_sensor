@@ -1711,7 +1711,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
             unique_id = DOMAIN
             changed = True
 
-    if entry.version < 4 or entry.minor_version < 4:
+    if entry.version < 4 or entry.minor_version < 5:
+        data.pop("install_legacy_cards", None)
+        options.pop("install_legacy_cards", None)
         changed = True
     if changed or entry.version != 4:
         hass.config_entries.async_update_entry(
@@ -1720,7 +1722,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
             options=options,
             unique_id=unique_id,
             version=4,
-            minor_version=max(entry.minor_version, 4) if entry.version == 4 else 4,
+            minor_version=max(entry.minor_version, 5) if entry.version == 4 else 5,
         )
     return True
 

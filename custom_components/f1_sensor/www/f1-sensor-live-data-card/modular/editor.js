@@ -9,11 +9,10 @@ const { telemetryPlan, telemetryModel } = await load('./telemetry-data.js');
 const { replayModel } = await load('./data.js');
 const { cardAccent, PALETTES, SIGNALS } = await load('./semantics.js');
 let telemetryLoading;
-const { restoreLegacy, isLegacyConfig } = await load('./migration.js');
 const { resultChoices, resultsModel, standingsModel, progressionModel, archiveModel, archivePlan } = await load('./season-data.js');
 
 export class F1SensorCardEditor extends LitElement {
-  static properties = { hass: { attribute: false }, config: { state: true }, selected: { state: true }, error: { state: true }, pendingPreset: { state: true }, entries: { state: true }, transfer: { state: true }, templateName: { state: true }, pendingTemplate: { state: true }, templateEntry: { state: true }, pendingRestore: { state: true }, originalTransfer: { state: true }, arranging: { state: true } };
+  static properties = { hass: { attribute: false }, config: { state: true }, selected: { state: true }, error: { state: true }, pendingPreset: { state: true }, entries: { state: true }, transfer: { state: true }, templateName: { state: true }, pendingTemplate: { state: true }, templateEntry: { state: true }, arranging: { state: true } };
   static styles = [sharedStyles, css`
     :host { container-type:inline-size; --f1-text:var(--primary-text-color,#e9edf3); --f1-muted:var(--secondary-text-color,#b9c1ce); --f1-surface:var(--card-background-color,#17202b); --f1-border:var(--divider-color,#637083); --editor-card-accent:var(--primary-color,#03a9f4); --editor-module-accent:#e10600; }
     .builder { min-width:0; }
@@ -150,22 +149,6 @@ export class F1SensorCardEditor extends LitElement {
     this.transfer = await file.text();
     this.reviewTemplate(this.transfer);
     event.target.value = '';
-  }
-  restoreOriginal() {
-    try {
-      const config = restoreLegacy(this.config);
-      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
-    } catch (error) { this.error = error.message; }
-  }
-  migrationSettings() {
-    if (!isLegacyConfig(this.config?.migration?.original)) return '';
-    return html`<details><summary>${this.w('modular.original_card_and_recovery')}</summary>
-      <p>${this.w('modular.this_card_was_converted_from')} <code>${this.config.migration.original.type}</code>.</p>
-      <p>${this.w('modular.the_saved_original_includes_settings_that_could_not_be_converted_restoring_replaces_the_current')}</p>
-      <div class="buttons"><button @click=${() => { this.originalTransfer = JSON.stringify(restoreLegacy(this.config), null, 2); }}>${this.w('modular.export_original')}</button><button @click=${() => { this.pendingRestore = true; }}>${this.w('modular.restore_original')}</button></div>
-      ${this.originalTransfer ? html`<label><span>${this.w('modular.original_configuration')}</span><textarea readonly .value=${this.originalTransfer}></textarea></label>` : ''}
-      ${this.pendingRestore ? html`<div class="notice" role="status"><p>${this.w('modular.replace_this_converted_card_with_its_exact_saved_original')}</p><div class="buttons"><button @click=${() => { this.pendingRestore = false; }}>${this.w('modular.cancel_restoration')}</button><button @click=${() => this.restoreOriginal()}>${this.w('modular.restore_original_card')}</button></div></div>` : ''}
-    </details>`;
   }
   setGroup(group, key, value) { this.updateConfig(config => { config[group][key] = value; return config; }); }
   setModule(key, value) { this.updateConfig(config => { const module = config.modules.find(module => module.id === this.selected); if (module) { module[key] = value; if (['timing', 'archive'].includes(module.type) && key === 'fields') module.options.profile = 'custom'; } return config; }); }
@@ -627,7 +610,7 @@ export class F1SensorCardEditor extends LitElement {
           <p class="muted">${this.w('modular.optional_viewing_controls_change_integration_settings_live_delay_affects_this_installation_and_its_automations')}</p>
           ${this.check(this.w('modular.always_hide_spoilers_in_this_card'), this.config.context.spoilers === 'hide', value => this.setGroup('context', 'spoilers', value ? 'hide' : 'inherit'))}
           </details>
-          ${this.appearanceSettings()}${this.actionSettings()}${this.migrationSettings()}
+          ${this.appearanceSettings()}${this.actionSettings()}
           <details><summary>${this.w('modular.reusable_templates')}</summary><p class="muted">${this.w('modular.export_a_named_template_or_paste_open_one_to_review_it_before_replacing_this')}</p>
           ${this.input(this.w('modular.template_name'), this.templateName, value => { this.templateName = value; })}
           <label><span>${this.w('modular.template_json')}</span><textarea .value=${this.transfer} @input=${event => { this.transfer = event.target.value; }}></textarea></label>

@@ -41,22 +41,20 @@
           "operation_mode": "Operation mode",
           "replay_file": "Replay dump path",
           "enable_race_control": "Enable live F1 API (Race Control/Track/Session)",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Install the F1 Sensor dashboard card",
           "race_week_start_day": "First day of race week",
           "live_timing_auth_header": "Manual backup: F1TV authorization value",
           "clear_live_timing_auth_header": "Clear F1TV authorization value",
-          "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper",
-          "install_legacy_cards": "Install legacy dashboard cards"
+          "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper"
         },
         "data_description": {
           "operation_mode": "Choose Live to connect to Formula 1 SignalR, or Development to replay a saved dump locally.",
           "replay_file": "Absolute path to a recorded SignalR dump file. Only required in Development mode.",
           "enable_race_control": "Connects to Formula 1 Live Timing via SignalR to receive live updates. If disabled, these live sensors are not created.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "install_dashboard_cards": "Registers the modular F1 Sensor card in Home Assistant. Disable it if you only use entities and automations. After reloading your browser, dashboards that use the modular card will no longer display it.",
           "race_week_start_day": "Choose whether Race week starts on Saturday, Sunday, or Monday.",
           "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste the full Bearer token from the F1TV Token Helper only as an advanced fallback. Leave blank to use public live timing without Replay Mode or archive media.",
-          "start_f1tv_pairing": "Recommended path. Connect your Formula 1 account for Replay Mode and archive data. A free account is sufficient for replay; additional live data depends on account permissions and session availability. Public live timing continues without it.",
-          "install_legacy_cards": "Also register the deprecated F1 cards. New installations leave this off; existing installations keep their previous cards. Requires dashboard card installation. Reload the browser after changing this option. Disabling it stops existing legacy cards from working unless you migrate them to the F1 Sensor card. If several F1 Sensor installations exist, legacy cards stay available while any enabled installation requests them."
+          "start_f1tv_pairing": "Recommended path. Connect your Formula 1 account for Replay Mode and archive data. A free account is sufficient for replay; additional live data depends on account permissions and session availability. Public live timing continues without it."
         },
         "description": "The F1 Sensor card gets its data automatically. Enabled sensors only controls entities exposed in Home Assistant. Keep sensors used by older cards, templates or automations. Live timing and F1TV access follow their own settings."
       },
@@ -68,23 +66,21 @@
           "operation_mode": "Operation mode",
           "replay_file": "Replay dump path",
           "enable_race_control": "Enable live F1 API",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Install the F1 Sensor dashboard card",
           "race_week_start_day": "First day of race week",
           "live_timing_auth_header": "Manual backup: F1TV authorization value",
           "clear_live_timing_auth_header": "Clear F1TV authorization value",
-          "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper",
-          "install_legacy_cards": "Install legacy dashboard cards"
+          "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper"
         },
         "data_description": {
           "operation_mode": "Choose Live to connect to Formula 1 SignalR, or Development to replay a saved dump locally.",
           "replay_file": "Absolute path to a recorded SignalR dump file. Only required in Development mode.",
           "enable_race_control": "Connects to Formula 1 Live Timing to receive live updates. If disabled, these live sensors are not created.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "install_dashboard_cards": "Registers the modular F1 Sensor card in Home Assistant. Disable it if you only use entities and automations. After reloading your browser, dashboards that use the modular card will no longer display it.",
           "race_week_start_day": "Choose whether Race week starts on Saturday, Sunday, or Monday.",
           "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste a new full Bearer token only as an advanced fallback. Leave blank to keep the current value.",
           "clear_live_timing_auth_header": "Remove the saved F1TV authorization value and continue with public live timing. Replay Mode and archive media will be unavailable.",
-          "start_f1tv_pairing": "Recommended path. Connect your Formula 1 account for Replay Mode and archive data. A free account is sufficient for replay; additional live data depends on account permissions and session availability. Public live timing continues without it.",
-          "install_legacy_cards": "Also register the deprecated F1 cards. New installations leave this off; existing installations keep their previous cards. Requires dashboard card installation. Reload the browser after changing this option. Disabling it stops existing legacy cards from working unless you migrate them to the F1 Sensor card. If several F1 Sensor installations exist, legacy cards stay available while any enabled installation requests them."
+          "start_f1tv_pairing": "Recommended path. Connect your Formula 1 account for Replay Mode and archive data. A free account is sufficient for replay; additional live data depends on account permissions and session availability. Public live timing continues without it."
         },
         "description": "The F1 Sensor card gets its data automatically. Enabled sensors only controls entities exposed in Home Assistant. Keep sensors used by older cards, templates or automations. Live timing and F1TV access follow their own settings."
       },
@@ -137,19 +133,17 @@
         "data": {
           "enabled_sensors": "Enabled sensors",
           "enable_race_control": "Enable live F1 API",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Install the F1 Sensor dashboard card",
           "race_week_start_day": "First day of race week",
           "operation_mode": "Operation mode",
-          "replay_file": "Replay dump path",
-          "install_legacy_cards": "Install legacy dashboard cards"
+          "replay_file": "Replay dump path"
         },
         "data_description": {
           "enable_race_control": "Connect to Formula 1 Live Timing only when live features are enabled.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "install_dashboard_cards": "Registers the modular F1 Sensor card in Home Assistant. Disable it if you only use entities and automations. After reloading your browser, dashboards that use the modular card will no longer display it.",
           "race_week_start_day": "Choose whether Race week starts on Saturday, Sunday, or Monday.",
           "operation_mode": "Choose Live or local replay Development mode.",
-          "replay_file": "Absolute path to a replay dump used only in Development mode.",
-          "install_legacy_cards": "Also register the deprecated F1 cards. New installations leave this off; existing installations keep their previous cards. Requires dashboard card installation. Reload the browser after changing this option. Disabling it stops existing legacy cards from working unless you migrate them to the F1 Sensor card. If several F1 Sensor installations exist, legacy cards stay available while any enabled installation requests them."
+          "replay_file": "Absolute path to a replay dump used only in Development mode."
         },
         "description": "The F1 Sensor card gets its data automatically. Enabled sensors only controls entities exposed in Home Assistant. Keep sensors used by older cards, templates or automations. Live timing and F1TV access follow their own settings."
       },
@@ -170,7 +164,7 @@
   },
   "issues": {
     "stale_live_data_card_resources": {
-      "description": "Home Assistant still has stale Lovelace resource entries for the old standalone F1 card ({stale_resource_count} detected). These can cause duplicate cards or keep F1 cards visible after bundled dashboard cards are disabled. Remove the old standalone HACS dashboard repository and its stale Lovelace resource entries, then restart Home Assistant or reload Lovelace resources and hard refresh the browser.",
+      "description": "Home Assistant found {stale_resource_count} dashboard resource entries pointing to old F1 card URLs. Review the dashboard resources and remove the obsolete entries. If you use the archived cards, follow the archive installation guide for their separate resource URL. Reload dashboard resources and refresh your browser.",
       "title": "Old standalone F1 live data card resources detected"
     },
     "f1tv_token_attention_required": {

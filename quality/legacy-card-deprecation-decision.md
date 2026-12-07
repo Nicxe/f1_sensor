@@ -1,9 +1,12 @@
-# Legacy card deprecation decision
+# Retirement of standalone F1 Sensor cards
+
+## Offseason decision, 7 December 2026
+
+Ship only `custom:f1-sensor-card` with the integration. Removing the earlier card registrations is a breaking change. Keep the last complete standalone package in [the archived card repository](https://github.com/Nicxe/f1-sensor-live-data-card). Saved dashboard configurations remain user-owned. See [the upgrade instructions](../docs/cards/modular-migration.md).
+
+The migration period began with [v5.7.0](https://github.com/Nicxe/f1_sensor/releases/tag/v5.7.0). The decision below records the earlier policy during that period.
 
 Decision date: 2026-09-17.
-
-Current project entry point:
-[`F1_SENSOR_NYA_KORT_START_HAR.md`](/Users/niklas/GitHub/F1_SENSOR_NYA_KORT_START_HAR.md).
 
 ## Decision
 

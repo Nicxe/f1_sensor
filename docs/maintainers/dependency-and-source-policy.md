@@ -29,7 +29,7 @@ The release builder packages only the runtime allowlist, scans the archive for c
 
 Standalone content corrections follow the `content` contribution path. Docusaurus components, CSS, configuration, build tooling, tests, and documentation tied to unreleased code follow `dev`. The [contribution guide](https://github.com/Nicxe/f1_sensor/blob/dev/CONTRIBUTING.md) defines the branch and review workflow.
 
-Run `npm run test:docs` for the production build, documentation checks, and browser tests. Use `npm run capture:docs-cards` when updating reproducible card images, then visually inspect the results. Follow the [documentation style guide](https://github.com/Nicxe/f1_sensor/blob/dev/doc-style-guide.md) for metadata, page templates, images, and navigation.
+Run `npm run test:docs` for the production build, documentation checks, and browser tests. Capture modular card images in Home Assistant and visually inspect the results. Follow the [documentation style guide](https://github.com/Nicxe/f1_sensor/blob/dev/doc-style-guide.md) for metadata, page templates, images, and navigation.
 
 Product verification, documentation verification and release security readiness have separate results. Publication requires authoritative successful product and documentation jobs for immutable commits in both channels. A failed Pages deployment is a delivery failure, not an integration regression. A release-tool security or draft-creation failure alone does not invalidate verified documentation. Release publication remains manual.
 

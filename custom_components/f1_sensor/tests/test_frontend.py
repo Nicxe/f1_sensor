@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.f1_sensor import frontend
 from custom_components.f1_sensor.const import (
     CONF_INSTALL_DASHBOARD_CARDS,
-    CONF_INSTALL_LEGACY_CARDS,
     DOMAIN,
 )
 
@@ -131,7 +131,7 @@ def test_sync_bundled_assets_copies_card_files_and_changes_cache_key(
             runtime_dir / frontend.LIVE_DATA_CARD_LOCALES_DIR / f"{language}.json"
         ).is_file()
 
-    (source_dir / "f1-sensor-live-data-card.js").write_text(
+    (source_dir / "modular/card.js").write_text(
         "console.log('v2');",
         encoding="utf-8",
     )
@@ -349,6 +349,11 @@ async def test_unrelated_lovelace_resources_do_not_create_repair_issue(hass) -> 
                 "type": "module",
                 "url": "/hacsfiles/other-card/other-card.js",
             },
+            {
+                "id": "standalone-archive",
+                "type": "module",
+                "url": "/local/f1-legacy-cards/f1-sensor-live-data-card.js",
+            },
         ]
     )
     hass.data[LOVELACE_DATA] = SimpleNamespace(resources=resources)
@@ -356,6 +361,11 @@ async def test_unrelated_lovelace_resources_do_not_create_repair_issue(hass) -> 
     await frontend._async_ensure_lovelace_resource(hass, "cachekey")
 
     assert resources.created == 1
+    assert resources.updated == 0
+    assert (
+        resources.items[1]["url"]
+        == "/local/f1-legacy-cards/f1-sensor-live-data-card.js"
+    )
     assert _stale_resource_issue(hass) is None
 
 
@@ -532,7 +542,7 @@ async def test_frontend_setup_continues_without_lovelace(
     await frontend.async_ensure_live_data_card_frontend(hass)
 
     runtime_dir = Path(hass.config.path("www", "f1-sensor-live-data-card"))
-    assert (runtime_dir / "f1-sensor-live-data-card.js").is_file()
+    assert (runtime_dir / "modular/card.js").is_file()
 
 
 @pytest.mark.asyncio
@@ -551,7 +561,7 @@ async def test_frontend_setup_continues_when_resource_manager_fails(
     await frontend.async_ensure_live_data_card_frontend(hass)
 
     runtime_dir = Path(hass.config.path("www", "f1-sensor-live-data-card"))
-    assert (runtime_dir / "f1-sensor-live-data-card.js").is_file()
+    assert (runtime_dir / "modular/card.js").is_file()
 
 
 async def test_frontend_sync_and_read_only_error_paths(
@@ -600,84 +610,7 @@ async def test_frontend_sync_and_read_only_error_paths(
     assert frontend._normalize_resource_path("local/card.js?v=1") == "/local/card.js"
 
 
-@pytest.mark.parametrize(
-    "data,options,disabled,expected",
-    [
-        ({}, {}, False, True),
-        ({CONF_INSTALL_LEGACY_CARDS: False}, {}, False, False),
-        (
-            {CONF_INSTALL_LEGACY_CARDS: True},
-            {CONF_INSTALL_LEGACY_CARDS: False},
-            False,
-            False,
-        ),
-        (
-            {CONF_INSTALL_LEGACY_CARDS: False},
-            {CONF_INSTALL_LEGACY_CARDS: True},
-            False,
-            True,
-        ),
-        (
-            {},
-            {CONF_INSTALL_DASHBOARD_CARDS: False, CONF_INSTALL_LEGACY_CARDS: True},
-            False,
-            False,
-        ),
-        ({}, {CONF_INSTALL_LEGACY_CARDS: True}, True, False),
-    ],
-)
-def test_legacy_card_requests_respect_options_and_enabled_entries(
-    hass, data, options, disabled, expected
-):
-    from homeassistant.config_entries import ConfigEntryDisabler
-
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        data=data,
-        options=options,
-        disabled_by=ConfigEntryDisabler.USER if disabled else None,
-    )
-    entry.add_to_hass(hass)
-    assert frontend._legacy_cards_requested(hass) is expected
-
-
-async def test_legacy_card_registration_tracks_all_entries_without_duplicates(
-    hass, tmp_path, monkeypatch
-):
-    source = tmp_path / "bundled"
-    _write_bundled_assets(source, "// card")
-    monkeypatch.setattr(frontend, "BUNDLED_LIVE_DATA_CARD_DIR", source)
-    resources = DummyLovelaceResources()
-    hass.data[LOVELACE_DATA] = SimpleNamespace(resources=resources)
-    first = MockConfigEntry(
-        domain=DOMAIN, data={}, options={CONF_INSTALL_LEGACY_CARDS: False}
-    )
-    first.add_to_hass(hass)
-    await frontend.async_reconcile_live_data_card_frontend(hass)
-    assert len(resources.items) == 1
-    modern_url = resources.items[0]["url"]
-    assert modern_url.endswith("&legacy=0")
-    second = MockConfigEntry(domain=DOMAIN, data={})
-    second.add_to_hass(hass)
-    await frontend.async_reconcile_live_data_card_frontend(hass)
-    assert len(resources.items) == 1
-    assert "legacy=0" not in resources.items[0]["url"]
-    hass.config_entries.async_update_entry(
-        second, options={CONF_INSTALL_DASHBOARD_CARDS: False}
-    )
-    await frontend.async_reconcile_live_data_card_frontend(hass)
-    assert resources.items[0]["url"] == modern_url
-    await frontend.async_reconcile_live_data_card_frontend(hass)
-    assert resources.created == 1
-    assert resources.updated == 2
-    hass.config_entries.async_update_entry(
-        first, options={CONF_INSTALL_DASHBOARD_CARDS: False}
-    )
-    await frontend.async_reconcile_live_data_card_frontend(hass)
-    assert resources.items == []
-
-
-async def test_disabling_legacy_cards_updates_stale_managed_duplicates(hass):
+async def test_upgrade_updates_both_managed_resource_url_variants(hass):
     resources = DummyLovelaceResources(
         [
             {
@@ -688,13 +621,52 @@ async def test_disabling_legacy_cards_updates_stale_managed_duplicates(hass):
             {
                 "id": "duplicate",
                 "type": "module",
-                "url": "/local/f1-sensor-live-data-card/register.js?v=older",
+                "url": "/local/f1-sensor-live-data-card/register.js?v=older&legacy=0",
             },
         ]
     )
     hass.data[LOVELACE_DATA] = SimpleNamespace(resources=resources)
-    await frontend._async_ensure_lovelace_resource(
-        hass, "new", install_legacy_cards=False
-    )
-    assert all(item["url"].endswith("?v=new&legacy=0") for item in resources.items)
+    await frontend._async_ensure_lovelace_resource(hass, "new")
+    assert all(item["url"].endswith("?v=new") for item in resources.items)
     assert resources.updated == 2
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_upgrade_cleans_only_known_retired_assets(
+    hass, monkeypatch, tmp_path, enabled
+):
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    entry = MockConfigEntry(
+        domain=DOMAIN, options={CONF_INSTALL_DASHBOARD_CARDS: enabled}
+    )
+    entry.add_to_hass(hass)
+    runtime = Path(hass.config.path(*frontend.RUNTIME_LIVE_DATA_CARD_DIR_PARTS))
+    runtime.mkdir(parents=True, exist_ok=True)
+    old = runtime / "f1-sensor-live-data-card.js"
+    custom = runtime / "my-card.js"
+    changed = runtime / "modular/migration.js"
+    link = runtime / "platform/base-card.js"
+    changed.parent.mkdir(exist_ok=True)
+    link.parent.mkdir(exist_ok=True)
+    old.write_bytes(b"old")
+    custom.write_bytes(b"old")
+    changed.write_bytes(b"edited")
+    link.symlink_to(custom)
+    known = {sha256(b"old").hexdigest()}
+    monkeypatch.setattr(
+        frontend,
+        "RETIRED_CARD_ASSETS",
+        {
+            "f1-sensor-live-data-card.js": known,
+            "modular/migration.js": known,
+            "platform/base-card.js": known,
+        },
+    )
+
+    await frontend.async_reconcile_live_data_card_frontend(hass)
+    await frontend.async_reconcile_live_data_card_frontend(hass)
+
+    assert not old.exists()
+    assert custom.read_bytes() == b"old"
+    assert changed.read_bytes() == b"edited"
+    assert link.is_symlink()

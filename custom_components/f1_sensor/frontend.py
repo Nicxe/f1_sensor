@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import json
 import logging
 from pathlib import Path
@@ -24,11 +24,10 @@ from homeassistant.helpers import issue_registry as ir
 
 from .const import (
     CONF_INSTALL_DASHBOARD_CARDS,
-    CONF_INSTALL_LEGACY_CARDS,
     DEFAULT_INSTALL_DASHBOARD_CARDS,
-    DEFAULT_INSTALL_LEGACY_CARDS,
     DOMAIN,
 )
+from .retired_card_assets import RETIRED_CARD_ASSETS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,23 +36,15 @@ BUNDLED_LIVE_DATA_CARD_DIR = (
 )
 LIVE_DATA_CARD_ASSET_FILENAMES = (
     "register.js",
-    "f1-sensor-live-data-card.js",
     "f1-lit-3.3.2.js",
-    "platform/accessibility.js",
     "platform/actions.js",
-    "platform/base-card.js",
     "platform/branding.js",
     "platform/card-registry.js",
-    "platform/dashboard-context.js",
-    "platform/entity-resolver.js",
-    "platform/i18n.js",
     "localization/index.js",
     "localization/legacy.js",
     "modular/i18n.js",
     "modular/catalog.js",
     "modular/config.js",
-    "modular/migration.js",
-    "modular/migration-editor.js",
     "modular/semantics.js",
     "modular/data.js",
     "modular/race-trace-data.js",
@@ -139,9 +130,7 @@ async def async_ensure_live_data_card_frontend(hass: HomeAssistant) -> None:
         return
 
     try:
-        await _async_ensure_lovelace_resource(
-            hass, sync.cache_key, install_legacy_cards=_legacy_cards_requested(hass)
-        )
+        await _async_ensure_lovelace_resource(hass, sync.cache_key)
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning(
             "Could not update the F1 Sensor live data card Lovelace resource: %s",
@@ -156,6 +145,10 @@ async def async_reconcile_live_data_card_frontend(hass: HomeAssistant) -> None:
         return
 
     try:
+        await hass.async_add_executor_job(
+            _remove_retired_card_assets,
+            hass.config.path(*RUNTIME_LIVE_DATA_CARD_DIR_PARTS),
+        )
         await _async_remove_lovelace_resources(hass)
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning(
@@ -180,20 +173,6 @@ def _dashboard_cards_requested(hass: HomeAssistant) -> bool:
     """Return whether any enabled F1 Sensor entry requests dashboard cards."""
     return any(
         _entry_requests_cards(entry)
-        for entry in hass.config_entries.async_entries(DOMAIN)
-    )
-
-
-def _legacy_cards_requested(hass: HomeAssistant) -> bool:
-    """Keep legacy cards while any enabled card installation requests them."""
-    return any(
-        _entry_requests_cards(entry)
-        and bool(
-            entry.options.get(
-                CONF_INSTALL_LEGACY_CARDS,
-                entry.data.get(CONF_INSTALL_LEGACY_CARDS, DEFAULT_INSTALL_LEGACY_CARDS),
-            )
-        )
         for entry in hass.config_entries.async_entries(DOMAIN)
     )
 
@@ -233,6 +212,26 @@ async def _async_remove_lovelace_resources(hass: HomeAssistant) -> None:
                 await async_delete_item(item_id)
 
     _async_update_stale_live_data_card_resource_issue(hass, len(old_items))
+
+
+def _remove_retired_card_assets(runtime_dir: str | Path) -> None:
+    """Remove only unmodified copies that a previous integration could have installed."""
+    root = Path(runtime_dir)
+    if root.is_symlink() or not root.is_dir():
+        return
+    for filename, digests in RETIRED_CARD_ASSETS.items():
+        path = root / filename
+        if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+            continue
+        try:
+            with path.open("rb") as stream:
+                digest = file_digest(stream, "sha256").hexdigest()
+            if digest in digests:
+                path.unlink(missing_ok=True)
+        except OSError as err:
+            _LOGGER.warning(
+                "Could not clean up retired dashboard asset %s: %s", filename, err
+            )
 
 
 def _sync_bundled_live_data_card_assets(
@@ -287,6 +286,7 @@ def _sync_bundled_live_data_card_assets(
         digest.update((source_dir / filename).read_bytes())
     digest.update(LIVE_DATA_CARD_LOCALE_MANIFEST.as_posix().encode())
     digest.update(manifest)
+    _remove_retired_card_assets(target_dir)
     cache_key = digest.hexdigest()[:12]
     return LiveDataCardFrontendSync(cache_key=cache_key, copied_files=copied_files)
 
@@ -294,8 +294,6 @@ def _sync_bundled_live_data_card_assets(
 async def _async_ensure_lovelace_resource(
     hass: HomeAssistant,
     cache_key: str,
-    *,
-    install_legacy_cards: bool = True,
 ) -> None:
     """Create or update the Lovelace module resource for the bundled card."""
     resources = _get_lovelace_resources(hass)
@@ -317,12 +315,12 @@ async def _async_ensure_lovelace_resource(
         return
 
     items = list(async_items() or [])
-    desired_url = _managed_resource_url(cache_key, install_legacy_cards)
+    desired_url = f"{MANAGED_LIVE_DATA_CARD_RESOURCE_URL}?v={cache_key}"
     managed_item = _find_first_resource(items, _is_managed_resource_url)
     old_items = _find_old_live_data_card_resources(items)
     if managed_item is not None:
         await _async_update_resource_if_needed(resources, managed_item, desired_url)
-        # A stale duplicate must not load the legacy bundle after it is disabled.
+        # Keep older managed resource entries on the same module URL.
         for item in items:
             if item is not managed_item and _is_managed_resource_url(
                 str(item.get(CONF_URL, ""))
@@ -443,12 +441,6 @@ def _is_managed_resource_url(url: str) -> bool:
 def _is_old_live_data_card_resource_url(url: str) -> bool:
     """Return True if a Lovelace resource matches a known standalone card URL."""
     return _normalize_resource_path(url) in OLD_LIVE_DATA_CARD_RESOURCE_URL_PATHS
-
-
-def _managed_resource_url(cache_key: str, install_legacy_cards: bool = True) -> str:
-    """Build the cache-busted Lovelace resource URL."""
-    suffix = "" if install_legacy_cards else "&legacy=0"
-    return f"{MANAGED_LIVE_DATA_CARD_RESOURCE_URL}?v={cache_key}{suffix}"
 
 
 def _normalize_resource_path(url: str) -> str:

@@ -43,9 +43,9 @@ for (const wording of ['Regional pause label', 'An entirely reworded pause label
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     const interpolation = await page.evaluate(async base => {
       const {translate} = await import(`${base}index.js`);
-      return translate('pt-BR', 'a11y.open_details', {title: 'Sentinel driver'});
+      return translate('pt-BR', 'modular.position_value', {value: '42'});
     }, base);
-    expect(interpolation).toBe(catalogs.en['a11y.open_details'].replaceAll('{title}', 'Sentinel driver'));
+    expect(interpolation).toBe(catalogs.en['modular.position_value'].replaceAll('{value}', '42'));
   });
 }
 
