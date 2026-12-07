@@ -347,7 +347,7 @@ export const MODULES = {
     spoiler_placeholder: { type: 'text', default: '', label: 'Spoiler placeholder' },
     driver_image_type: { type: 'enum', values: ['team_logo', 'headshot'], default: 'team_logo', label: 'Driver image' },
   }, ['driver_standings', 'constructor_standings', 'championship_prediction_drivers', 'championship_prediction_teams'], { spoiler: true, focus: ['driver', 'team'], defaultFields: ['result_position', 'driver', 'team', 'points', 'wins'], fieldDefinitions: Object.fromEntries(['result_position', 'driver', 'team', 'points', 'wins'].map(id => [id, { ...FIELDS[id], source: 'selected_standings', path: `standings[].${id}`, modes: ['standings'], identity: ['entry', 'season', 'round', 'competitor'] }])) }),
-  archive: module('archive', 'Historical archive', ['result_position', 'driver', 'team', 'grid_position', 'position_change', 'laps', 'result_time', 'result_status', 'points', 'q1_time', 'q2_time', 'q3_time', 'lap_series'], {
+  archive: module('archive', 'Historical archive', ['result_position', 'driver', 'team', 'grid_position', 'position_change', 'laps', 'result_time', 'result_status', 'points', 'best_lap', 'q1_time', 'q2_time', 'q3_time', 'lap_series'], {
     year: { type: 'integer', min: 1950, max: 2200, default: new Date().getUTCFullYear(), label: 'Year' },
     round: { type: 'source_choice', default: '', label: 'Grand Prix' },
     session_key: { type: 'source_choice', default: '', label: 'Session' },
@@ -616,7 +616,8 @@ export function moduleFields(module) {
 export function fieldDefinition(module, id) {
   let field = MODULES[module.type]?.fieldDefinitions?.[id] ?? FIELDS[id];
   if (module.type === 'archive' && field) return { ...field, source: id === 'lap_series' ? 'history/laps' : 'history/results', capability: 'history', modes: ['history'], freshness: 'published', generation: 'archive_selection', spoiler: true, identity: ['entry', 'season', 'round', 'session', 'driver', ...(id === 'lap_series' ? ['lap'] : [])], timestamps: { source: 'not_provided', received: 'request.received_at', displayed: 'snapshot' },
-    path: id === 'lap_series' ? 'laps[].lap_number + lap_duration + position' : `results[].${({ result_position: 'position', grid_position: 'grid', driver: 'driver_id', team: 'constructor_name', result_time: 'duration', result_status: 'status_detail', q1_time: 'q1', q2_time: 'q2', q3_time: 'q3', position_change: 'grid - position' })[id] ?? id}`,
+    path: id === 'lap_series' ? 'laps[].lap_number + lap_duration + position' : `results[].${({ result_position: 'position', grid_position: 'grid', driver: 'driver_id', team: 'constructor_name', result_time: 'duration', result_status: 'status_detail', best_lap: 'fastest_lap_time', q1_time: 'q1', q2_time: 'q2', q3_time: 'q3', position_change: 'grid - position' })[id] ?? id}`,
+    ...(id === 'best_lap' ? { type: 'classification_duration', sessions: ['race'], comparison: 'published_fastest_lap_rank' } : {}),
     ...(/^q[123]_time$/.test(id) ? { type: 'classification_duration', label: `${id.slice(0, 2).toUpperCase()} time` } : {}) };
   if (module.type === 'incidents' && module.options?.content === 'track_limits_summary' && field) return { ...field, source: 'track_limits', identity: ['entry', 'session', 'driver'],
     path: ({ driver: 'by_driver.key', team: 'driver_list.drivers[].team', event_time: 'latest(by_driver.*.violations[].utc)' })[id] ?? field.path,

@@ -1,0 +1,791 @@
+{
+  "MRData": {
+    "xmlns": "",
+    "series": "f1",
+    "url": "https://api.jolpi.ca/ergast/f1/2026/1/results/",
+    "limit": "100",
+    "offset": "0",
+    "total": "22",
+    "RaceTable": {
+      "season": "2026",
+      "round": "1",
+      "Races": [
+        {
+          "season": "2026",
+          "round": "1",
+          "url": "https://en.wikipedia.org/wiki/2026_Australian_Grand_Prix",
+          "raceName": "Australian Grand Prix",
+          "Circuit": {
+            "circuitId": "albert_park",
+            "url": "https://en.wikipedia.org/wiki/Albert_Park_Circuit",
+            "circuitName": "Albert Park Grand Prix Circuit",
+            "Location": {
+              "lat": "-37.8497",
+              "long": "144.968",
+              "locality": "Melbourne",
+              "country": "Australia"
+            }
+          },
+          "date": "2026-03-08",
+          "time": "04:00:00Z",
+          "Results": [
+            {
+              "number": "63",
+              "position": "1",
+              "positionText": "1",
+              "points": "25",
+              "Driver": {
+                "driverId": "russell",
+                "permanentNumber": "63",
+                "code": "RUS",
+                "url": "http://en.wikipedia.org/wiki/George_Russell_(racing_driver)",
+                "givenName": "George",
+                "familyName": "Russell",
+                "dateOfBirth": "1998-02-15",
+                "nationality": "British"
+              },
+              "Constructor": {
+                "constructorId": "mercedes",
+                "url": "https://en.wikipedia.org/wiki/Mercedes-Benz_in_Formula_One",
+                "name": "Mercedes",
+                "nationality": "German"
+              },
+              "grid": "1",
+              "laps": "58",
+              "status": "Finished",
+              "Time": {
+                "millis": "4986801",
+                "time": "1:23:06.801"
+              },
+              "FastestLap": {
+                "rank": "6",
+                "lap": "21",
+                "Time": {
+                  "time": "1:22.670"
+                }
+              }
+            },
+            {
+              "number": "12",
+              "position": "2",
+              "positionText": "2",
+              "points": "18",
+              "Driver": {
+                "driverId": "antonelli",
+                "permanentNumber": "12",
+                "code": "ANT",
+                "url": "https://en.wikipedia.org/wiki/Andrea_Kimi_Antonelli",
+                "givenName": "Andrea Kimi",
+                "familyName": "Antonelli",
+                "dateOfBirth": "2006-08-25",
+                "nationality": "Italian"
+              },
+              "Constructor": {
+                "constructorId": "mercedes",
+                "url": "https://en.wikipedia.org/wiki/Mercedes-Benz_in_Formula_One",
+                "name": "Mercedes",
+                "nationality": "German"
+              },
+              "grid": "2",
+              "laps": "58",
+              "status": "Finished",
+              "Time": {
+                "millis": "4989775",
+                "time": "+2.974"
+              },
+              "FastestLap": {
+                "rank": "3",
+                "lap": "57",
+                "Time": {
+                  "time": "1:22.417"
+                }
+              }
+            },
+            {
+              "number": "16",
+              "position": "3",
+              "positionText": "3",
+              "points": "15",
+              "Driver": {
+                "driverId": "leclerc",
+                "permanentNumber": "16",
+                "code": "LEC",
+                "url": "http://en.wikipedia.org/wiki/Charles_Leclerc",
+                "givenName": "Charles",
+                "familyName": "Leclerc",
+                "dateOfBirth": "1997-10-16",
+                "nationality": "Monegasque"
+              },
+              "Constructor": {
+                "constructorId": "ferrari",
+                "url": "https://en.wikipedia.org/wiki/Scuderia_Ferrari",
+                "name": "Ferrari",
+                "nationality": "Italian"
+              },
+              "grid": "4",
+              "laps": "58",
+              "status": "Finished",
+              "Time": {
+                "millis": "5002320",
+                "time": "+15.519"
+              },
+              "FastestLap": {
+                "rank": "5",
+                "lap": "38",
+                "Time": {
+                  "time": "1:22.579"
+                }
+              }
+            },
+            {
+              "number": "44",
+              "position": "4",
+              "positionText": "4",
+              "points": "12",
+              "Driver": {
+                "driverId": "hamilton",
+                "permanentNumber": "44",
+                "code": "HAM",
+                "url": "http://en.wikipedia.org/wiki/Lewis_Hamilton",
+                "givenName": "Lewis",
+                "familyName": "Hamilton",
+                "dateOfBirth": "1985-01-07",
+                "nationality": "British"
+              },
+              "Constructor": {
+                "constructorId": "ferrari",
+                "url": "https://en.wikipedia.org/wiki/Scuderia_Ferrari",
+                "name": "Ferrari",
+                "nationality": "Italian"
+              },
+              "grid": "7",
+              "laps": "58",
+              "status": "Finished",
+              "Time": {
+                "millis": "5002945",
+                "time": "+16.144"
+              },
+              "FastestLap": {
+                "rank": "4",
+                "lap": "55",
+                "Time": {
+                  "time": "1:22.423"
+                }
+              }
+            },
+            {
+              "number": "1",
+              "position": "5",
+              "positionText": "5",
+              "points": "10",
+              "Driver": {
+                "driverId": "norris",
+                "permanentNumber": "1",
+                "code": "NOR",
+                "url": "http://en.wikipedia.org/wiki/Lando_Norris",
+                "givenName": "Lando",
+                "familyName": "Norris",
+                "dateOfBirth": "1999-11-13",
+                "nationality": "British"
+              },
+              "Constructor": {
+                "constructorId": "mclaren",
+                "url": "https://en.wikipedia.org/wiki/McLaren",
+                "name": "McLaren",
+                "nationality": "British"
+              },
+              "grid": "6",
+              "laps": "58",
+              "status": "Finished",
+              "Time": {
+                "millis": "5038542",
+                "time": "+51.741"
+              },
+              "FastestLap": {
+                "rank": "2",
+                "lap": "53",
+                "Time": {
+                  "time": "1:22.358"
+                }
+              }
+            },
+            {
+              "number": "3",
+              "position": "6",
+              "positionText": "6",
+              "points": "8",
+              "Driver": {
+                "driverId": "max_verstappen",
+                "permanentNumber": "3",
+                "code": "VER",
+                "url": "http://en.wikipedia.org/wiki/Max_Verstappen",
+                "givenName": "Max",
+                "familyName": "Verstappen",
+                "dateOfBirth": "1997-09-30",
+                "nationality": "Dutch"
+              },
+              "Constructor": {
+                "constructorId": "red_bull",
+                "url": "https://en.wikipedia.org/wiki/Red_Bull_Racing",
+                "name": "Red Bull",
+                "nationality": "Austrian"
+              },
+              "grid": "20",
+              "laps": "58",
+              "status": "Finished",
+              "Time": {
+                "millis": "5041418",
+                "time": "+54.617"
+              },
+              "FastestLap": {
+                "rank": "1",
+                "lap": "43",
+                "Time": {
+                  "time": "1:22.091"
+                }
+              }
+            },
+            {
+              "number": "87",
+              "position": "7",
+              "positionText": "7",
+              "points": "6",
+              "Driver": {
+                "driverId": "bearman",
+                "permanentNumber": "87",
+                "code": "BEA",
+                "url": "http://en.wikipedia.org/wiki/Oliver_Bearman",
+                "givenName": "Oliver",
+                "familyName": "Bearman",
+                "dateOfBirth": "2005-05-08",
+                "nationality": "British"
+              },
+              "Constructor": {
+                "constructorId": "haas",
+                "url": "https://en.wikipedia.org/wiki/Haas_F1_Team",
+                "name": "Haas F1 Team",
+                "nationality": "American"
+              },
+              "grid": "12",
+              "laps": "57",
+              "status": "Lapped",
+              "Time": {
+                "millis": "4991394",
+                "time": "+4.593"
+              },
+              "FastestLap": {
+                "rank": "11",
+                "lap": "22",
+                "Time": {
+                  "time": "1:24.020"
+                }
+              }
+            },
+            {
+              "number": "41",
+              "position": "8",
+              "positionText": "8",
+              "points": "4",
+              "Driver": {
+                "driverId": "arvid_lindblad",
+                "permanentNumber": "41",
+                "code": "LIN",
+                "url": "https://en.wikipedia.org/wiki/Arvid_Lindblad",
+                "givenName": "Arvid",
+                "familyName": "Lindblad",
+                "dateOfBirth": "2007-08-08",
+                "nationality": "British"
+              },
+              "Constructor": {
+                "constructorId": "rb",
+                "url": "https://en.wikipedia.org/wiki/Racing_Bulls",
+                "name": "RB F1 Team",
+                "nationality": "Italian"
+              },
+              "grid": "9",
+              "laps": "57",
+              "status": "Lapped",
+              "Time": {
+                "millis": "4998617",
+                "time": "+11.816"
+              },
+              "FastestLap": {
+                "rank": "12",
+                "lap": "21",
+                "Time": {
+                  "time": "1:24.182"
+                }
+              }
+            },
+            {
+              "number": "5",
+              "position": "9",
+              "positionText": "9",
+              "points": "2",
+              "Driver": {
+                "driverId": "bortoleto",
+                "permanentNumber": "5",
+                "code": "BOR",
+                "url": "https://en.wikipedia.org/wiki/Gabriel_Bortoleto",
+                "givenName": "Gabriel",
+                "familyName": "Bortoleto",
+                "dateOfBirth": "2004-10-14",
+                "nationality": "Brazilian"
+              },
+              "Constructor": {
+                "constructorId": "audi",
+                "url": "https://en.wikipedia.org/wiki/Audi_in_Formula_One",
+                "name": "Audi",
+                "nationality": "German"
+              },
+              "grid": "10",
+              "laps": "57",
+              "status": "Lapped",
+              "Time": {
+                "millis": "4999576",
+                "time": "+12.775"
+              },
+              "FastestLap": {
+                "rank": "8",
+                "lap": "45",
+                "Time": {
+                  "time": "1:23.257"
+                }
+              }
+            },
+            {
+              "number": "10",
+              "position": "10",
+              "positionText": "10",
+              "points": "1",
+              "Driver": {
+                "driverId": "gasly",
+                "permanentNumber": "10",
+                "code": "GAS",
+                "url": "http://en.wikipedia.org/wiki/Pierre_Gasly",
+                "givenName": "Pierre",
+                "familyName": "Gasly",
+                "dateOfBirth": "1996-02-07",
+                "nationality": "French"
+              },
+              "Constructor": {
+                "constructorId": "alpine",
+                "url": "https://en.wikipedia.org/wiki/Alpine_F1_Team",
+                "name": "Alpine F1 Team",
+                "nationality": "French"
+              },
+              "grid": "14",
+              "laps": "57",
+              "status": "Lapped",
+              "Time": {
+                "millis": "5015828",
+                "time": "+29.027"
+              },
+              "FastestLap": {
+                "rank": "15",
+                "lap": "56",
+                "Time": {
+                  "time": "1:24.486"
+                }
+              }
+            },
+            {
+              "number": "31",
+              "position": "11",
+              "positionText": "11",
+              "points": "0",
+              "Driver": {
+                "driverId": "ocon",
+                "permanentNumber": "31",
+                "code": "OCO",
+                "url": "http://en.wikipedia.org/wiki/Esteban_Ocon",
+                "givenName": "Esteban",
+                "familyName": "Ocon",
+                "dateOfBirth": "1996-09-17",
+                "nationality": "French"
+              },
+              "Constructor": {
+                "constructorId": "haas",
+                "url": "https://en.wikipedia.org/wiki/Haas_F1_Team",
+                "name": "Haas F1 Team",
+                "nationality": "American"
+              },
+              "grid": "13",
+              "laps": "57",
+              "status": "Lapped",
+              "Time": {
+                "millis": "5016651",
+                "time": "+29.850"
+              },
+              "FastestLap": {
+                "rank": "14",
+                "lap": "25",
+                "Time": {
+                  "time": "1:24.424"
+                }
+              }
+            },
+            {
+              "number": "23",
+              "position": "12",
+              "positionText": "12",
+              "points": "0",
+              "Driver": {
+                "driverId": "albon",
+                "permanentNumber": "23",
+                "code": "ALB",
+                "url": "http://en.wikipedia.org/wiki/Alexander_Albon",
+                "givenName": "Alexander",
+                "familyName": "Albon",
+                "dateOfBirth": "1996-03-23",
+                "nationality": "Thai"
+              },
+              "Constructor": {
+                "constructorId": "williams",
+                "url": "https://en.wikipedia.org/wiki/Williams_Racing",
+                "name": "Williams",
+                "nationality": "British"
+              },
+              "grid": "15",
+              "laps": "57",
+              "status": "Lapped",
+              "Time": {
+                "millis": "5042876",
+                "time": "+56.075"
+              },
+              "FastestLap": {
+                "rank": "13",
+                "lap": "36",
+                "Time": {
+                  "time": "1:24.375"
+                }
+              }
+            },
+            {
+              "number": "30",
+              "position": "13",
+              "positionText": "13",
+              "points": "0",
+              "Driver": {
+                "driverId": "lawson",
+                "permanentNumber": "30",
+                "code": "LAW",
+                "url": "http://en.wikipedia.org/wiki/Liam_Lawson",
+                "givenName": "Liam",
+                "familyName": "Lawson",
+                "dateOfBirth": "2002-02-11",
+                "nationality": "New Zealander"
+              },
+              "Constructor": {
+                "constructorId": "rb",
+                "url": "https://en.wikipedia.org/wiki/Racing_Bulls",
+                "name": "RB F1 Team",
+                "nationality": "Italian"
+              },
+              "grid": "8",
+              "laps": "57",
+              "status": "Lapped",
+              "Time": {
+                "millis": "5043974",
+                "time": "+57.173"
+              },
+              "FastestLap": {
+                "rank": "10",
+                "lap": "47",
+                "Time": {
+                  "time": "1:23.783"
+                }
+              }
+            },
+            {
+              "number": "43",
+              "position": "14",
+              "positionText": "14",
+              "points": "0",
+              "Driver": {
+                "driverId": "colapinto",
+                "permanentNumber": "43",
+                "code": "COL",
+                "url": "http://en.wikipedia.org/wiki/Franco_Colapinto",
+                "givenName": "Franco",
+                "familyName": "Colapinto",
+                "dateOfBirth": "2003-05-27",
+                "nationality": "Argentine"
+              },
+              "Constructor": {
+                "constructorId": "alpine",
+                "url": "https://en.wikipedia.org/wiki/Alpine_F1_Team",
+                "name": "Alpine F1 Team",
+                "nationality": "French"
+              },
+              "grid": "16",
+              "laps": "56",
+              "status": "Lapped",
+              "Time": {
+                "millis": "4995288",
+                "time": "+8.487"
+              },
+              "FastestLap": {
+                "rank": "7",
+                "lap": "48",
+                "Time": {
+                  "time": "1:22.926"
+                }
+              }
+            },
+            {
+              "number": "55",
+              "position": "15",
+              "positionText": "15",
+              "points": "0",
+              "Driver": {
+                "driverId": "sainz",
+                "permanentNumber": "55",
+                "code": "SAI",
+                "url": "http://en.wikipedia.org/wiki/Carlos_Sainz_Jr.",
+                "givenName": "Carlos",
+                "familyName": "Sainz",
+                "dateOfBirth": "1994-09-01",
+                "nationality": "Spanish"
+              },
+              "Constructor": {
+                "constructorId": "williams",
+                "url": "https://en.wikipedia.org/wiki/Williams_Racing",
+                "name": "Williams",
+                "nationality": "British"
+              },
+              "grid": "21",
+              "laps": "56",
+              "status": "Lapped",
+              "Time": {
+                "millis": "5023687",
+                "time": "+36.886"
+              },
+              "FastestLap": {
+                "rank": "9",
+                "lap": "52",
+                "Time": {
+                  "time": "1:23.590"
+                }
+              }
+            },
+            {
+              "number": "11",
+              "position": "16",
+              "positionText": "16",
+              "points": "0",
+              "Driver": {
+                "driverId": "perez",
+                "permanentNumber": "11",
+                "code": "PER",
+                "url": "http://en.wikipedia.org/wiki/Sergio_P%C3%A9rez",
+                "givenName": "Sergio",
+                "familyName": "Pérez",
+                "dateOfBirth": "1990-01-26",
+                "nationality": "Mexican"
+              },
+              "Constructor": {
+                "constructorId": "cadillac",
+                "url": "https://en.wikipedia.org/wiki/Cadillac_in_Formula_One",
+                "name": "Cadillac F1 Team",
+                "nationality": "American"
+              },
+              "grid": "18",
+              "laps": "55",
+              "status": "Lapped",
+              "Time": {
+                "millis": "4994651",
+                "time": "+7.850"
+              },
+              "FastestLap": {
+                "rank": "19",
+                "lap": "47",
+                "Time": {
+                  "time": "1:26.070"
+                }
+              }
+            },
+            {
+              "number": "18",
+              "position": "17",
+              "positionText": "R",
+              "points": "0",
+              "Driver": {
+                "driverId": "stroll",
+                "permanentNumber": "18",
+                "code": "STR",
+                "url": "http://en.wikipedia.org/wiki/Lance_Stroll",
+                "givenName": "Lance",
+                "familyName": "Stroll",
+                "dateOfBirth": "1998-10-29",
+                "nationality": "Canadian"
+              },
+              "Constructor": {
+                "constructorId": "aston_martin",
+                "url": "https://en.wikipedia.org/wiki/Aston_Martin_in_Formula_One",
+                "name": "Aston Martin",
+                "nationality": "British"
+              },
+              "grid": "22",
+              "laps": "43",
+              "status": "Lapped",
+              "FastestLap": {
+                "rank": "17",
+                "lap": "36",
+                "Time": {
+                  "time": "1:25.410"
+                }
+              }
+            },
+            {
+              "number": "14",
+              "position": "18",
+              "positionText": "R",
+              "points": "0",
+              "Driver": {
+                "driverId": "alonso",
+                "permanentNumber": "14",
+                "code": "ALO",
+                "url": "http://en.wikipedia.org/wiki/Fernando_Alonso",
+                "givenName": "Fernando",
+                "familyName": "Alonso",
+                "dateOfBirth": "1981-07-29",
+                "nationality": "Spanish"
+              },
+              "Constructor": {
+                "constructorId": "aston_martin",
+                "url": "https://en.wikipedia.org/wiki/Aston_Martin_in_Formula_One",
+                "name": "Aston Martin",
+                "nationality": "British"
+              },
+              "grid": "17",
+              "laps": "21",
+              "status": "Retired",
+              "FastestLap": {
+                "rank": "18",
+                "lap": "15",
+                "Time": {
+                  "time": "1:25.713"
+                }
+              }
+            },
+            {
+              "number": "77",
+              "position": "19",
+              "positionText": "R",
+              "points": "0",
+              "Driver": {
+                "driverId": "bottas",
+                "permanentNumber": "77",
+                "code": "BOT",
+                "url": "http://en.wikipedia.org/wiki/Valtteri_Bottas",
+                "givenName": "Valtteri",
+                "familyName": "Bottas",
+                "dateOfBirth": "1989-08-28",
+                "nationality": "Finnish"
+              },
+              "Constructor": {
+                "constructorId": "cadillac",
+                "url": "https://en.wikipedia.org/wiki/Cadillac_in_Formula_One",
+                "name": "Cadillac F1 Team",
+                "nationality": "American"
+              },
+              "grid": "19",
+              "laps": "15",
+              "status": "Retired",
+              "FastestLap": {
+                "rank": "20",
+                "lap": "8",
+                "Time": {
+                  "time": "1:27.364"
+                }
+              }
+            },
+            {
+              "number": "6",
+              "position": "20",
+              "positionText": "R",
+              "points": "0",
+              "Driver": {
+                "driverId": "hadjar",
+                "permanentNumber": "6",
+                "code": "HAD",
+                "url": "https://en.wikipedia.org/wiki/Isack_Hadjar",
+                "givenName": "Isack",
+                "familyName": "Hadjar",
+                "dateOfBirth": "2004-09-28",
+                "nationality": "French"
+              },
+              "Constructor": {
+                "constructorId": "red_bull",
+                "url": "https://en.wikipedia.org/wiki/Red_Bull_Racing",
+                "name": "Red Bull",
+                "nationality": "Austrian"
+              },
+              "grid": "3",
+              "laps": "10",
+              "status": "Retired",
+              "FastestLap": {
+                "rank": "16",
+                "lap": "9",
+                "Time": {
+                  "time": "1:25.239"
+                }
+              }
+            },
+            {
+              "number": "81",
+              "position": "21",
+              "positionText": "W",
+              "points": "0",
+              "Driver": {
+                "driverId": "piastri",
+                "permanentNumber": "81",
+                "code": "PIA",
+                "url": "http://en.wikipedia.org/wiki/Oscar_Piastri",
+                "givenName": "Oscar",
+                "familyName": "Piastri",
+                "dateOfBirth": "2001-04-06",
+                "nationality": "Australian"
+              },
+              "Constructor": {
+                "constructorId": "mclaren",
+                "url": "https://en.wikipedia.org/wiki/McLaren",
+                "name": "McLaren",
+                "nationality": "British"
+              },
+              "grid": "5",
+              "laps": "0",
+              "status": "Did not start"
+            },
+            {
+              "number": "27",
+              "position": "22",
+              "positionText": "W",
+              "points": "0",
+              "Driver": {
+                "driverId": "hulkenberg",
+                "permanentNumber": "27",
+                "code": "HUL",
+                "url": "http://en.wikipedia.org/wiki/Nico_H%C3%BClkenberg",
+                "givenName": "Nico",
+                "familyName": "Hülkenberg",
+                "dateOfBirth": "1987-08-19",
+                "nationality": "German"
+              },
+              "Constructor": {
+                "constructorId": "audi",
+                "url": "https://en.wikipedia.org/wiki/Audi_in_Formula_One",
+                "name": "Audi",
+                "nationality": "German"
+              },
+              "grid": "11",
+              "laps": "0",
+              "status": "Did not start"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

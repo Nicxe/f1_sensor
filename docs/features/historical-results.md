@@ -26,6 +26,10 @@ Update F1 Sensor and reload the dashboard. You need a working F1 Sensor installa
 
 Race and Sprint classifications can include grid, laps, finish status and points. Qualifying can include position and Q1-Q3 times. Some sessions or older seasons have incomplete information; an empty field does not mean that the value was zero.
 
+For a Grand Prix, add **Best lap** under the module's custom columns to show each driver's published personal best. **Race fastest lap** marks the entry Jolpica ranks first. Open the driver's row details to see the published best-lap number. Each field can be missing independently, including in older results.
+
+Best-lap information comes from the same classification request. Adding the column uses the archive's existing cache and shared requests.
+
 Archive data is requested on demand. Choosing an event does not load every season in the background or start a replay.
 
 Automatic selection uses published start times. When a session has only a date, it becomes eligible after that day has passed in the circuit timezone, or in every timezone if the circuit timezone is unknown. If two sessions cannot be ordered reliably, choose one in the session selector. You can also select an untimed session manually; a passed date does not guarantee that its classification has been published.

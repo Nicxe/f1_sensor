@@ -2014,5 +2014,7 @@
   "modular.radar_quality_blend": "Radar / satellite / model",
   "modular.radar_quality_forecast": "Extrapolation / model",
   "modular.radar_quality_warning": "Local coverage unverified. A clear map does not confirm dry weather.",
-  "modular.radar_quality_description": "LibreWXR does not report the actual source or original observation time at this circuit. Image age refers to the image timestamp. A blank layer can mean no displayed precipitation or missing data."
+  "modular.radar_quality_description": "LibreWXR does not report the actual source or original observation time at this circuit. Image age refers to the image timestamp. A blank layer can mean no displayed precipitation or missing data.",
+  "modular.race_fastest_lap": "Race fastest lap",
+  "modular.best_lap_number": "Best lap number"
 }
