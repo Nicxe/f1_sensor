@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { normalizeConfig } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/config.js';
 import { archiveModel, archivePlan } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/season-data.js';
 import { HistoryResources, connectionDiagnostics } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/connection.js';
@@ -9,6 +10,22 @@ const module = (options = {}, extra = {}) => normalizeConfig({ modules: [{ type:
 const demo = makeDemo('race'), read = demo.preview.history;
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
+
+test('shared-car classifications preserve each car while driver selection and lap joins use the driver identity', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../custom_components/f1_sensor/tests/fixtures/jolpica_1955_argentina_results.json', import.meta.url))).MRData.RaceTable.Races[0];
+  const results = raw.Results.map(row => ({ driver_id: row.Driver.driverId, driver_number: Number(row.number), driver_name: row.Driver.givenName + ' ' + row.Driver.familyName, position: Number(row.position) }));
+  const read = query => ({ status: 'ready', data: { payload: query.type.endsWith('/catalog')
+    ? { year: 1955, meetings: [{ round: 1, sessions: [{ session_key: 'race', kind: 'race', date: raw.date }] }] }
+    : { results } } });
+  const model = archiveModel(module({ year: 1955, round: '1', session_key: 'race', rows: 100 }), 'one', read);
+  assert.equal(model.rows.length, 35);
+  assert.equal(new Set(model.rows.map(row => row.id)).size, 35);
+  assert.ok(model.rows.filter(row => row.stableId === 'farina').every(row => row.sharedCar));
+  assert.deepEqual(model.rows.filter(row => row.stableId === 'farina').map(row => [row.result_position, row.number]), [[2, '12'], [3, '10']]);
+  const filtered = archiveModel(module({ year: 1955, round: '1', session_key: 'race', selected: ['farina'] }), 'one', read);
+  assert.equal(filtered.rows.length, 2);
+  assert.equal(model.allSeries.filter(row => row.id === 'farina').length, 1);
+});
 
 test('archive selection uses past supported sessions and never substitutes an explicitly missing selection', () => {
   const plan = archivePlan(module(), 'one', read, Date.parse('2024-02-13T14:00:00Z'));

@@ -266,16 +266,24 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
   const resultState = resultQuery ? read(resultQuery) : null, lapState = lapQuery ? read(lapQuery) : null;
   const ready = state => state?.status === 'ready' && !state.data?.failed ? state.data?.payload : null;
   const result = ready(resultState), laps = ready(lapState);
-  const rows = uniqueRows(records(result?.results).map((item, index) => {
+  const results = records(result?.results), seenDrivers = new Set(), sharedDrivers = new Set();
+  for (const item of results) {
+    const id = text(item.driver_id);
+    if (seenDrivers.has(id)) sharedDrivers.add(id);
+    seenDrivers.add(id);
+  }
+  const rows = uniqueRows(results.map((item, index) => {
     const stableId = text(item.driver_id), grid = number(item.grid), position = positiveInteger(item.position), name = text(item.driver_name);
     // Old backends may omit IDs. Render their classification, but never guess a
     // join to lap data from today's driver roster or a reused racing number.
-    return { id: stableId ?? `unidentified:${index}`, stableId, number: key(item.driver_number), driver: text(item.driver_acronym) ?? name ?? stableId ?? '—', name: name ?? stableId ?? '—',
+    const sharedCar = Boolean(stableId && sharedDrivers.has(stableId));
+    const id = sharedCar ? JSON.stringify([stableId, key(item.driver_number)]) : stableId;
+    return { id: id ?? `unidentified:${index}`, stableId, sharedCar, number: key(item.driver_number), driver: text(item.driver_acronym) ?? name ?? stableId ?? '—', name: name ?? stableId ?? '—',
       team: text(item.constructor_name), team_id: text(item.constructor_id), result_position: position, grid_position: Number.isInteger(grid) && grid >= 0 ? grid : null,
       position_change: positionChange(position, grid), laps: number(item.laps), points: number(item.points), result_time: text(item.duration), result_status: text(item.status_detail) ?? text(item.status),
       q1_time: seconds(item.q1), q2_time: seconds(item.q2), q3_time: seconds(item.q3), history: [] };
   }));
-  const selectedIds = options.selected, filteredRows = selectedIds.length ? rows.filter(row => selectedIds.includes(row.id)) : rows;
+  const selectedIds = options.selected, filteredRows = selectedIds.length ? rows.filter(row => selectedIds.includes(row.stableId) || selectedIds.includes(row.id)) : rows;
   const validLaps = laps && number(laps.year) === plan.year && number(laps.round) === number(meeting?.round) && laps.session_type === session?.kind
     ? records(laps.laps).map(item => ({ ...item, driver_id: text(item.driver_id), lap_number: positiveInteger(item.lap_number) })).filter(item => item.driver_id && item.lap_number && item.lap_number <= 500) : [];
   const lapByDriver = new Map();
@@ -283,7 +291,7 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
     if (!lapByDriver.has(item.driver_id)) lapByDriver.set(item.driver_id, new Map());
     lapByDriver.get(item.driver_id).set(item.lap_number, item);
   }
-  const allSeries = rows.filter(row => row.stableId).toSorted((a, b) => (a.result_position ?? Infinity) - (b.result_position ?? Infinity) || a.id.localeCompare(b.id)).map(row => ({ id: row.id, name: row.name }));
+  const allSeries = uniqueRows(rows.filter(row => row.stableId).toSorted((a, b) => (a.result_position ?? Infinity) - (b.result_position ?? Infinity) || a.id.localeCompare(b.id)).map(row => ({ id: row.stableId, name: row.name })));
   for (const id of lapByDriver.keys()) if (!allSeries.some(item => item.id === id)) allSeries.push({ id, name: id });
   const chosen = (selectedIds.length ? allSeries.filter(item => selectedIds.includes(item.id)) : allSeries).slice(0, options.series_limit);
   const bounds = validLaps.reduce(([first, last], item) => [Math.min(first, item.lap_number), Math.max(last, item.lap_number)], [Infinity, 0]);
