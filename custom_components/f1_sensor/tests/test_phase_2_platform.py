@@ -253,7 +253,7 @@ async def test_options_migration_preserves_identity_and_connection_data(hass) ->
     assert await async_migrate_entry(hass, entry)
 
     assert entry.version == 4
-    assert entry.minor_version == 4
+    assert entry.minor_version == 5
     assert entry.entry_id == original_entry_id
     assert entry.unique_id == DOMAIN
     assert entry.data == {

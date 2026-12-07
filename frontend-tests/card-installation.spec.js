@@ -1,15 +1,12 @@
 const { test, expect } = require('@playwright/test');
-const { SUPPORTED_CARD_TYPES, COMPATIBILITY_CARD_TYPES } = require('./supported-cards.cjs');
 const { assertManagedResources } = require('./managed-resources.cjs');
 
 const base = '/custom_components/f1_sensor/www/f1-sensor-live-data-card/';
 
-test.beforeEach(async ({ page }) => {
+test('new card starts with Build your own and offers templates immediately', async ({ page }) => {
   await page.goto('/frontend-tests/modular.html');
   await page.waitForFunction(() => window.modularReady);
-});
 
-test('new card starts with Build your own and offers templates immediately', async ({ page }) => {
   const stub = await page.evaluate(() => customElements.get('f1-sensor-card').getStubConfig());
   expect(stub.modules).toEqual([]);
   await page.evaluate(config => window.mountModular({ editor: true, config }), stub);
@@ -28,87 +25,58 @@ test('new card starts with Build your own and offers templates immediately', asy
   await expect(page.locator('details.starter')).not.toHaveAttribute('open', '');
 });
 
-for (const legacy of [false, true]) {
-  test(`managed registration loads ${legacy ? 'modern and legacy cards' : 'only the modern card'}`, async ({ page }) => {
-    const requests = [];
-    page.on('request', request => requests.push(request.url()));
-    await page.evaluate(async url => { await import(url); }, `${base}register.js?v=registration-test${legacy ? '' : '&legacy=0'}`);
-    const registered = await page.evaluate(() => ({
-      cards: window.customCards.map(card => card.type),
-      modern: Boolean(customElements.get('f1-sensor-card')),
-      legacy: Boolean(customElements.get('f1-next-race-card')),
-      editor: Boolean(customElements.get('f1-next-race-card-editor')),
-      factories: window.customCards.map(({ type }) => ({
-        type,
-        card: Boolean(customElements.get(type)),
-        editor: Boolean(customElements.get(type)?.getConfigElement?.()),
-      })),
-    }));
-    expect(registered.modern).toBe(true);
-    expect(registered.legacy).toBe(legacy);
-    expect(registered.editor).toBe(legacy);
-    if (!legacy) expect(registered.cards).toEqual(['f1-sensor-card']);
-    else {
-      expect(registered.cards).toEqual(expect.arrayContaining(SUPPORTED_CARD_TYPES));
-      expect(await page.evaluate(types => types.every(type => Boolean(customElements.get(type))), COMPATIBILITY_CARD_TYPES)).toBe(true);
-    }
-    for (const card of registered.factories) {
-      expect(card.card, card.type).toBe(true);
-      expect(card.editor, card.type).toBe(true);
-    }
-    expect(requests.some(url => url.includes('/f1-sensor-live-data-card.js'))).toBe(legacy);
-    expect(requests.some(url => url.includes('/modular/migration-editor.js'))).toBe(legacy);
+// Start with an empty dashboard so an earlier unversioned import cannot
+// pre-register a card and mask a missing resource or stale nested import.
+async function openEmptyDashboard(page) {
+  await page.route('**/empty-dashboard', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><main></main>',
+  }));
+  await page.goto('/empty-dashboard');
+}
+
+for (const query of ['', '&legacy=0', '&legacy=1']) {
+  test(`managed resource registers only the modular card with query "${query}"`, async ({ page }) => {
+    await openEmptyDashboard(page);
+    const registered = await page.evaluate(async url => {
+      await import(url);
+      const card = customElements.get('f1-sensor-card');
+      return {
+        picker: window.customCards.map(item => item.type),
+        editor: (await card.getConfigElement()).localName,
+        archiveAlias: Boolean(customElements.get('f1-session-archive-card')),
+        oldCard: Boolean(customElements.get('f1-next-race-card')),
+      };
+    }, `${base}register.js?v=registration-test${query}`);
+    expect(registered).toEqual({ picker: ['f1-sensor-card'], editor: 'f1-sensor-card-editor', archiveAlias: false, oldCard: false });
   });
 }
 
-test('managed registration resolves the localization catalog before card entrypoints', async ({ page }) => {
+test('managed registration loads catalog, card, editor and tyre images from the same version', async ({ page }) => {
+  await openEmptyDashboard(page);
+  const version = 'release version+1';
   const requests = [];
   page.on('request', request => {
     const url = new URL(request.url());
-    if (url.searchParams.get('v') === 'ios-bootstrap') requests.push(url.pathname);
+    if (url.pathname.startsWith(base)) requests.push(url);
   });
-
-  await page.evaluate(async url => { await import(url); }, `${base}register.js?v=ios-bootstrap&legacy=0`);
-
-  const catalog = requests.indexOf(`${base}modular/catalog.js`);
-  const card = requests.indexOf(`${base}modular/card.js`);
-  const editor = requests.indexOf(`${base}modular/editor.js`);
-  expect(catalog).toBeGreaterThanOrEqual(0);
-  expect(card).toBeGreaterThan(catalog);
-  expect(editor).toBeGreaterThan(catalog);
+  await page.evaluate(async ({ base, version }) => {
+    const query = `?v=${encodeURIComponent(version)}`;
+    await import(`${base}register.js${query}`);
+    const { makeDemo } = await import(`${base}modular/demo.js${query}`);
+    const { hass, preview } = makeDemo('race');
+    const entry = preview.entries[0];
+    const state = hass.states[entry.entities.tyre_statistics];
+    for (const compound of ['INTERMEDIATE', 'WET']) state.attributes.compounds[compound] = structuredClone(state.attributes.compounds.SOFT);
+    const card = document.createElement('f1-sensor-card');
+    card.hass = hass;
+    card.previewData = preview;
+    card.setConfig({ appearance: { tyre_style: 'both' }, modules: [{ type: 'tyres', options: { content: 'statistics' }, fields: ['tyre'] }] });
+    document.querySelector('main').append(card);
+  }, { base, version });
+  await expect(page.getByRole('img', { name: 'Tyre · Wet', exact: true }).first()).toBeVisible();
+  assertManagedResources(requests, base, version);
+  const paths = requests.map(url => url.pathname);
+  const catalog = paths.indexOf(`${base}modular/catalog.js`);
+  expect(paths.indexOf(`${base}modular/card.js`)).toBeGreaterThan(catalog);
+  expect(paths.indexOf(`${base}modular/editor.js`)).toBeGreaterThan(catalog);
 });
-
-for (const refactored of [false, true]) {
-  test(`managed version reaches nested modules and tyre assets${refactored ? ' after an equivalent loader refactor' : ''}`, async ({ page }) => {
-    if (refactored) await page.route(`${base}register.js?*`, async route => {
-      const response = await route.fetch();
-      const original = await response.text();
-      const renamed = original.replace(/\bcacheKey\b/g, 'versionToken').replace(/\bcacheSuffix\b/g, 'versionQuery');
-      expect(renamed).not.toBe(original);
-      await route.fulfill({ response, body: renamed });
-    });
-    const version = 'release version+1';
-    const requests = [];
-    page.on('request', request => {
-      const url = new URL(request.url());
-      if (url.pathname.startsWith(base) && /\.(?:js|png)$/.test(url.pathname)) requests.push(url);
-    });
-    await page.evaluate(async url => { await import(url); }, `${base}register.js?v=${encodeURIComponent(version)}`);
-    for (const compound of ['HARD', 'SOFT', 'MEDIUM', 'INTERMEDIATE', 'WET']) {
-      await page.evaluate(async compound => {
-        const card = document.createElement('f1-sensor-live-data-card');
-        card.setConfig({ entity: 'sensor.tyres', compounds: [compound], show_team_logo: false });
-        card.hass = {
-          language: 'en', locale: { language: 'en', time_zone: 'UTC' },
-          states: { 'sensor.tyres': { state: compound, attributes: { compounds: {} } } },
-          config: { time_zone: 'UTC' },
-        };
-        document.querySelector('#root').replaceChildren(card);
-        await card.updateComplete;
-      }, compound);
-      // The responsive renderer may repeat a compound in its filled columns.
-      await expect(page.getByRole('img', { name: `${compound} tyre`, exact: true }).first()).toBeVisible();
-    }
-    assertManagedResources(requests, base, version);
-  });
-}

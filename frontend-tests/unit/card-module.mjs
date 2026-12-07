@@ -25,7 +25,7 @@ class Element extends EventTarget {
   disconnectedCallback(){}
 }
 const document={querySelector:()=>null,head:{appendChild(){}},createElement:()=>({setAttribute(){}})};
-export const browserWindow = Object.assign(new EventTarget(), {customCards:[], setTimeout:(...args)=>setTimeout(...args), clearTimeout:(...args)=>clearTimeout(...args)});
+const browserWindow = Object.assign(new EventTarget(), {customCards:[], setTimeout:(...args)=>setTimeout(...args), clearTimeout:(...args)=>clearTimeout(...args)});
 const context=createContext({console,URL,Intl,Date,Map,Set,WeakMap,WeakSet,EventTarget,Event,CustomEvent,HTMLElement:Element,document,navigator:{language:'en-GB'},window:browserWindow,customElements:{get:key=>registry.get(key),define:(key,value)=>registry.set(key,value)},setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:()=>0,cancelAnimationFrame(){},ResizeObserver:class{observe(){}disconnect(){}},__F1_SENSOR_LOCALES__:locales});
 const modules=new Map();
 async function load(url){
@@ -39,8 +39,7 @@ async function load(url){
   })());
   return modules.get(key);
 }
-await load(new URL('f1-sensor-live-data-card.js',root));
-export function card(type, config={}) {
+function card(type, config={}) {
   const Class=registry.get(type);if(!Class)throw new Error(`Unregistered card ${type}`);
   const result=new Class();result.config=config;result.hass={states:{},locale:{language:'en-GB',time_format:'24',time_zone:'UTC'},config:{time_zone:'UTC'}};
   return result;

@@ -260,4 +260,4 @@ width; all modules in that stack use that width.
 
 ## Save, reuse and migrate
 
-[Save, export or reuse the configuration](/cards/shared-options#export-or-reuse-a-configuration). Use the [migration review](/cards/modular-migration) to convert one deprecated card at a time and retain its original.
+[Save, export or reuse the configuration](/cards/shared-options#export-or-reuse-a-configuration). Use the [migration guide](/cards/modular-migration) to replace retired dashboard cards.

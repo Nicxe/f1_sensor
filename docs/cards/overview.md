@@ -42,13 +42,11 @@ Module guides explain required sources and normal waiting states. Adding a modul
 <span id="available-cards" />
 <span id="card-reference" />
 
-## Choose which cards to install
+<span id="choose-which-cards-to-install" />
 
-In the F1 Sensor integration settings, **Install bundled dashboard cards** controls whether the dashboard cards are registered at all. **Install legacy dashboard cards** additionally enables the deprecated card types and requires the main installation option to be enabled.
+## Dashboard card installation
 
-New installations leave legacy cards disabled. Existing installations keep them enabled until you choose otherwise. [Migrate existing legacy cards](/cards/modular-migration) before switching them off, then reload the browser. Saved legacy cards cannot render while their card types are disabled. The F1 Sensor card and your entities are unaffected by switching off legacy cards.
-
-These resources are shared by Home Assistant. If you have several F1 Sensor installations, legacy cards remain available while any enabled installation with dashboard cards enabled requests them. Independently installed Marketplace or HACS resources are not removed by this option.
+**Install the F1 Sensor dashboard card** in the integration settings controls registration of the modular card. Turn this off if you only use the entities and automations. For dashboards with an older card type, see [Move to the F1 Sensor card](/cards/modular-migration).
 
 ## Choose a starting preset
 

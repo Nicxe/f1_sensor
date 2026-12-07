@@ -11,7 +11,6 @@ from custom_components.f1_sensor import _async_reload_entry, config_flow
 from custom_components.f1_sensor.config_flow import F1FlowHandler, F1OptionsFlow
 from custom_components.f1_sensor.const import (
     CONF_INSTALL_DASHBOARD_CARDS,
-    CONF_INSTALL_LEGACY_CARDS,
     CONF_LIVE_TIMING_AUTH_HEADER,
     CONF_OPERATION_MODE,
     CONF_RACE_WEEK_START_DAY,
@@ -321,34 +320,19 @@ async def test_replay_file_validators_handle_executor_failures(hass, tmp_path) -
     )
 
 
-async def test_legacy_card_option_defaults_and_persistence(hass):
+async def test_dashboard_card_flows_omit_retired_option(hass):
     form = await _flow(hass).async_step_user()
-    assert _schema_default(form, CONF_INSTALL_LEGACY_CARDS) is False
     created = await _flow(hass).async_step_user(_user_input())
-    assert created["options"][CONF_INSTALL_LEGACY_CARDS] is False
-    created = await _flow(hass).async_step_user(
-        _user_input(**{CONF_INSTALL_LEGACY_CARDS: True})
-    )
-    assert created["options"][CONF_INSTALL_LEGACY_CARDS] is True
+    assert "install_legacy_cards" not in created["data"]
+    assert "install_legacy_cards" not in created["options"]
+
     entry = _entry(hass)
-    flow = _flow(hass, "reconfigure", entry.entry_id)
-    form = await flow.async_step_reconfigure()
-    assert _schema_default(form, CONF_INSTALL_LEGACY_CARDS) is True
-    result = await flow.async_step_reconfigure(
-        _user_input(**{CONF_INSTALL_LEGACY_CARDS: False})
-    )
-    if result.get("step_id") == "sensor_review":
-        result = await flow.async_step_sensor_review({"confirm": True})
-    assert result["type"] == "abort"
-    assert entry.options[CONF_INSTALL_LEGACY_CARDS] is False
+    reconfigure = await _flow(
+        hass, "reconfigure", entry.entry_id
+    ).async_step_reconfigure()
     options = config_flow.F1FlowHandler.async_get_options_flow(entry)
     options.hass = hass
     options.handler = entry.entry_id
-    form = await options.async_step_init()
-    assert _schema_default(form, CONF_INSTALL_LEGACY_CARDS) is False
-    saved = await options.async_step_init(
-        {"enabled_sensors": ["next_race"], CONF_INSTALL_LEGACY_CARDS: True}
-    )
-    if saved.get("step_id") == "sensor_review":
-        saved = await options.async_step_sensor_review({"confirm": True})
-    assert saved["data"][CONF_INSTALL_LEGACY_CARDS] is True
+    for step in (form, reconfigure, await options.async_step_init()):
+        assert "install_legacy_cards" not in step["data_schema"].schema
+        assert CONF_INSTALL_DASHBOARD_CARDS in step["data_schema"].schema

@@ -34,7 +34,7 @@ module.exports = defineConfig({
   },
   webServer: {
     command: 'node frontend-tests/server.cjs',
-    url: 'http://127.0.0.1:4173/frontend-tests/fixture.html',
+    url: 'http://127.0.0.1:4173/frontend-tests/modular.html',
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
   },
