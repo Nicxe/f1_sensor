@@ -272,6 +272,38 @@ async def test_supervisor_idle_requires_a_usable_schedule(
     supervisor._bus.start.assert_not_awaited()
 
 
+async def test_index_source_switches_year_without_reloading(hass, freezer):
+    freezer.move_to("2026-12-31T23:59:00Z")
+    http = _Http(
+        [
+            _response(
+                text='{"Sessions":[{"Name":"Race","StartDate":"2026-12-06T13:00:00Z"}]}'
+            ),
+            _response(404),
+            _response(
+                text='{"Sessions":[{"Name":"Sprint","StartDate":"2027-03-13T12:00:00Z"}]}'
+            ),
+        ]
+    )
+    coord = LiveSessionCoordinator(hass, 2026, session=http)
+    source = IndexScheduleSource(coord)
+    window_options = {"pre_window": timedelta(), "post_window": timedelta()}
+
+    december = await source.async_fetch_windows(**window_options)
+    assert [window.session_name for window in december.windows] == ["Race"]
+    freezer.move_to("2027-01-01T00:01:00Z")
+    missing = await source.async_fetch_windows(**window_options)
+    assert missing.windows == []
+    assert missing.index_http_status == 404
+    recovered = await source.async_fetch_windows(**window_options)
+    assert [window.session_name for window in recovered.windows] == ["Sprint"]
+    assert [url for url, _ in http.calls] == [
+        "https://livetiming.formula1.com/static/2026/Index.json",
+        "https://livetiming.formula1.com/static/2027/Index.json",
+        "https://livetiming.formula1.com/static/2027/Index.json",
+    ]
+
+
 async def test_failed_index_refresh_preserves_schedule_but_cannot_confirm_idle(hass):
     coord = LiveSessionCoordinator(hass, 2026)
     coord.last_http_status = 200

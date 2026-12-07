@@ -16,6 +16,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import DATA_ENTITY_PLATFORM
+from homeassistant.helpers.storage import Store
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from yarl import URL
@@ -40,10 +41,12 @@ from custom_components.f1_sensor import (
 )
 from custom_components.f1_sensor.auth import f1tv_auth_repair_issue_id
 from custom_components.f1_sensor.const import (
+    API_URL,
     CONF_LIVE_TIMING_AUTH_HEADER,
     CONF_OPERATION_MODE,
     CONF_REPLAY_FILE,
     DOMAIN,
+    DRIVER_STANDINGS_URL,
     OPERATION_MODE_DEVELOPMENT,
     OPERATION_MODE_LIVE,
     PLATFORMS,
@@ -838,6 +841,92 @@ async def test_failed_first_refresh_rolls_back_all_started_runtime(
         assert retry_bus.started is True
         assert isinstance(mock_config_entry.runtime_data, F1RuntimeData)
         assert await async_unload_entry(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize("schedule_season", ["2026", "2027"], ids=["expired", "mixed"])
+async def test_restart_refreshes_previous_season_standings(
+    hass, freezer, enable_custom_integrations, monkeypatch, schedule_season
+) -> None:
+    """A fresh season must replace the still-cached standings when HA starts."""
+    freezer.move_to("2027-01-02T00:00:00Z")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=4,
+        data={"sensor_name": "F1", "data_choice_version": 1},
+        options={
+            "disabled_sensors": sorted(
+                SUPPORTED_SENSOR_KEYS - {"current_season", "driver_standings"}
+            )
+        },
+    )
+    entry.add_to_hass(hass)
+    schedule_url = f"{API_URL}?limit=100"
+    now = datetime.now(UTC).timestamp()
+    previous_standings = {
+        "season": "2026",
+        "round": "23",
+        "DriverStandings": [{"Driver": {"driverId": "test_driver"}, "position": "1"}],
+    }
+    store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_http_cache_v1")
+    await store.async_save(
+        {
+            schedule_url: {
+                "saved_at": now - 90000 if schedule_season == "2026" else now,
+                "ttl_seconds": 86400,
+                "data": {
+                    "MRData": {
+                        "total": "0",
+                        "limit": "100",
+                        "offset": "0",
+                        "RaceTable": {"season": schedule_season, "Races": []},
+                    }
+                },
+            },
+            DRIVER_STANDINGS_URL: {
+                "saved_at": now - 3600,
+                "ttl_seconds": 86400,
+                "data": {
+                    "MRData": {
+                        "total": "1",
+                        "limit": "100",
+                        "offset": "0",
+                        "StandingsTable": {
+                            "season": "2026",
+                            "StandingsLists": [previous_standings],
+                        },
+                    }
+                },
+            },
+        }
+    )
+    responses = {
+        schedule_url: {"RaceTable": {"season": "2027", "Races": []}},
+        DRIVER_STANDINGS_URL: {
+            "StandingsTable": {"season": "2027", "StandingsLists": []}
+        },
+    }
+
+    async def get_json(_client, url, **kwargs):
+        return {
+            "MRData": {"total": "0", "limit": "100", "offset": "0", **responses[url]}
+        }
+
+    monkeypatch.setattr(JolpicaClient, "async_get_json", get_json)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    try:
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert (
+            hass.states.get("sensor.f1_current_season").attributes["season"] == "2027"
+        )
+        assert hass.states.get("sensor.f1_driver_standings").state == "0"
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+    retained = await store.async_load()
+    assert retained[schedule_url]["data"]["MRData"]["RaceTable"]["season"] == "2027"
+    assert (
+        retained[DRIVER_STANDINGS_URL]["data"]["MRData"]["StandingsTable"]["season"]
+        == "2027"
+    )
 
 
 @pytest.mark.parametrize("complete_outage", [False, True], ids=["sprint", "all"])

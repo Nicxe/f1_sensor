@@ -526,7 +526,8 @@ class IndexScheduleSource:
     ) -> ScheduleFetchResult:
         del active
         data = getattr(self._session_coord, "data", None)
-        if not data:
+        year = dt_util.utcnow().year
+        if not data or getattr(self._session_coord, "year", year) != year:
             try:
                 await self._session_coord.async_refresh()
                 data = getattr(self._session_coord, "data", None)
