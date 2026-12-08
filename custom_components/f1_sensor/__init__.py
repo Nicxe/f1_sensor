@@ -187,7 +187,7 @@ from .mode_rules import (
     straight_mode_for_grip,
 )
 from .no_spoiler import NoSpoilerModeManager
-from .podium import RaceSummaryTracker
+from .podium import RaceSummaryTracker, podium_result_key
 from .providers import ProviderRegistry
 from .push_laps import PushLapTracker, empty_push_lap
 from .qualifying_deltas import empty_push_lap_delta
@@ -1923,16 +1923,36 @@ async def _async_setup_race_summary(
                 _LOGGER.info("GP podium event processing recovered")
             observation_failed = False
 
+    sources = data.get("card_data_sources")
+    last_schedule = getattr(calendar, "data", None)
+    last_result = results.data
+    last_result_key = podium_result_key(last_result)
+
     async def observe_results(payload: dict) -> None:
-        schedule = getattr(calendar, "data", None) or None
+        nonlocal last_result, last_result_key
+        key = podium_result_key(payload)
+        # A late read of the previous GP cannot replace the classification
+        # waiting for its calendar. Same-round corrections and withdrawals can.
+        if key is None or last_result_key is None or key >= last_result_key:
+            last_result = payload
+            last_result_key = key
+        schedule = last_schedule
+        if schedule is None and sources is not None and sources.is_needed(calendar):
+            # Its first normal read is still pending. Result-only installations
+            # have no calendar demand and may use the latest published GP.
+            schedule = {}
         await observe(schedule, payload)
 
     results.observe_race_summary = observe_results
     if calendar is not None:
 
         async def observe_calendar(payload: dict) -> None:
-            if results.last_update_success and results.data:
-                await observe(payload, results.data)
+            nonlocal last_schedule
+            last_schedule = payload
+            # A coordinator publishes .data after this callback. Pair the latest
+            # successful reads even when both normal refreshes overlap.
+            if last_result is not None:
+                await observe(payload, last_result)
 
         calendar.observe_race_summary = observe_calendar
 

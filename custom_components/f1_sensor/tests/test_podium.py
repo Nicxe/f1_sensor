@@ -7,7 +7,10 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+from homeassistant.core import callback
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -32,6 +35,28 @@ def schedule(classification):
 
 
 @pytest.fixture
+def next_classification(classification):
+    """Keep the Australian podium to exercise race identity across two rounds."""
+    second = deepcopy(classification)
+    second["MRData"]["RaceTable"]["round"] = "2"
+    _race(second).update(
+        round="2", raceName="Chinese Grand Prix", date="2026-03-15", time="07:00:00Z"
+    )
+    return second
+
+
+@pytest.fixture
+def two_race_schedule(schedule, next_classification):
+    calendar = deepcopy(schedule)
+    next_race = dict(_race(next_classification))
+    next_race.pop("Results")
+    calendar["MRData"]["RaceTable"].pop("round", None)
+    calendar["MRData"]["RaceTable"]["Races"].append(next_race)
+    calendar["MRData"]["total"] = "2"
+    return calendar
+
+
+@pytest.fixture
 def guard():
     return {"blocked": False, "delay": 0}
 
@@ -49,7 +74,12 @@ def create_tracker(hass, guard):
 @pytest.fixture
 def events(hass):
     received = []
-    unsubscribe = hass.bus.async_listen(RACE_SUMMARY_EVENT, received.append)
+
+    @callback
+    def receive(event):
+        received.append(event)
+
+    unsubscribe = hass.bus.async_listen(RACE_SUMMARY_EVENT, receive)
     yield received
     unsubscribe()
 
@@ -124,6 +154,32 @@ async def test_pending_delay_survives_restart(
     await hass.async_block_till_done()
     assert len(events) == 1
     await tracker.async_close()
+
+
+async def test_older_round_preserves_the_pending_podium_and_its_deadline(
+    hass, freezer, guard, create_tracker, classification, next_classification, events
+):
+    freezer.move_to("2026-03-06T12:00:00Z")
+    guard["delay"] = 300
+    tracker = create_tracker()
+    await tracker.async_start()
+    try:
+        freezer.move_to("2026-03-15T10:00:00Z")
+        await tracker.async_observe(None, next_classification)
+
+        freezer.tick(timedelta(seconds=240))
+        await tracker.async_observe(None, classification)
+        freezer.tick(timedelta(seconds=59))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert not events
+
+        freezer.tick(timedelta(seconds=2))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert [event.data["race_id"] for event in events] == ["2026-2"]
+    finally:
+        await tracker.async_close()
 
 
 @pytest.mark.parametrize("calendar_available", [True, False])
@@ -285,25 +341,155 @@ async def test_storage_read_and_write_failures_require_success_before_delivery(
 
 
 async def test_two_races_with_the_same_winner_emit_once_each(
-    hass, freezer, create_tracker, classification, schedule, events
+    hass,
+    freezer,
+    create_tracker,
+    classification,
+    next_classification,
+    two_race_schedule,
+    events,
 ):
     freezer.move_to("2026-03-07T04:00:00Z")
     tracker = create_tracker()
     await tracker.async_start()
-    second = deepcopy(classification)
-    _race(second).update(round="2", raceName="Chinese Grand Prix", date="2026-03-15")
-    next_race = dict(_race(second))
-    next_race.pop("Results")
-    schedule["MRData"]["RaceTable"]["Races"].append(next_race)
     freezer.move_to("2026-03-08T06:00:00Z")
-    await tracker.async_observe(schedule, classification)
-    freezer.move_to("2026-03-15T07:00:00Z")
-    await tracker.async_observe(schedule, classification)
-    await tracker.async_observe(schedule, second)
-    await tracker.async_observe(schedule, second)
+    await tracker.async_observe(two_race_schedule, classification)
+    freezer.move_to("2026-03-15T10:00:00Z")
+    await tracker.async_observe(two_race_schedule, classification)
+    await tracker.async_observe(two_race_schedule, next_classification)
+    await tracker.async_observe(two_race_schedule, next_classification)
     await hass.async_block_till_done()
     assert [event.data["race_id"] for event in events] == ["2026-1", "2026-2"]
     assert all(event.data["winner"]["driver_id"] == "russell" for event in events)
+    await tracker.async_close()
+
+
+@pytest.mark.parametrize(
+    "restart", [False, True], ids=["uninterrupted", "after-restart"]
+)
+async def test_older_result_after_a_partial_new_round_without_calendar(
+    hass, freezer, create_tracker, classification, next_classification, events, restart
+):
+    freezer.move_to("2026-03-06T12:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    freezer.move_to("2026-03-15T10:00:00Z")
+    partial = deepcopy(next_classification)
+    _race(partial)["Results"] = _race(partial)["Results"][:1]
+    partial["MRData"]["total"] = "1"
+    await tracker.async_observe(None, partial)
+    if restart:
+        await tracker.async_close()
+        tracker = create_tracker()
+        await tracker.async_start()
+
+    await tracker.async_observe(None, classification)
+    await hass.async_block_till_done()
+    assert not events
+    await tracker.async_observe(None, next_classification)
+    await hass.async_block_till_done()
+    assert [event.data["race_id"] for event in events] == ["2026-2"]
+    await tracker.async_close()
+
+
+async def test_protected_result_stays_silent_after_calendar_catches_up(
+    hass,
+    freezer,
+    guard,
+    create_tracker,
+    schedule,
+    two_race_schedule,
+    next_classification,
+    events,
+):
+    freezer.move_to("2026-03-06T12:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    freezer.move_to("2026-03-15T10:00:00Z")
+    guard["blocked"] = True
+    tracker.context_changed()
+    await tracker.async_observe(schedule, next_classification)
+    await hass.async_block_till_done()
+    assert not events
+    guard["blocked"] = False
+    tracker.context_changed()
+    await tracker.async_close()
+
+    tracker = create_tracker()
+    await tracker.async_start()
+    await tracker.async_observe(two_race_schedule, next_classification)
+    await hass.async_block_till_done()
+    assert not events
+    await tracker.async_close()
+
+
+async def test_failed_opt_out_write_does_not_backfill_a_podium(
+    hass,
+    freezer,
+    create_tracker,
+    two_race_schedule,
+    classification,
+    next_classification,
+    events,
+):
+    freezer.move_to("2026-03-06T12:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    await tracker.async_close()
+
+    # Store.async_save logs this disk failure and returns normally.
+    with patch.object(
+        Store, "_async_write_data", side_effect=WriteError("disk full")
+    ) as write:
+        await RaceSummaryTracker.async_deactivate(hass, "test_entry")
+    write.assert_awaited()
+
+    freezer.move_to("2026-03-08T08:30:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    await tracker.async_observe(two_race_schedule, classification)
+    await hass.async_block_till_done()
+    assert not events
+    await tracker.async_close()
+
+    freezer.move_to("2026-03-15T10:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    await tracker.async_observe(two_race_schedule, next_classification)
+    await hass.async_block_till_done()
+    assert [event.data["race_id"] for event in events] == ["2026-2"]
+    await tracker.async_close()
+
+
+async def test_new_race_start_during_checkpoint_write_supersedes_old_podium(
+    hass,
+    freezer,
+    create_tracker,
+    two_race_schedule,
+    classification,
+    next_classification,
+    events,
+):
+    freezer.move_to("2026-03-06T12:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    real_save = tracker._store.async_save
+
+    async def save_across_start(state):
+        await real_save(state)
+        if state.get("handled") == [2026, 1]:
+            freezer.move_to("2026-03-15T07:00:00.001Z")
+
+    freezer.move_to("2026-03-15T06:59:59.999Z")
+    with patch.object(tracker._store, "async_save", side_effect=save_across_start):
+        await tracker.async_observe(two_race_schedule, classification)
+    await hass.async_block_till_done()
+    assert not events
+
+    freezer.move_to("2026-03-15T10:00:00Z")
+    await tracker.async_observe(two_race_schedule, next_classification)
+    await hass.async_block_till_done()
+    assert [event.data["race_id"] for event in events] == ["2026-2"]
     await tracker.async_close()
 
 

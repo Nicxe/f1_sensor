@@ -72,6 +72,30 @@ def _text(value: object) -> str | None:
     return None
 
 
+def _result_start(
+    race: dict, now: datetime, scheduled_start: datetime | None = None
+) -> datetime | None:
+    if not _text(race.get("raceName")) or not isinstance(race.get("Results"), list):
+        return None
+    start = scheduled_start or _published_session_start(
+        race.get("date"), race.get("time")
+    )
+    return start if start is not None and start <= now else None
+
+
+def podium_result_key(data: Any) -> tuple[int, int] | None:
+    """Identify a started GP result, including a partial or older classification."""
+    races = _races(data)
+    if len(races) != 1:
+        return None
+    race = races[0]
+    key = _race_key(race)
+    start = _result_start(race, dt_util.utcnow())
+    return (
+        key if key is not None and start is not None and start.year == key[0] else None
+    )
+
+
 def _saved_key(value: Any) -> bool:
     return (
         isinstance(value, list)
@@ -134,6 +158,7 @@ class _Candidate:
     key: tuple[int, int]
     observed_at: datetime
     event: dict
+    revision: int
 
 
 class RaceSummaryTracker:
@@ -159,6 +184,7 @@ class RaceSummaryTracker:
         self._activated_at: datetime | None = None
         self._calendar: Any = None
         self._candidate: _Candidate | None = None
+        self._revision = 0
         self._cancel_timer: Callable[[], None] | None = None
         self._suppressed: tuple[int, int] | None = None
         self._closed = False
@@ -175,10 +201,28 @@ class RaceSummaryTracker:
         store = Store(
             hass, 1, f"{DOMAIN}_{entry_id}_race_summary_v1", atomic_writes=True
         )
-        saved = await store.async_load()
-        if isinstance(saved, dict) and saved.get("enabled", True):
-            saved = {**saved, "enabled": False}
-            await store.async_save(saved)
+        # Keep the reset intent across entry reloads if storage is unavailable.
+        reset_key = f"{store.key}_reset"
+        hass.data[reset_key] = True
+        try:
+            saved = await store.async_load()
+            confirmed = saved is None or (
+                isinstance(saved, dict) and saved.get("enabled") is False
+            )
+            if not confirmed:
+                disabled = {"enabled": False}
+                if isinstance(saved, dict) and _saved_key(saved.get("handled")):
+                    disabled["handled"] = saved["handled"]
+                await store.async_save(disabled)
+                # Store may log a write failure and return normally.
+                confirmed = await store.async_load() == disabled
+        except (HomeAssistantError, OSError):
+            confirmed = False
+        if not confirmed:
+            # Remove the stale activation across HA restarts. A removal failure
+            # leaves the in-memory reset in place until the next entry setup.
+            await store.async_remove()
+        hass.data.pop(reset_key, None)
 
     async def _restore(self) -> None:
         if self._activated_at is not None:
@@ -188,13 +232,19 @@ class RaceSummaryTracker:
         except (HomeAssistantError, OSError):
             self._storage_error()
             return
-        if saved is None or (isinstance(saved, dict) and saved.get("enabled") is False):
+        reset_key = f"{self._store.key}_reset"
+        if (
+            saved is None
+            or self._hass.data.get(reset_key)
+            or (isinstance(saved, dict) and saved.get("enabled") is False)
+        ):
             activated = dt_util.utcnow()
             state = {"activated_at": activated.isoformat()}
             if isinstance(saved, dict) and _saved_key(saved.get("handled")):
                 state["handled"] = saved["handled"]
             if not await self._save(state):
                 return
+            self._hass.data.pop(reset_key, None)
         else:
             activated = (
                 _saved_time(saved.get("activated_at"))
@@ -205,7 +255,7 @@ class RaceSummaryTracker:
                 activated is None
                 or any(
                     not _saved_key(saved[key])
-                    for key in ("handled", "armed", "pending")
+                    for key in ("handled", "armed", "pending", "known")
                     if key in saved
                 )
                 or (
@@ -242,56 +292,86 @@ class RaceSummaryTracker:
 
     async def async_observe(self, calendar_data: Any, results_data: Any) -> None:
         """Consume a calendar and a race classification already read by the integration."""
+        if self._closed:
+            return
+        races = _races(results_data)
+        race = races[0] if len(races) == 1 else {}
+        key = _race_key(race)
+        if self._discard_older_result(key, calendar_data):
+            return
+        self._revision += 1
+        revision = self._revision
+        blocked_on_arrival = self._is_blocked()
+        self._calendar = calendar_data
         async with self._lock:
             if self._closed:
                 return
             await self._restore()
             if self._activated_at is None:
                 return
+            # A concurrent observation may have advanced the checkpoint while
+            # this callback was waiting for the lock or restoring storage.
+            if self._discard_older_result(key, calendar_data):
+                return
             now = dt_util.utcnow()
-            races = _races(results_data)
-            self._calendar = calendar_data
-            current = _latest_started(
-                _races(calendar_data) if calendar_data is not None else races, now
+            self._cancel()
+            self._candidate = None
+            # Only the existing current/last/results observation establishes a
+            # publication baseline. An empty table or another session type cannot.
+            if key is None or key[0] != now.year:
+                return
+            race_id = list(key)
+            known = self._known_result()
+            scheduled = _latest_started(_races(calendar_data), now)
+            matches_calendar = (
+                scheduled is not None
+                and scheduled[0] == key
+                and (race.get("date") == scheduled[1].date().isoformat())
             )
-            # A newer calendar, a withdrawn classification or an empty result
-            # must invalidate the previously scheduled event until reconfirmed.
-            if self._candidate:
-                self._cancel()
-                self._candidate = None
-            if not current:
-                return
-            key, start = current
-            if list(key) <= self._state.get("handled", [0, 0]):
-                return
-            matching = [race for race in races if _race_key(race) == key]
-            if len(matching) != 1:
-                return
-            race = matching[0]
-            if race.get("date") != start.date().isoformat() or not _text(
-                race.get("raceName")
-            ):
+            start = _result_start(race, now, scheduled[1] if matches_calendar else None)
+            if start is None or start.year != key[0]:
                 return
             podium = _podium(race)
-            if podium is None:
+            if race_id == self._state.get("handled"):
+                # After opt-in, seeing the previous delivered GP again is fresh
+                # evidence of the provider's baseline during this activation.
+                if not known and podium is not None and len(podium) == 3:
+                    await self._save({**self._state, "known": race_id})
                 return
-            if len(podium) != 3:
-                if (
-                    start < self._activated_at
-                    and self._state.get("armed") != list(key)
-                    and not self._is_blocked()
-                ):
-                    await self._save({**self._state, "armed": list(key)})
-                return
-            if (
-                self._is_blocked()
-                or self._suppressed == key
-                or (
-                    start < self._activated_at and self._state.get("armed") != list(key)
-                )
-            ):
+            blocked = (
+                blocked_on_arrival or self._is_blocked() or self._suppressed == key
+            )
+            # A complete result is already public even if our calendar lags
+            # behind. Suppression must survive the calendar catching up.
+            transitioned = bool(known) and race_id > known
+            armed = (
+                transitioned
+                or self._state.get("armed") == race_id
+                or self._state.get("pending") == race_id
+            )
+            baseline = start < self._activated_at and not armed
+            complete = podium is not None and len(podium) == 3
+            if complete and (blocked or baseline):
                 self._suppressed = key
                 await self._consume(key)
+                return
+            if not complete or (calendar_data is not None and not matches_calendar):
+                # Remember an incomplete new round before an older cached
+                # response can replace it, including across restart.
+                checkpoint = {**self._state, "known": race_id}
+                if checkpoint.get("pending") != race_id:
+                    checkpoint.pop("pending", None)
+                    checkpoint.pop("observed_at", None)
+                if checkpoint.get("armed") != race_id:
+                    checkpoint.pop("armed", None)
+                if (
+                    not blocked
+                    and start < self._activated_at
+                    and (armed or (podium is not None and not complete))
+                ):
+                    checkpoint["armed"] = race_id
+                if checkpoint != self._state:
+                    await self._save(checkpoint)
                 return
             received = None
             if self._state.get("pending") == list(key):
@@ -305,8 +385,31 @@ class RaceSummaryTracker:
                 "winner": podium[0],
                 "podium": podium,
             }
-            self._candidate = _Candidate(key, received or now, event)
+            self._candidate = _Candidate(key, received or now, event, revision)
             await self._advance()
+
+    def _known_result(self) -> list[int]:
+        return max(
+            self._state.get(field, []) for field in ("known", "armed", "pending")
+        )
+
+    def _discard_older_result(self, key: tuple[int, int] | None, calendar: Any) -> bool:
+        """Ignore an older result without withdrawing a newer classification or timer."""
+        if key is None:
+            return False
+        newest = max(
+            self._known_result(),
+            self._state.get("handled", []),
+            list(self._candidate.key) if self._candidate else [],
+        )
+        if list(key) >= newest:
+            return False
+        # A calendar callback may carry an old cached result alongside a new
+        # schedule. Preserve authoritative round changes for the dispatch check.
+        current = _latest_started(_races(calendar), dt_util.utcnow())
+        if current and list(current[0]) >= newest:
+            self._calendar = calendar
+        return True
 
     def _cancel(self) -> None:
         if self._cancel_timer:
@@ -314,38 +417,50 @@ class RaceSummaryTracker:
             self._cancel_timer = None
 
     async def _consume(self, key: tuple[int, int]) -> bool:
-        state = {"activated_at": self._activated_at.isoformat(), "handled": list(key)}
+        state = {
+            "activated_at": self._activated_at.isoformat(),
+            "handled": list(key),
+            "known": list(key),
+        }
         if not await self._save(state):
             return False
         self._cancel()
         self._candidate = None
         return True
 
+    def _still_current(self, key: tuple[int, int]) -> bool:
+        now = dt_util.utcnow()
+        if key[0] != now.year:
+            return False
+        if self._calendar is None:
+            return True
+        current = _latest_started(_races(self._calendar), now)
+        return current is not None and current[0] == key
+
+    def _pending_state(self, candidate: _Candidate) -> dict:
+        return {
+            **self._state,
+            "known": list(candidate.key),
+            "pending": list(candidate.key),
+            "observed_at": candidate.observed_at.isoformat(),
+        }
+
     async def _advance(self) -> None:
         candidate = self._candidate
         if not candidate or self._closed:
             return
         self._cancel()
-        now = dt_util.utcnow()
         key = candidate.key
-        if self._calendar is not None:
-            current = _latest_started(_races(self._calendar), now)
-            if current is None or current[0] != key:
-                self._candidate = None
-                return
-        if key[0] != now.year or self._suppressed == key or self._is_blocked():
+        if self._suppressed == key or self._is_blocked():
             await self._consume(key)
+            return
+        if candidate.revision != self._revision or not self._still_current(key):
+            self._candidate = None
             return
         remaining = self._remaining(candidate)
         if remaining > 0:
             if self._state.get("pending") != list(key):
-                if not await self._save(
-                    {
-                        **self._state,
-                        "pending": list(key),
-                        "observed_at": candidate.observed_at.isoformat(),
-                    }
-                ):
+                if not await self._save(self._pending_state(candidate)):
                     return
             if not self._closed:
                 self._cancel_timer = async_call_later(
@@ -354,26 +469,23 @@ class RaceSummaryTracker:
             return
         # Reserve durably before firing. A crash in this narrow gap can lose
         # one notification, but restarting must never repeat an automation.
-        prior = self._state
+        pending = self._pending_state(candidate)
         if not await self._consume(key):
             return
         if self._is_blocked() or self._suppressed == key:
+            return
+        if candidate.revision == self._revision and not self._still_current(key):
             return
         if (
             self._closed
             or self._hass.state is CoreState.stopping
             or self._remaining(candidate) > 0
+            or candidate.revision != self._revision
         ):
             # A normal unload or an extended delay during reservation can still
             # resume later because this process knows it has not fired the event.
             self._candidate = candidate
-            if await self._save(
-                {
-                    **prior,
-                    "pending": list(key),
-                    "observed_at": candidate.observed_at.isoformat(),
-                }
-            ):
+            if await self._save(pending):
                 if self._hass.state is not CoreState.stopping:
                     await self._advance()
             else:

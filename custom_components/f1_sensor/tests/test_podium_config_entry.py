@@ -1,5 +1,7 @@
 """Grand Prix notification through normal Home Assistant config entry setup."""
 
+import asyncio
+from copy import deepcopy
 import json
 from pathlib import Path
 import re
@@ -10,6 +12,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.const import (
+    API_URL,
     DOMAIN,
     LAST_RACE_RESULTS_URL,
     SUPPORTED_SENSOR_KEYS,
@@ -198,5 +201,242 @@ async def test_reenabling_last_race_results_starts_with_a_silent_baseline(
         assert events == []
     finally:
         unsubscribe()
+        if entry.state is ConfigEntryState.LOADED:
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.fixture
+def china_weekend(australia_results):
+    """Two rounds in the calendar and a second classification derived from our fixture."""
+    original = australia_results["MRData"]["RaceTable"]["Races"][0]
+    australia = {
+        key: original[key] for key in ("season", "round", "date", "time", "raceName")
+    }
+    china = {
+        "season": "2026",
+        "round": "2",
+        "raceName": "Chinese Grand Prix",
+        "date": "2026-03-15",
+        "time": "07:00:00Z",
+    }
+    calendar = {
+        "MRData": {
+            "limit": "100",
+            "offset": "0",
+            "total": "2",
+            "RaceTable": {"season": "2026", "Races": [australia, china]},
+        }
+    }
+    # Reuse the classified drivers to exercise identical winners across two rounds.
+    second = {
+        "MRData": {
+            **australia_results["MRData"],
+            "RaceTable": {
+                "season": "2026",
+                "round": "2",
+                "Races": [{**china, "Results": original["Results"]}],
+            },
+        }
+    }
+    return calendar, second
+
+
+@pytest.fixture
+def podium_races(hass):
+    events = []
+
+    @callback
+    def receive_summary(event):
+        events.append(event.data["race_id"])
+
+    unsubscribe = hass.bus.async_listen("f1_sensor_race_summary", receive_summary)
+    yield events
+    unsubscribe()
+
+
+@pytest.mark.freeze_time(real_asyncio=True)
+@pytest.mark.parametrize(
+    "first_result", [True, False], ids=["results-first", "calendar-first"]
+)
+async def test_cold_restart_matches_the_demanded_calendar_before_notifying(
+    hass,
+    enable_custom_integrations,
+    aioclient_mock,
+    monkeypatch,
+    freezer,
+    australia_results,
+    china_weekend,
+    podium_races,
+    first_result,
+):
+    """A previous published result must stay silent after the next race has begun."""
+    freezer.move_to("2026-03-06T12:00:00Z")
+    entry = result_entry(hass, {"last_race_results", "current_season"})
+    aioclient_mock.get(re.compile(r"https://.*"), json={"Meetings": []})
+    calendar, _ = china_weekend
+    restarting = False
+    slow_request = asyncio.Event()
+    release = asyncio.Event()
+    requests = []
+    schedule_url = f"{API_URL}?limit=100"
+
+    async def get_result(_client, url, **kwargs):
+        if not restarting:
+            raise TimeoutError
+        if "/alpha/" in url:
+            return {"metadata": {"total_pages": 1}, "data": []}
+        requests.append(url)
+        assert url in {schedule_url, LAST_RACE_RESULTS_URL}
+        if (url == schedule_url) == first_result:
+            slow_request.set()
+            await release.wait()
+        return calendar if url == schedule_url else australia_results
+
+    monkeypatch.setattr(JolpicaClient, "async_get_json", get_result)
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+        freezer.move_to("2026-03-15T09:00:00Z")
+        restarting = True
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        async with asyncio.timeout(5):
+            await slow_request.wait()
+            first = entry.runtime_data.legacy[
+                "last_race_coordinator" if first_result else "race_coordinator"
+            ]
+            if first.data is None:
+                ready = asyncio.Event()
+                cancel = first.async_add_listener(ready.set)
+                try:
+                    await ready.wait()
+                finally:
+                    cancel()
+        assert first.last_update_success and first.data
+        release.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert sorted(requests) == sorted([schedule_url, LAST_RACE_RESULTS_URL])
+        assert hass.states.get("sensor.f1_last_race_results").state == "Russell"
+        assert not podium_races
+    finally:
+        release.set()
+        if entry.state is ConfigEntryState.LOADED:
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "include_calendar", [True, False], ids=["with-calendar", "result-only"]
+)
+async def test_mid_race_activation_observing_australia_then_china_notifies_china(
+    hass,
+    enable_custom_integrations,
+    aioclient_mock,
+    monkeypatch,
+    freezer,
+    australia_results,
+    china_weekend,
+    podium_races,
+    include_calendar,
+):
+    """The actual previous race is a baseline when China is first published later."""
+    freezer.move_to("2026-03-15T07:30:00Z")
+    selected = {"last_race_results"}
+    if include_calendar:
+        selected.add("current_season")
+    entry = result_entry(hass, selected)
+    aioclient_mock.get(re.compile(r"https://.*"), json={"Meetings": []})
+    calendar, china = china_weekend
+    published = australia_results
+
+    async def get_result(_client, url, **kwargs):
+        if "/alpha/" in url:
+            return {"metadata": {"total_pages": 1}, "data": []}
+        if url == f"{API_URL}?limit=100":
+            assert include_calendar
+            return calendar
+        assert url == LAST_RACE_RESULTS_URL
+        return published
+
+    monkeypatch.setattr(JolpicaClient, "async_get_json", get_result)
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert hass.states.get("sensor.f1_last_race_results").state == "Russell"
+        assert not podium_races
+
+        freezer.move_to("2026-03-16T09:00:00Z")
+        published = china
+        await entry.runtime_data.legacy["last_race_coordinator"].async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert podium_races == ["2026-2"]
+    finally:
+        if entry.state is ConfigEntryState.LOADED:
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "old_round", [True, False], ids=["older-round", "same-round-withdrawal"]
+)
+async def test_calendar_recovery_matches_the_newest_observed_result(
+    hass,
+    enable_custom_integrations,
+    aioclient_mock,
+    monkeypatch,
+    freezer,
+    australia_results,
+    china_weekend,
+    podium_races,
+    old_round,
+):
+    """Keep China's result through a stale Australian read, honoring a withdrawal."""
+    freezer.move_to("2026-03-06T12:00:00Z")
+    entry = result_entry(hass, {"last_race_results", "current_season"})
+    aioclient_mock.get(re.compile(r"https://.*"), json={"Meetings": []})
+    calendar, china = china_weekend
+    available = False
+    published = china
+    requested = []
+    schedule_url = f"{API_URL}?limit=100"
+
+    async def get_result(_client, url, **kwargs):
+        if not available:
+            raise TimeoutError
+        if "/alpha/" in url:
+            return {"metadata": {"total_pages": 1}, "data": []}
+        requested.append(url)
+        if url == schedule_url:
+            return calendar
+        assert url == LAST_RACE_RESULTS_URL
+        return published
+
+    monkeypatch.setattr(JolpicaClient, "async_get_json", get_result)
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        available = True
+        freezer.move_to("2026-03-15T09:00:00Z")
+        runtime = entry.runtime_data.legacy
+        results = runtime["last_race_coordinator"]
+        await results.async_refresh()
+        assert results.last_update_success
+        assert not podium_races
+
+        freezer.move_to("2026-03-16T10:00:00Z")
+        if old_round:
+            published = australia_results
+        else:
+            published = deepcopy(china)
+            published["MRData"]["total"] = "0"
+            published["MRData"]["RaceTable"]["Races"][0]["Results"] = []
+        await results.async_refresh()
+        assert results.last_update_success
+        assert not podium_races
+
+        await runtime["race_coordinator"].async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert requested == [LAST_RACE_RESULTS_URL, LAST_RACE_RESULTS_URL, schedule_url]
+        assert podium_races == (["2026-2"] if old_round else [])
+    finally:
         if entry.state is ConfigEntryState.LOADED:
             await hass.config_entries.async_unload(entry.entry_id)
