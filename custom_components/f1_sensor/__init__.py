@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import suppress
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
@@ -187,6 +187,7 @@ from .mode_rules import (
     straight_mode_for_grip,
 )
 from .no_spoiler import NoSpoilerModeManager
+from .podium import RaceSummaryTracker
 from .providers import ProviderRegistry
 from .push_laps import PushLapTracker, empty_push_lap
 from .qualifying_deltas import empty_push_lap_delta
@@ -1608,6 +1609,10 @@ class _SetupTransaction:
 async def _async_close_runtime_mapping(data: dict[str, Any]) -> None:
     """Close every entry-owned runtime object exactly once."""
     seen: set[int] = set()
+    # Cancel any queued automation before awaiting source or platform cleanup.
+    if summary := data.get("race_summary_tracker"):
+        await summary.async_close()
+        seen.add(id(summary))
     if sources := data.get("card_data_sources"):
         await sources.async_close()
         seen.add(id(sources))
@@ -1845,6 +1850,118 @@ async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload an entry after its user-editable options change."""
     hass.bus.async_fire("f1_sensor_data_configuration", {"entry_id": entry.entry_id})
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def _async_setup_race_summary(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    data: dict[str, Any],
+    sensor_demand: set[str],
+) -> None:
+    """Observe existing Last Race Results reads without acquiring a polling listener."""
+    if (
+        "last_race_results" not in sensor_demand
+        or data["operation_mode"] != OPERATION_MODE_LIVE
+    ):
+        try:
+            await RaceSummaryTracker.async_deactivate(hass, entry.entry_id)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not reset the disabled GP podium event baseline")
+        return
+
+    results = data["last_race_coordinator"]
+    calendar = data.get("race_coordinator")
+    replay = data.get("replay_controller")
+    spoiler = hass.data[DOMAIN].get(_NO_SPOILER_MANAGER_KEY)
+    delay = data.get("live_delay_controller")
+    if delay is None:
+        # A static-only entry has no live controls, but can retain a saved delay.
+        delay = LiveDelayController(hass, entry.entry_id)
+        data["race_summary_delay"] = delay
+
+    def replay_blocks_event() -> bool:
+        return replay is not None and (
+            replay.replay_active
+            or replay.state
+            in {
+                ReplayState.LOADING,
+                ReplayState.SEEKING,
+                ReplayState.PLAYING,
+                ReplayState.PAUSED,
+            }
+        )
+
+    tracker = RaceSummaryTracker(
+        hass,
+        entry.entry_id,
+        is_blocked=lambda: bool(spoiler and spoiler.is_active) or replay_blocks_event(),
+        get_delay=lambda: delay.current,
+    )
+    data["race_summary_tracker"] = tracker
+    try:
+        if "race_summary_delay" in data:
+            await delay.async_load(
+                effective_entry_settings(entry).get("live_delay_seconds", 0)
+            )
+        await tracker.async_start()
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Could not initialize GP podium events")
+        return
+
+    observation_failed = False
+
+    async def observe(schedule: dict | None, result: dict) -> None:
+        nonlocal observation_failed
+        try:
+            await tracker.async_observe(schedule, result)
+        except Exception:  # noqa: BLE001
+            if not observation_failed:
+                _LOGGER.exception("Could not process GP podium event")
+            observation_failed = True
+        else:
+            if observation_failed:
+                _LOGGER.info("GP podium event processing recovered")
+            observation_failed = False
+
+    async def observe_results(payload: dict) -> None:
+        schedule = getattr(calendar, "data", None) or None
+        await observe(schedule, payload)
+
+    results.observe_race_summary = observe_results
+    if calendar is not None:
+
+        async def observe_calendar(payload: dict) -> None:
+            if results.last_update_success and results.data:
+                await observe(payload, results.data)
+
+        calendar.observe_race_summary = observe_calendar
+
+    def stop_observing() -> None:
+        results.observe_race_summary = None
+        if calendar is not None:
+            calendar.observe_race_summary = None
+
+    data["race_summary_sources_unsub"] = stop_observing
+
+    def context_changed(_value: Any) -> None:
+        tracker.context_changed()
+
+    data["race_summary_delay_unsub"] = delay.add_listener(context_changed)
+    if spoiler is not None:
+        data["race_summary_spoiler_unsub"] = spoiler.add_listener(context_changed)
+    if replay is not None:
+        was_blocked = replay_blocks_event()
+
+        def replay_changed(_snapshot: dict) -> None:
+            nonlocal was_blocked
+            blocked = replay_blocks_event()
+            if blocked != was_blocked:
+                was_blocked = blocked
+                tracker.context_changed()
+
+        data["race_summary_replay_unsub"] = replay.session_manager.add_listener(
+            replay_changed
+        )
 
 
 async def _async_setup_entry(
@@ -2444,6 +2561,7 @@ async def _async_setup_entry(
             ),
             legacy=static_entry_data,
         )
+        await _async_setup_race_summary(hass, entry, static_entry_data, sensor_demand)
         card_data_store = CardDataStore(hass, entry, static_entry_data)
         static_entry_data["card_data_store"] = card_data_store
         entry.runtime_data.card_data = card_data_store
@@ -3230,6 +3348,7 @@ async def _async_setup_entry(
         ),
     )
 
+    await _async_setup_race_summary(hass, entry, entry_data, sensor_demand)
     card_data_store = CardDataStore(hass, entry, entry_data)
     entry_data["card_data_store"] = card_data_store
     entry.runtime_data.card_data = card_data_store
@@ -8926,6 +9045,8 @@ def _reset_replay_sensitive_coordinator_state(coordinator: Any) -> None:
 class F1DataCoordinator(DataUpdateCoordinator):
     """Handles updates from a given F1 endpoint."""
 
+    observe_race_summary: Callable[[dict[str, Any]], Awaitable[None]] | None = None
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -9099,6 +9220,8 @@ class F1DataCoordinator(DataUpdateCoordinator):
                 persist_save=self._persist_save,
                 validator=_validate,
             )
+            if self.observe_race_summary is not None:
+                await self.observe_race_summary(data)
             # No-spoiler: keep the cache warm but don't deliver new data to entities.
             if _is_no_spoiler_jolpica_blocked(self):
                 return self.data
