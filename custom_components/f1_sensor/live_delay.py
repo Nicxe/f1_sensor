@@ -58,6 +58,12 @@ class LiveDelayController:
 
     async def async_initialize(self, fallback_seconds: Any) -> int:
         """Load stored delay and fall back to config option if missing."""
+        await self.async_load(fallback_seconds)
+        await self._async_commit()
+        return self._value
+
+    async def async_load(self, fallback_seconds: Any) -> int:
+        """Read the effective delay without starting live controls or saving defaults."""
         initial = self._coerce(fallback_seconds)
         stored = await self._store.async_load()
         if isinstance(stored, dict):
@@ -66,7 +72,6 @@ class LiveDelayController:
                 initial = stored_value
         self._value = self._clamp(initial or 0)
         self._loaded = True
-        await self._async_commit()
         return self._value
 
     async def async_set_delay(self, seconds: Any, *, source: str | None = None) -> int:
