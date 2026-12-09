@@ -31,7 +31,7 @@ Live events follow the configured [Live Delay](/features/live-delay). Rewinding 
 
 ### Grand Prix podium
 
-Enable [Last Race Results](/entities/last-race-results) to receive `f1_sensor_race_summary` once per Grand Prix for that integration entry. F1 Sensor uses the sensor’s normal updates and waits for Jolpica to publish all three podium places for the current race. [Live Delay](/features/live-delay) starts when F1 Sensor first receives the complete podium. Publication can take longer than the delay you set.
+Enable [Last Race Results](/entities/last-race-results) to receive `f1_sensor_race_summary` once per Grand Prix for that integration entry. F1 Sensor uses the sensor’s normal updates and waits for Jolpica to publish all three podium places for the current race. [Live Delay](/features/live-delay) starts when F1 Sensor first receives the complete podium. Time spent waiting for an active season calendar to confirm the race counts toward that delay. Jolpica can take longer to publish the result than the delay you set.
 
 If you enable the sensor after a podium has been published, notifications start with the next GP. This also applies when you turn the sensor back on after a break. Refreshes, reconnects and Home Assistant restarts do not repeat a delivered podium. [No Spoiler Mode](/features/no-spoiler-mode) and Replay suppress podium notifications, including any still waiting for Live Delay. A suppressed podium stays silent when you return to live timing. Browsing the historical archive does not trigger a notification.
 

@@ -192,7 +192,9 @@ async def test_mid_race_partial_classification_is_completed_after_restart(
     calendar = schedule if calendar_available else None
     partial = deepcopy(classification)
     _race(partial)["Results"] = _race(partial)["Results"][:1]
-    await tracker.async_observe(calendar, partial)
+    await tracker.async_observe(
+        calendar, partial, result_fetched_at=dt_util.utcnow().timestamp()
+    )
     await tracker.async_close()
     tracker = create_tracker()
     await tracker.async_start()
@@ -549,4 +551,261 @@ async def test_corrupt_storage_fails_closed_and_recovers_after_repair(
     await tracker.async_observe(schedule, classification)
     await hass.async_block_till_done()
     assert len(events) == 1
+    await tracker.async_close()
+
+
+@pytest.mark.parametrize(
+    "calendar_wait", [10, 40], ids=["delay-remains", "delay-elapsed"]
+)
+async def test_calendar_recovery_keeps_first_podium_time_across_restart(
+    hass,
+    freezer,
+    guard,
+    create_tracker,
+    schedule,
+    classification,
+    events,
+    calendar_wait,
+):
+    freezer.move_to("2026-03-07T04:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    guard["delay"] = 30
+    freezer.move_to("2026-03-08T06:00:00Z")
+    await tracker.async_observe({}, classification)
+    await tracker.async_close()
+
+    tracker = create_tracker()
+    await tracker.async_start()
+    freezer.tick(timedelta(seconds=calendar_wait))
+    await tracker.async_observe({}, classification)
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert not events
+
+    await tracker.async_observe(schedule, classification)
+    await hass.async_block_till_done()
+    if calendar_wait < 30:
+        assert not events
+        freezer.tick(timedelta(seconds=30 - calendar_wait))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+    assert [event.data["race_id"] for event in events] == ["2026-1"]
+    await tracker.async_close()
+
+
+async def test_protection_while_a_complete_podium_awaits_the_calendar(
+    hass,
+    freezer,
+    guard,
+    create_tracker,
+    schedule,
+    two_race_schedule,
+    next_classification,
+    events,
+):
+    freezer.move_to("2026-03-06T04:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    freezer.move_to("2026-03-15T10:00:00Z")
+    await tracker.async_observe(schedule, next_classification)
+    await tracker.async_close()
+    tracker = create_tracker()
+    await tracker.async_start()
+    guard["blocked"] = True
+    tracker.context_changed()
+    guard["blocked"] = False
+    tracker.context_changed()
+    await tracker.async_observe(two_race_schedule, next_classification)
+    await hass.async_block_till_done()
+    assert not events
+    await tracker.async_close()
+
+
+@pytest.mark.parametrize(
+    ("latest", "write_error"),
+    [("complete", False), ("complete", True), ("partial", False), ("withdrawn", False)],
+)
+async def test_opt_out_retires_only_a_still_complete_podium(
+    hass,
+    freezer,
+    guard,
+    create_tracker,
+    classification,
+    next_classification,
+    events,
+    latest,
+    write_error,
+):
+    freezer.move_to("2026-03-08T08:30:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    await tracker.async_observe(None, classification)
+    freezer.move_to("2026-03-15T10:00:00Z")
+    guard["delay"] = 60
+    if latest != "partial":
+        await tracker.async_observe(None, next_classification)
+    if latest != "complete":
+        partial = deepcopy(next_classification)
+        _race(partial)["Results"] = _race(partial)["Results"][:1]
+        await tracker.async_observe(None, partial)
+    await tracker.async_close()
+    if write_error:
+        with patch.object(
+            Store, "_async_write_data", side_effect=WriteError("disk full")
+        ):
+            await RaceSummaryTracker.async_deactivate(hass, "test_entry")
+    else:
+        await RaceSummaryTracker.async_deactivate(hass, "test_entry")
+
+    freezer.tick(timedelta(minutes=2))
+    guard["delay"] = 0
+    tracker = create_tracker()
+    await tracker.async_start()
+    # Jolpica still returns Australia on a fresh read after re-enabling.
+    await tracker.async_observe(
+        None, classification, result_fetched_at=dt_util.utcnow().timestamp()
+    )
+    await tracker.async_observe(
+        None, next_classification, result_fetched_at=dt_util.utcnow().timestamp()
+    )
+    await hass.async_block_till_done()
+    expected = [] if latest == "complete" else ["2026-2"]
+    assert [event.data["race_id"] for event in events] == expected
+
+    third = deepcopy(next_classification)
+    third["MRData"]["RaceTable"]["round"] = "3"
+    _race(third).update(round="3", raceName="Japanese Grand Prix", date="2026-03-29")
+    freezer.move_to("2026-03-29T10:00:00Z")
+    await tracker.async_observe(None, third)
+    await hass.async_block_till_done()
+    assert [event.data["race_id"] for event in events] == [*expected, "2026-3"]
+    await tracker.async_close()
+
+
+@pytest.mark.parametrize(
+    "withdrawal", ["partial", "explicit-empty", "explicit-empty-and-restart"]
+)
+async def test_calendar_recovery_after_a_withdrawn_podium_waits_for_republication(
+    hass, freezer, guard, create_tracker, schedule, classification, events, withdrawal
+):
+    freezer.move_to("2026-03-07T04:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    guard["delay"] = 30
+    freezer.move_to("2026-03-08T06:00:00Z")
+    await tracker.async_observe({}, classification)
+    freezer.tick(timedelta(seconds=20))
+    withdrawn = deepcopy(classification)
+    if withdrawal == "partial":
+        _race(withdrawn)["Results"] = _race(withdrawn)["Results"][:1]
+    else:
+        withdrawn["MRData"].update(
+            url="https://api.jolpi.ca/ergast/f1/current/last/results.json", total="0"
+        )
+        withdrawn["MRData"]["RaceTable"]["Races"] = []
+    fetched_at = dt_util.utcnow().timestamp()
+    await tracker.async_observe({}, withdrawn, result_fetched_at=fetched_at)
+    if withdrawal == "explicit-empty-and-restart":
+        await tracker.async_close()
+        tracker = create_tracker()
+        await tracker.async_start()
+    freezer.tick(timedelta(seconds=20))
+    await tracker.async_observe(schedule, withdrawn, result_fetched_at=fetched_at)
+    await tracker.async_observe(schedule, classification)
+    await hass.async_block_till_done()
+    assert not events
+    freezer.tick(timedelta(seconds=31))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert [event.data["race_id"] for event in events] == ["2026-1"]
+    await tracker.async_close()
+
+
+async def test_protection_while_complete_observation_waits_for_storage(
+    hass, freezer, guard, create_tracker, schedule, classification, events
+):
+    freezer.move_to("2026-03-07T04:00:00Z")
+    tracker = create_tracker()
+    await tracker.async_start()
+    freezer.move_to("2026-03-08T06:00:00Z")
+    partial = deepcopy(classification)
+    _race(partial)["Results"] = _race(partial)["Results"][:1]
+    writing, release = asyncio.Event(), asyncio.Event()
+    real_save = tracker._store.async_save
+
+    async def hold_partial_write(checkpoint):
+        if not writing.is_set():
+            writing.set()
+            await release.wait()
+        await real_save(checkpoint)
+
+    with patch.object(tracker._store, "async_save", side_effect=hold_partial_write):
+        first = asyncio.create_task(tracker.async_observe({}, partial))
+        await writing.wait()
+        complete = asyncio.create_task(tracker.async_observe({}, classification))
+        await asyncio.sleep(0)
+        guard["blocked"] = True
+        tracker.context_changed()
+        guard["blocked"] = False
+        tracker.context_changed()
+        release.set()
+        await asyncio.gather(first, complete)
+    await tracker.async_observe(schedule, classification)
+    await hass.async_block_till_done()
+    assert not events
+    await tracker.async_close()
+
+
+@pytest.mark.parametrize("current_round", [1, 2], ids=["australia", "china"])
+async def test_requested_calendar_changes_during_delivery_reservation(
+    hass,
+    freezer,
+    classification,
+    next_classification,
+    two_race_schedule,
+    events,
+    current_round,
+):
+    """A newly requested calendar can defer an in-flight reservation and resume it."""
+    freezer.move_to("2026-03-07T04:00:00Z")
+    calendar = None
+    tracker = RaceSummaryTracker(
+        hass,
+        "test_entry",
+        is_blocked=lambda: False,
+        get_delay=lambda: 0,
+        get_calendar=lambda: calendar,
+    )
+    await tracker.async_start()
+    freezer.move_to("2026-03-08T06:00:00Z")
+    saved, release = asyncio.Event(), asyncio.Event()
+    real_save = tracker._store.async_save
+
+    async def hold_reservation(state):
+        await real_save(state)
+        if state.get("handled") == [2026, 1]:
+            saved.set()
+            await release.wait()
+
+    with patch.object(tracker._store, "async_save", side_effect=hold_reservation):
+        observation = asyncio.create_task(tracker.async_observe(None, classification))
+        await saved.wait()
+        calendar = {}
+        release.set()
+        await observation
+    await hass.async_block_till_done()
+    assert not events
+
+    if current_round == 2:
+        freezer.move_to("2026-03-15T10:00:00Z")
+    calendar = two_race_schedule
+    await tracker.async_observe(calendar, classification)
+    if current_round == 2:
+        # Releasing the calendar cannot revive the superseded Australian result.
+        calendar = None
+        await tracker.async_observe(None, classification)
+        await tracker.async_observe(None, next_classification)
+    await hass.async_block_till_done()
+    assert [event.data["race_id"] for event in events] == [f"2026-{current_round}"]
     await tracker.async_close()

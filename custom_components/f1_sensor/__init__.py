@@ -1871,6 +1871,8 @@ async def _async_setup_race_summary(
 
     results = data["last_race_coordinator"]
     calendar = data.get("race_coordinator")
+    sources = data.get("card_data_sources")
+    last_schedule = getattr(calendar, "data", None)
     replay = data.get("replay_controller")
     spoiler = hass.data[DOMAIN].get(_NO_SPOILER_MANAGER_KEY)
     delay = data.get("live_delay_controller")
@@ -1891,11 +1893,31 @@ async def _async_setup_race_summary(
             }
         )
 
+    def requested_schedule() -> dict | None:
+        if sources is None:
+            return last_schedule
+        if not sources.is_needed(calendar):
+            return None
+        if last_schedule is not None and (cache := data.get("http_cache")) is not None:
+            # A reopened card can display its expired calendar during a refresh
+            # or after a timeout. The next valid raw response can confirm the GP.
+            url = calendar._request_url
+            fetch = data["http_inflight"].get(url)
+            expires, payload = cache.get(url, (0, None))
+            if (
+                not calendar.last_update_success
+                or sources.is_preparing("race_coordinator")
+                or (fetch is not None and not fetch.done())
+            ) and (expires <= time.monotonic() or payload is not last_schedule):
+                return {}
+        return last_schedule or {}
+
     tracker = RaceSummaryTracker(
         hass,
         entry.entry_id,
         is_blocked=lambda: bool(spoiler and spoiler.is_active) or replay_blocks_event(),
         get_delay=lambda: delay.current,
+        get_calendar=requested_schedule,
     )
     data["race_summary_tracker"] = tracker
     try:
@@ -1910,10 +1932,12 @@ async def _async_setup_race_summary(
 
     observation_failed = False
 
-    async def observe(schedule: dict | None, result: dict) -> None:
+    async def observe(
+        schedule: dict | None, result: dict, fetched_at: float | None
+    ) -> None:
         nonlocal observation_failed
         try:
-            await tracker.async_observe(schedule, result)
+            await tracker.async_observe(schedule, result, result_fetched_at=fetched_at)
         except Exception:  # noqa: BLE001
             if not observation_failed:
                 _LOGGER.exception("Could not process GP podium event")
@@ -1923,25 +1947,32 @@ async def _async_setup_race_summary(
                 _LOGGER.info("GP podium event processing recovered")
             observation_failed = False
 
-    sources = data.get("card_data_sources")
-    last_schedule = getattr(calendar, "data", None)
+    cache = data.get("http_persist", {})
+
+    def result_fetched_at(payload: dict | None) -> float | None:
+        # fetch_json shares the same payload object with its persisted record,
+        # including a hit restored into the in-memory cache at startup.
+        record = cache.get(LAST_RACE_RESULTS_URL)
+        if isinstance(record, dict) and record.get("data") is payload:
+            with suppress(TypeError, ValueError, OverflowError):
+                return float(record.get("saved_at"))
+        return None
+
     last_result = results.data
     last_result_key = podium_result_key(last_result)
+    last_result_fetched_at = result_fetched_at(last_result)
 
     async def observe_results(payload: dict) -> None:
-        nonlocal last_result, last_result_key
+        nonlocal last_result, last_result_key, last_result_fetched_at
         key = podium_result_key(payload)
+        fetched_at = result_fetched_at(payload)
         # A late read of the previous GP cannot replace the classification
         # waiting for its calendar. Same-round corrections and withdrawals can.
         if key is None or last_result_key is None or key >= last_result_key:
             last_result = payload
             last_result_key = key
-        schedule = last_schedule
-        if schedule is None and sources is not None and sources.is_needed(calendar):
-            # Its first normal read is still pending. Result-only installations
-            # have no calendar demand and may use the latest published GP.
-            schedule = {}
-        await observe(schedule, payload)
+            last_result_fetched_at = fetched_at
+        await observe(requested_schedule(), payload, fetched_at)
 
     results.observe_race_summary = observe_results
     if calendar is not None:
@@ -1951,8 +1982,9 @@ async def _async_setup_race_summary(
             last_schedule = payload
             # A coordinator publishes .data after this callback. Pair the latest
             # successful reads even when both normal refreshes overlap.
-            if last_result is not None:
-                await observe(payload, last_result)
+            schedule = requested_schedule()
+            if last_result is not None and schedule is not None:
+                await observe(schedule, last_result, last_result_fetched_at)
 
         calendar.observe_race_summary = observe_calendar
 

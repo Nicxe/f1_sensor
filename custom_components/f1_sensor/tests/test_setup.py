@@ -2106,19 +2106,25 @@ async def test_gp_summary_passively_observes_normal_reads_and_survives_storage_f
         tracker.async_observe.side_effect = OSError("store unavailable")
         await results.async_refresh()
         assert results.last_update_success and results.data == published
-        tracker.async_observe.assert_awaited_once_with(None, published)
+        tracker.async_observe.assert_awaited_once_with(
+            None, published, result_fetched_at=None
+        )
         assert "Could not process GP podium event" in caplog.text
 
         tracker.async_observe.side_effect = None
         fetch.return_value = schedule
         await calendar.async_refresh()
-        tracker.async_observe.assert_awaited_with(schedule, published)
+        tracker.async_observe.assert_awaited_with(
+            schedule, published, result_fetched_at=None
+        )
 
         await spoiler.async_set_active(True)
         assert tracker_type.call_args.kwargs["is_blocked"]()
         fetch.return_value = revised
         await results.async_refresh()
-        tracker.async_observe.assert_awaited_with(schedule, revised)
+        tracker.async_observe.assert_awaited_with(
+            schedule, revised, result_fetched_at=None
+        )
         assert results.data == published
         assert fetch.await_count == 3
 
