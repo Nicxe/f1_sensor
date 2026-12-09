@@ -63,3 +63,21 @@ test('initial renders advance one mounted card per frame in dashboard order', as
     [true, false, true, true],
   ], remainingFrames: 0 });
 });
+
+test('a new card waits until after its animation frame to mount the timing module', async ({ page }) => {
+  await page.evaluate(() => window.mountModular({ config: { modules: [{ type: 'timing' }] } }));
+  await expect.poll(() => page.evaluate(() => window.queuedFrames.size)).toBe(1);
+  const result = await page.evaluate(async () => {
+    const card = window.fixtureCard;
+    const [frameId, startRender] = window.queuedFrames.entries().next().value;
+    window.queuedFrames.delete(frameId);
+    const hasModule = () => Boolean(card.shadowRoot?.querySelector('f1-module-view'));
+    const inFrame = await new Promise(resolve => {
+      window.originalRAF(startRender);
+      window.originalRAF(() => resolve(hasModule()));
+    });
+    await card.updateComplete;
+    return { inFrame, afterUpdate: hasModule() };
+  });
+  expect(result).toEqual({ inFrame: false, afterUpdate: true });
+});
