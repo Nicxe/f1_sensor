@@ -60,6 +60,12 @@ The build now resolves `websocket-driver` 0.8.3. The full dependency gate reprod
 
 The modular card now mounts one waiting card per animation frame in dashboard order. In a controlled comparison under CPU throttling, the long tasks occurred while Chromium first laid out ten cards. Both runs with one new card per frame recorded zero long tasks in the two ten-card scenarios. A regression test steps through successive frames, removes a waiting card and checks the order in which the remaining cards appear. The weekly test still exercises ten cards and 32 drivers against the original 50 ms limit.
 
+On [the first repair on dev](https://github.com/Nicxe/f1_sensor/actions/runs/48276792287/job/148208555244), Chromium observed no long task with ten cards sharing data and a 52 ms task with ten cards retaining data. Each scenario used two requests and four shared subscriptions. The report contained the maximum for the whole scenario. In local reproductions the longest task during mounting included Lit rendering, style, layout and painting.
+
+The card now waits for its turn in the frame queue and starts Lit rendering in a separate browser task. Three local runs at 3× CPU throttling observed no tasks of 50 ms or more in either ten-card scenario. At 4×, some samples still exceeded the threshold. A regression test checks that the timing module first appears after its allotted animation frame, when the card finishes updating. The weekly report now records each long task's start offset and duration alongside the initial render time.
+
+After the entry reloaded on HAdev, all 59 served browser assets matched their packaged copies. All 21 cards mounted in the saved Sections dashboard. Changing the viewport from 1,280 to 390 pixels wide changed the height of seven cards. All 21 returned to their original height at desktop width, with no overlapping or clipped cards at either size. The saved dashboard configuration stayed identical.
+
 ## Checks reserved for live data
 
 - Check the current starting grid before a GP, including a late dashboard connection. Historical Replay keeps the current or upcoming grid. [Issue 1079](https://github.com/Nicxe/f1_sensor/issues/1079)

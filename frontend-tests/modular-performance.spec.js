@@ -107,7 +107,12 @@ test('modular cards render a larger field, share streams and release resources @
       const savedModules = cards.map(card => card.savedSources.snapshots.size);
       cards.forEach(card => card.remove()); await frame();
       const remainingSnapshots = cards.map(card => card.savedSources.snapshots.size);
-      results.push({ name: scenario.name, savedModules, remainingSnapshots, fieldSize, cards: scenario.count, renderMs, p95UpdateMs: updates.toSorted((a, b) => a - b)[Math.ceil(updates.length * .95) - 1], longestTask: Math.max(0, ...longTasks.filter(item => item.start + item.duration >= start && item.start <= end).map(item => item.duration)), requests, subscriptions, subscriptionTypes: subscriptionTypes.slice(subscriptionStart), diagnostics, rowsPerCard, afterRemoval: connectionDiagnostics(connection), activeHandlers: [...handlers.values()].reduce((sum, set) => sum + set.size, 0), heapBeforeUpdates, heapAfterUpdates });
+      // A negative offset identifies a task that overlapped the scenario start.
+      // Compare offsets with renderMs to distinguish mounting from subsequent updates.
+      const observedLongTasks = longTasks
+        .filter(item => item.start + item.duration >= start && item.start <= end)
+        .map(item => ({ startMs: item.start - start, durationMs: item.duration }));
+      results.push({ name: scenario.name, savedModules, remainingSnapshots, fieldSize, cards: scenario.count, renderMs, p95UpdateMs: updates.toSorted((a, b) => a - b)[Math.ceil(updates.length * .95) - 1], observedLongTasks, longestTask: Math.max(0, ...observedLongTasks.map(item => item.durationMs)), requests, subscriptions, subscriptionTypes: subscriptionTypes.slice(subscriptionStart), diagnostics, rowsPerCard, afterRemoval: connectionDiagnostics(connection), activeHandlers: [...handlers.values()].reduce((sum, set) => sum + set.size, 0), heapBeforeUpdates, heapAfterUpdates });
     }
     observer.disconnect(); return { scenarios: results, services: counts.services };
   });

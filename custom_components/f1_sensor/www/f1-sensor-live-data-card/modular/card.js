@@ -244,10 +244,9 @@ export class F1SensorCard extends LitElement {
     if (resized) this.dispatchEvent(new Event('iron-resize', { bubbles: true, composed: true }));
   }
   async scheduleUpdate() {
-    // Shared HA pushes can dirty many cards in the same microtask. Give each
-    // card a browser task so one dashboard update cannot monopolize input.
     if (this.isConnected && !this.moduleNodes.size) await scheduleInitialRender(this);
-    else await new Promise(resolve => setTimeout(resolve, 0));
+    // Give each card its own task, including the first render after its frame slot.
+    await new Promise(resolve => setTimeout(resolve, 0));
     return super.scheduleUpdate();
   }
   connectedCallback() {
