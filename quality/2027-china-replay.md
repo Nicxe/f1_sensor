@@ -52,7 +52,13 @@ The [Token Helper source](https://github.com/Nicxe/f1tv-token-helper/tree/db8c29
 
 The full local beta profile on the unchanged candidate passed lint, backend, frontend, translations, documentation, package and automation checks. The backend ran 3,093 tests with 96.694% runtime line coverage. The frontend passed 468 unit and 485 browser tests. The release dependency gate failed on two existing high advisories affecting the build dependency `websocket-driver` 0.8.2. Both advisories identify 0.8.3 as the patched version. [First advisory](https://github.com/advisories/GHSA-mxfr-rg9v-vp3c) · [Second advisory](https://github.com/advisories/GHSA-pgmr-8h6h-x8vv)
 
-The [7 December weekly run](https://github.com/Nicxe/f1_sensor/actions/runs/47874703361) observed a 100 ms long task for ten cards sharing a source against a strict limit of 50 ms. On the candidate, the same Chromium maintenance test passed on its first attempt on macOS arm64 with 32 drivers. Ten shared cards rendered in 183 ms and ten with retained data in 149 ms. Neither scenario recorded a long task. Both used two requests and four shared subscriptions and released all resources on removal. The GitHub-hosted result is tracked separately from this local measurement.
+The [7 December weekly run](https://github.com/Nicxe/f1_sensor/actions/runs/47874703361) observed a 100 ms long task for ten cards sharing a source against a strict limit of 50 ms. On the candidate, the same Chromium maintenance test passed on its first attempt on macOS arm64 with 32 drivers. Ten shared cards rendered in 183 ms and ten with retained data in 149 ms. Neither scenario recorded a long task. Both used two requests and four shared subscriptions and released all resources on removal. The [GitHub-hosted rerun on 936883f](https://github.com/Nicxe/f1_sensor/actions/runs/48264085273/job/148164964367) measured 92 ms for ten shared cards and 84 ms for ten with retained data. Each scenario made two requests, shared four subscriptions and released its resources. WebKit, both Home Assistant compatibility profiles and the external-source reviews passed in the same weekly run.
+
+### Candidate fixes
+
+The build now resolves `websocket-driver` 0.8.3. The full dependency gate reproduced both advisories on `936883f` and passed with the updated lockfile.
+
+The modular card now mounts one waiting card per animation frame in dashboard order. In a controlled comparison under CPU throttling, the long tasks occurred while Chromium first laid out ten cards. Both runs with one new card per frame recorded zero long tasks in the two ten-card scenarios. A regression test steps through successive frames, removes a waiting card and checks the order in which the remaining cards appear. The weekly test still exercises ten cards and 32 drivers against the original 50 ms limit.
 
 ## Checks reserved for live data
 
