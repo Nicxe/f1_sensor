@@ -27,8 +27,11 @@ const initialRenders = new Map();
 let initialRenderFrame = null;
 function flushInitialRenders() {
   initialRenderFrame = null;
-  for (const [card, resolve] of [...initialRenders].slice(0, 3)) {
-    initialRenders.delete(card); resolve();
+  // One new card per frame keeps large timing tables from laying out together.
+  for (const [card, resolve] of initialRenders) {
+    initialRenders.delete(card);
+    resolve();
+    break;
   }
   if (initialRenders.size) initialRenderFrame = requestAnimationFrame(flushInitialRenders);
 }
