@@ -1,0 +1,118 @@
+{
+  "scope": "Selected TimingData, TimingAppData and LapCount fields for HAM, RUS, HIR, LAW and PIA, with original archive timestamps in milliseconds. Unrelated frames omitted.",
+  "miami": {
+    "source": "https://livetiming.formula1.com/static/2026/2026-05-03_Miami_Grand_Prix/2026-05-03_Race/",
+    "frames": [
+      {"t": 0, "s": "SessionInfo", "p": {"Type": "Race", "Name": "Race", "Key": 11280}},
+      {"t": 8153, "s": "LapCount", "p": {"CurrentLap": 1, "TotalLaps": 57}},
+      {"t": 1326637, "s": "TimingData", "p": {"Lines": {"44": {"InPit": false}}}},
+      {"t": 2909330, "s": "TimingAppData", "p": {"Lines": {"44": {"Stints": [{"Compound": "MEDIUM", "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 0}]}}}},
+      {"t": 6175375, "s": "TimingData", "p": {"Lines": {"44": {"NumberOfLaps": 26}}}},
+      {"t": 6269200, "s": "TimingData", "p": {"Lines": {"44": {"InPit": true}}}},
+      {"t": 6274777, "s": "TimingAppData", "p": {"Lines": {"44": {"Stints": {"0": {"TotalLaps": 27}}}}}},
+      {"t": 6274902, "s": "TimingData", "p": {"Lines": {"44": {"NumberOfLaps": 27}}}},
+      {"t": 6292967, "s": "TimingData", "p": {"Lines": {"44": {"InPit": false}}}},
+      {"t": 6294789, "s": "TimingAppData", "p": {"Lines": {"44": {"Stints": {"1": {"Compound": "UNKNOWN", "TyresNotChanged": "1", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 6382647, "s": "TimingData", "p": {"Lines": {"44": {"NumberOfLaps": 28}}}},
+      {"t": 6429820, "s": "TimingAppData", "p": {"Lines": {"44": {"Stints": {"1": {"Compound": "HARD"}}}}}},
+      {"t": 6475307, "s": "TimingData", "p": {"Lines": {"44": {"NumberOfLaps": 29}}}},
+      {"t": 6568155, "s": "TimingData", "p": {"Lines": {"44": {"NumberOfLaps": 30}}}},
+      {"t": 6660914, "s": "TimingData", "p": {"Lines": {"44": {"NumberOfLaps": 31}}}},
+      {"t": 6724856, "s": "TimingAppData", "p": {"Lines": {"44": {"Stints": {"1": {"TyresNotChanged": "0", "TotalLaps": 4}}}}}}
+    ]
+  },
+  "china": {
+    "source": "https://livetiming.formula1.com/static/2026/2026-03-15_Chinese_Grand_Prix/2026-03-14_Sprint/",
+    "frames": [
+      {"t": 0, "s": "SessionInfo", "p": {"Type": "Race", "Name": "Sprint", "Key": 11240}},
+      {"t": 79972, "s": "LapCount", "p": {"CurrentLap": 0, "TotalLaps": 0}},
+      {"t": 1017193, "s": "TimingData", "p": {"Lines": {"63": {"InPit": false}}}},
+      {"t": 2394493, "s": "TimingAppData", "p": {"Lines": {"63": {"Stints": {"0": {"Compound": "MEDIUM", "TyresNotChanged": "0", "StartLaps": 3, "TotalLaps": 3}}}}}},
+      {"t": 3972543, "s": "TimingData", "p": {"Lines": {"63": {"NumberOfLaps": 12}}}},
+      {"t": 4076536, "s": "TimingData", "p": {"Lines": {"63": {"InPit": true}}}},
+      {"t": 4078211, "s": "LapCount", "p": {"CurrentLap": 14}},
+      {"t": 4078432, "s": "TimingData", "p": {"Lines": {"63": {"NumberOfLaps": 13}}}},
+      {"t": 4079656, "s": "TimingAppData", "p": {"Lines": {"63": {"Stints": {"0": {"TotalLaps": 16}}}}}},
+      {"t": 4099869, "s": "TimingData", "p": {"Lines": {"63": {"InPit": false}}}},
+      {"t": 4104655, "s": "TimingAppData", "p": {"Lines": {"63": {"Stints": {"1": {"Compound": "UNKNOWN", "TyresNotChanged": "1", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 4159696, "s": "TimingAppData", "p": {"Lines": {"63": {"Stints": {"1": {"Compound": "SOFT"}}}}}},
+      {"t": 4242299, "s": "TimingData", "p": {"Lines": {"63": {"NumberOfLaps": 14}}}},
+      {"t": 4820922, "s": "TimingData", "p": {"Lines": {"63": {"NumberOfLaps": 19}}}}
+    ]
+  },
+  "mexico": {
+    "source": "https://livetiming.formula1.com/static/2026/2026-11-01_Mexico_City_Grand_Prix/2026-11-01_Race/",
+    "frames": [
+      {"t": 0, "s": "SessionInfo", "p": {"Type": "Race", "Name": "Race", "Key": 11404}},
+      {"t": 92786209, "s": "LapCount", "p": {"CurrentLap": 1, "TotalLaps": 71}},
+      {"t": 92791371, "s": "TimingAppData", "p": {"Lines": {"50": {"Stints": [{"Compound": "SOFT", "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 1}, {"Compound": "SOFT", "TyresNotChanged": "1", "StartLaps": 1, "TotalLaps": 8}]}}}},
+      {"t": 92792371, "s": "TimingData", "p": {"Lines": {"50": {"InPit": true}}}},
+      {"t": 93452289, "s": "TimingData", "p": {"Lines": {"50": {"InPit": false}}}},
+      {"t": 95553550, "s": "TimingAppData", "p": {"Lines": {"50": {"Stints": [{"Compound": "SOFT", "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 1}, {"Compound": "SOFT", "TyresNotChanged": "1", "StartLaps": 1, "TotalLaps": 8}]}}}},
+      {"t": 95558597, "s": "TimingAppData", "p": {"Lines": {"50": {"Stints": {"0": {"Compound": "MEDIUM", "TotalLaps": 0}}}}}},
+      {"t": 96137291, "s": "LapCount", "p": {"CurrentLap": 2, "TotalLaps": 71}},
+      {"t": 96147050, "s": "TimingData", "p": {"Lines": {"50": {"NumberOfLaps": 1}}}},
+      {"t": 96148661, "s": "TimingAppData", "p": {"Lines": {"50": {"Stints": {"0": {"TotalLaps": 1}}}}}}
+    ]
+  },
+  "abu_dhabi": {
+    "source": "https://livetiming.formula1.com/static/2026/2026-12-06_Abu_Dhabi_Grand_Prix/2026-12-06_Race/",
+    "frames": [
+      {"t": 0, "s": "SessionInfo", "p": {"Type": "Race", "Name": "Race", "Key": 11436}},
+      {"t": 2328, "s": "LapCount", "p": {"CurrentLap": 1, "TotalLaps": 58}},
+      {"t": 1094570, "s": "TimingData", "p": {"Lines": {"30": {"InPit": false}}}},
+      {"t": 2864543, "s": "TimingAppData", "p": {"Lines": {"30": {"Stints": {"0": {"Compound": "SOFT", "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 3314580, "s": "TimingAppData", "p": {"Lines": {"30": {"Stints": {"0": {"StartLaps": 0, "TotalLaps": 0}, "1": {"Compound": "SOFT", "TyresNotChanged": "1", "StartLaps": 6, "TotalLaps": 6}}}}}},
+      {"t": 4211118, "s": "TimingData", "p": {"Lines": {"30": {"NumberOfLaps": 9}}}},
+      {"t": 4289678, "s": "TimingAppData", "p": {"Lines": {"30": {"Stints": {"1": {"TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 5306710, "s": "TimingData", "p": {"Lines": {"30": {"NumberOfLaps": 21}}}},
+      {"t": 5398917, "s": "TimingData", "p": {"Lines": {"30": {"InPit": true}}}},
+      {"t": 5399999, "s": "TimingData", "p": {"Lines": {"30": {"NumberOfLaps": 22}}}},
+      {"t": 5404838, "s": "TimingAppData", "p": {"Lines": {"30": {"Stints": {"0": {"TotalLaps": 22}}}}}},
+      {"t": 5420442, "s": "TimingData", "p": {"Lines": {"30": {"InPit": false}}}},
+      {"t": 5424861, "s": "TimingAppData", "p": {"Lines": {"30": {"Stints": {"1": {"Compound": "UNKNOWN", "TyresNotChanged": "1"}}}}}},
+      {"t": 5429853, "s": "TimingAppData", "p": {"Lines": {"30": {"Stints": {"1": {"Compound": "MEDIUM", "TyresNotChanged": "0"}}}}}},
+      {"t": 5511379, "s": "TimingData", "p": {"Lines": {"30": {"NumberOfLaps": 23}}}},
+      {"t": 5514861, "s": "TimingAppData", "p": {"Lines": {"30": {"Stints": {"1": {"TotalLaps": 1}}}}}}
+    ]
+  },
+  "bahrain": {
+    "source": "https://livetiming.formula1.com/static/2026/2026-10-04_Bahrain_Grand_Prix/2026-10-04_Race/",
+    "frames": [
+      {"t": 0, "s": "SessionInfo", "p": {"Type": "Race", "Name": "Race", "Key": 11731}},
+      {"t": 5604, "s": "LapCount", "p": {"CurrentLap": 1, "TotalLaps": 56}},
+      {"t": 5357994, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": [{"Compound": "INTERMEDIATE", "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 0}]}}}},
+      {"t": 6138066, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"1": {"Compound": "INTERMEDIATE", "TyresNotChanged": "1", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 8738308, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"0": {"Compound": "MEDIUM"}, "1": {"TyresNotChanged": "0"}}}}}},
+      {"t": 8798344, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"2": {"Compound": "MEDIUM", "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 8926341, "s": "TimingData", "p": {"Lines": {"81": {"NumberOfLaps": 1}}}},
+      {"t": 9084473, "s": "TimingData", "p": {"Lines": {"81": {"InPit": true}}}},
+      {"t": 9091098, "s": "TimingData", "p": {"Lines": {"81": {"NumberOfLaps": 2}}}},
+      {"t": 9165964, "s": "TimingData", "p": {"Lines": {"81": {"InPit": false}}}},
+      {"t": 9168417, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"3": {"Compound": "INTERMEDIATE", "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 9973488, "s": "TimingData", "p": {"Lines": {"81": {"InPit": true}}}},
+      {"t": 9980003, "s": "TimingData", "p": {"Lines": {"81": {"NumberOfLaps": 9}}}},
+      {"t": 10002597, "s": "TimingData", "p": {"Lines": {"81": {"InPit": false}}}},
+      {"t": 10003535, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"Compound": "UNKNOWN", "TyresNotChanged": "1", "StartLaps": 0, "TotalLaps": 0}}}}}},
+      {"t": 10013535, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"Compound": "HARD", "TyresNotChanged": "0"}}}}}},
+      {"t": 12108682, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"1": {"Compound": "MEDIUM", "TyresNotChanged": "1", "TotalLaps": 2}, "2": {"Compound": "INTERMEDIATE", "TotalLaps": 7}, "3": {"Compound": "HARD", "TotalLaps": 19}}}}}},
+      {"t": 12608315, "s": "TimingData", "p": {"Lines": {"81": {"InPit": true}}}},
+      {"t": 12614799, "s": "TimingData", "p": {"Lines": {"81": {"NumberOfLaps": 33}}}},
+      {"t": 12636498, "s": "TimingData", "p": {"Lines": {"81": {"InPit": false}}}},
+      {"t": 12638774, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"Compound": "UNKNOWN", "TyresNotChanged": "1", "TotalLaps": 0}}}}}},
+      {"t": 12648773, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"Compound": "HARD", "TyresNotChanged": "0"}}}}}},
+      {"t": 12758784, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"5": {"Compound": "HARD", "TyresNotChanged": "1", "StartLaps": 0, "TotalLaps": 1}}}}}},
+      {"t": 12828796, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"0": {"TotalLaps": 2}, "1": {"Compound": "INTERMEDIATE", "TyresNotChanged": "0", "TotalLaps": 7}, "2": {"Compound": "HARD", "TotalLaps": 24}, "3": {"TotalLaps": 1}, "4": {"TyresNotChanged": "1"}}}}}},
+      {"t": 13802965, "s": "TimingData", "p": {"Lines": {"81": {"NumberOfLaps": 44}}}},
+      {"t": 13935716, "s": "TimingData", "p": {"Lines": {"81": {"InPit": true}}}},
+      {"t": 13942376, "s": "TimingData", "p": {"Lines": {"81": {"NumberOfLaps": 45}}}},
+      {"t": 13943903, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"3": {"TotalLaps": 12}}}}}},
+      {"t": 13963106, "s": "TimingData", "p": {"Lines": {"81": {"InPit": false}}}},
+      {"t": 13963919, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"Compound": "UNKNOWN", "TotalLaps": 0}}}}}},
+      {"t": 13973919, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"Compound": "MEDIUM", "TyresNotChanged": "0"}}}}}},
+      {"t": 14008944, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"StartLaps": 2, "TotalLaps": 2}}}}}},
+      {"t": 14092791, "s": "TimingData", "p": {"Lines": {"81": {"NumberOfLaps": 46}}}},
+      {"t": 14093948, "s": "TimingAppData", "p": {"Lines": {"81": {"Stints": {"4": {"TotalLaps": 3}}}}}}
+    ]
+  }
+}

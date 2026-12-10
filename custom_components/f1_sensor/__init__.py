@@ -245,8 +245,10 @@ from .track_map_websocket import TRACK_MAP_WS_MARKER, async_register_track_map_w
 from .tyre_history import (
     current_physical_stint,
     current_tyre_counter,
+    is_tyre_continuation,
     lap_count,
     normalize_compound,
+    observe_pit_stint,
     observe_tyre_boundaries,
     restore_tyre_boundaries,
 )
@@ -8017,6 +8019,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             progressing_stints: set[int] = set()
             for stint_idx, stint_data in stint_items:
                 stored_stints = tyre_history["stints"]
+                first_seen = (
+                    stint_idx >= len(stored_stints)
+                    or stored_stints[stint_idx].get("source_seen") is False
+                )
                 previous_laps = (
                     stored_stints[stint_idx].get("total_laps", 0)
                     if stint_idx < len(stored_stints)
@@ -8024,6 +8030,13 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 )
                 if self._update_stint_history(tyre_history, stint_idx, stint_data):
                     stints_changed = True
+                if payload.get("_f1_snapshot") is not True:
+                    observe_pit_stint(
+                        tyre_history,
+                        stored_stints[stint_idx],
+                        first_seen=first_seen,
+                        compound_updated="Compound" in stint_data,
+                    )
                 if "TotalLaps" in stint_data and (
                     stored_stints[stint_idx].get("total_laps", 0) > previous_laps
                 ):
@@ -8031,11 +8044,6 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
 
             # Statistics and lap-time ownership remain attached to the physical
             # tyre set, while current tyres can follow a later same-set stint.
-            current_stint_index = self._current_valid_stint_index(tyre_history)
-            if tyre_history["current_stint_index"] != current_stint_index:
-                tyre_history["current_stint_index"] = current_stint_index
-                stints_changed = True
-
             if payload.get("_f1_snapshot") is True and tyre_history.pop(
                 "replay_counter_restored", False
             ):
@@ -8043,6 +8051,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             tyre_stint_index = self._current_tyre_stint_index(
                 tyre_history, progressing_stints
             )
+            current_stint_index = self._current_valid_stint_index(tyre_history)
+            if tyre_history["current_stint_index"] != current_stint_index:
+                tyre_history["current_stint_index"] = current_stint_index
+                stints_changed = True
             if tyre_history.get("current_tyres_stint_index") != tyre_stint_index:
                 tyre_history["current_tyres_stint_index"] = tyre_stint_index
                 stints_changed = True
@@ -8397,8 +8409,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             driver_name = identity.get("last_name") or identity.get("name")
             team_color = identity.get("team_color")
 
-            for stint in tyre_history.get("stints", []):
-                if stint.get("tyres_not_changed") is True:
+            stints = tyre_history.get("stints", [])
+            for stint in stints:
+                if is_tyre_continuation(stints, stint):
                     continue
                 compound = self._normalize_compound(stint.get("compound"))
                 if not compound or compound == "UNKNOWN":
