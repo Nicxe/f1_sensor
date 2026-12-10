@@ -13,7 +13,17 @@ _BOUNDARY_CONTEXT = (
     "pit_visit_stint_index",
     "pit_exit_completed_lap",
     "pit_exit_stint_index",
+    "pit_exit_new_stint_index",
+    "pit_exit_reopened_stint_index",
     "current_tyres_stint_index",
+)
+_STINT_BOUNDARIES = (
+    "first_lap",
+    "transition_completed_lap",
+    "counting_stint_index",
+    "pit_change_from_stint",
+    "pit_change_first_lap",
+    "reopened_first_lap",
 )
 
 
@@ -44,6 +54,63 @@ def normalize_compound(value: Any) -> str | None:
     return comp
 
 
+def different_known_compounds(first: dict, second: dict) -> bool:
+    """Return whether the feed identifies two different compounds."""
+    before = first.get("compound")
+    after = second.get("compound")
+    return before not in (None, "UNKNOWN") and after not in (None, "UNKNOWN", before)
+
+
+def observe_pit_stint(
+    history: dict, stint: dict, *, first_seen: bool, compound_updated: bool
+) -> None:
+    """Associate one opened or explicitly reset row with an observed pit exit."""
+    exit_lap = lap_count(history.get("pit_exit_completed_lap"))
+    previous = lap_count(history.get("pit_exit_stint_index"))
+    index = stint["stint_index"]
+    if exit_lap is None or previous is None or index < previous:
+        return
+    if (
+        history.get("timing_completed_laps") == exit_lap
+        and history.get("current_stint_index") == previous
+    ):
+        if first_seen and index > previous:
+            history.setdefault("pit_exit_new_stint_index", index)
+        elif (
+            not first_seen
+            and history.get("pit_exit_new_stint_index") is None
+            and compound_updated
+            and stint.get("compound") == "UNKNOWN"
+            and stint.get("tyres_not_changed") is True
+        ):
+            history["pit_exit_new_stint_index"] = index
+            history["pit_exit_reopened_stint_index"] = index
+    if (
+        history.get("pit_exit_new_stint_index") == index
+        and history.get("pit_exit_reopened_stint_index") != index
+        and history.get("current_stint_index") == previous
+        and stint.get("tyres_not_changed") is True
+        and different_known_compounds(history["stints"][previous], stint)
+    ):
+        stint["pit_change_from_stint"] = previous
+        stint["pit_change_first_lap"] = exit_lap + 1
+
+
+def _observed_pit_first_lap(stints: list, stint: dict) -> int | None:
+    """Keep an inferred boundary only while the compounds support it."""
+    previous = stint.get("pit_change_from_stint")
+    if previous is not None and different_known_compounds(stints[previous], stint):
+        return stint.get("pit_change_first_lap")
+    return None
+
+
+def is_tyre_continuation(stints: list, stint: dict) -> bool:
+    """Honor a no-change row unless its observed pit exit proves a new compound."""
+    if stint.get("tyres_not_changed") is not True:
+        return False
+    return _observed_pit_first_lap(stints, stint) is None
+
+
 def current_physical_stint(tyre_history: dict) -> int | None:
     """Return the highest received row representing a physical tyre set."""
     stints = tyre_history.get("stints")
@@ -55,7 +122,7 @@ def current_physical_stint(tyre_history: dict) -> int | None:
             continue
         if stint.get("source_seen") is False:
             continue
-        if stint.get("tyres_not_changed") is True:
+        if is_tyre_continuation(stints, stint):
             continue
         return stint_idx
     return None
@@ -76,6 +143,12 @@ def current_tyre_counter(
         or current_index >= len(stints)
     )
     if initializing:
+        current_index = confirmed_index
+    elif current_index != confirmed_index and (
+        different_known_compounds(stints[confirmed_index], stints[current_index])
+        or tyre_history.get("current_stint_index") == current_index
+    ):
+        # A later compound correction can invalidate a previously selected row.
         current_index = confirmed_index
 
     compound = normalize_compound(stints[confirmed_index].get("compound"))
@@ -124,11 +197,15 @@ def observe_tyre_boundaries(
             history["pit_visit_stint_index"] = current_index
             history.pop("pit_exit_completed_lap", None)
             history.pop("pit_exit_stint_index", None)
+            history.pop("pit_exit_new_stint_index", None)
+            history.pop("pit_exit_reopened_stint_index", None)
         elif not in_pit and before is True:
             visit_index = history.pop("pit_visit_stint_index", None)
             if visit_index is not None and completed is not None:
                 history["pit_exit_completed_lap"] = completed
                 history["pit_exit_stint_index"] = visit_index
+                if current_index is not None and current_index > visit_index:
+                    history["pit_exit_new_stint_index"] = current_index
         if before is not in_pit:
             history["observed_in_pit"] = in_pit
             changed = True
@@ -141,14 +218,33 @@ def observe_tyre_boundaries(
         changed = True
     if (
         previous_index is not None
-        and previous_index != current_index
+        and previous_index < current_index
         and current.get("tyres_not_changed") is False
         and not snapshot
         and completed is not None
     ):
         current["transition_completed_lap"] = completed
         changed = True
-    if current.get("first_lap") is not None:
+    exit_lap = history.get("pit_exit_completed_lap")
+    reopened = history.get("pit_exit_reopened_stint_index") == current_index
+    if (
+        reopened
+        and not snapshot
+        and current.get("tyres_not_changed") is False
+        and exit_lap is not None
+        and current.get("first_lap") != exit_lap + 1
+    ):
+        # A confirmed reuse retires the old row's boundaries even if the
+        # new counters have not yet established its replacement range.
+        for key in (
+            "first_lap",
+            "pit_change_first_lap",
+            "pit_change_from_stint",
+            "reopened_first_lap",
+        ):
+            if current.pop(key, None) is not None:
+                changed = True
+    if current.get("first_lap") is not None and not reopened:
         return changed
     # The race archive normally omits NumberOfLaps=0. LapCount=1 together
     # with an untouched initial set proves lap one without inventing its age.
@@ -166,17 +262,48 @@ def observe_tyre_boundaries(
         and in_pit is True
     )
     after_exit = (
-        completed is not None
+        not snapshot
+        and completed is not None
         and history.get("pit_exit_completed_lap") == completed
         and history.get("pit_exit_stint_index") == previous_index
+        and history.get("pit_exit_new_stint_index") in (None, current_index)
         and previous_index is not None
-        and previous_index != current_index
+        and previous_index < current_index
     )
+    if reopened:
+        # A reused source row can carry the boundary of its previous use.
+        after_exit = not snapshot and exit_lap is not None and completed == exit_lap
     if current.get("tyres_not_changed") is False and (
         at_start or at_change or after_exit
     ):
-        current["first_lap"] = 1 if at_start else completed + 1
-        changed = True
+        first_lap = 1 if at_start else completed + 1
+        if current.get("first_lap") != first_lap:
+            current["first_lap"] = first_lap
+            changed = True
+    elif current.get("tyres_not_changed") is False and not snapshot:
+        # A late confirmation can still agree exactly with a past pit exit.
+        previous = history.get("pit_exit_stint_index")
+        age = current.get("start_laps")
+        total = current.get("total_laps")
+        if (
+            exit_lap is not None
+            and completed is not None
+            and completed >= exit_lap
+            and previous is not None
+            and (current_index > previous or reopened)
+            and history.get("pit_exit_new_stint_index") in (None, current_index)
+            and current.get("total_laps_seen") is True
+            and total is not None
+            and age is not None
+            and total - age == completed - exit_lap
+        ):
+            history["pit_exit_new_stint_index"] = current_index
+            if current.get("first_lap") != exit_lap + 1:
+                current["first_lap"] = exit_lap + 1
+                changed = True
+    if reopened and not snapshot and current.get("tyres_not_changed") is False:
+        if exit_lap is not None and current.get("first_lap") == exit_lap + 1:
+            current["reopened_first_lap"] = exit_lap + 1
     return changed
 
 
@@ -235,6 +362,7 @@ def accumulate_tyre_boundaries(
                     stints.append({"stint_index": len(stints), "source_seen": False})
                 target = stints[index]
                 before_laps = target.get("total_laps") or 0
+                first_seen = target.get("source_seen") is False
                 target["source_seen"] = True
                 if "Compound" in values:
                     target["compound"] = normalize_compound(values["Compound"])
@@ -250,15 +378,21 @@ def accumulate_tyre_boundaries(
                         target[dest] = lap_count(values[source])
                         if source == "TotalLaps":
                             target["total_laps_seen"] = target[dest] is not None
+                observe_pit_stint(
+                    history,
+                    target,
+                    first_seen=first_seen,
+                    compound_updated="Compound" in values,
+                )
                 if (
                     "TotalLaps" in values
                     and (target.get("total_laps") or 0) > before_laps
                 ):
                     progressing.add(index)
-            history["current_stint_index"] = current_physical_stint(history)
             history["current_tyres_stint_index"] = current_tyre_counter(
                 history, progressing
             )
+            history["current_stint_index"] = current_physical_stint(history)
         observe_tyre_boundaries(entry, previous_index=previous, session_lap=session_lap)
 
 
@@ -271,13 +405,7 @@ def export_tyre_boundaries(drivers: dict, lap_history: dict) -> None:
         }
         metadata["stints"] = {
             str(stint["stint_index"]): {
-                key: stint[key]
-                for key in (
-                    "first_lap",
-                    "transition_completed_lap",
-                    "counting_stint_index",
-                )
-                if key in stint
+                key: stint[key] for key in _STINT_BOUNDARIES if key in stint
             }
             for stint in history["stints"]
             if stint.get("source_seen") is True
@@ -291,8 +419,16 @@ def restore_tyre_boundaries(entry: dict, metadata: Any) -> bool:
         return False
     history = entry["tyre_history"]
     for key in _BOUNDARY_CONTEXT:
-        if key in metadata:
-            history[key] = deepcopy(metadata[key])
+        raw = metadata.get(key)
+        if key == "observed_in_pit":
+            if isinstance(raw, bool):
+                history[key] = raw
+            continue
+        value = lap_count(raw)
+        if value is not None and (
+            not key.endswith("_stint_index") or value < MAX_TYRE_STINTS_PER_DRIVER
+        ):
+            history[key] = value
     summaries = metadata.get("stints", {})
     if isinstance(summaries, dict):
         for key, values in summaries.items():
@@ -306,13 +442,13 @@ def restore_tyre_boundaries(entry: dict, metadata: Any) -> bool:
             stints = history["stints"]
             while len(stints) <= index:
                 stints.append({"stint_index": len(stints), "source_seen": False})
-            for name in (
-                "first_lap",
-                "transition_completed_lap",
-                "counting_stint_index",
-            ):
+            for name in _STINT_BOUNDARIES:
                 value = lap_count(values.get(name))
-                if value is not None and (name != "first_lap" or value > 0):
+                if (
+                    value is not None
+                    and (not name.endswith("first_lap") or value > 0)
+                    and (name != "pit_change_from_stint" or value < index)
+                ):
                     stints[index][name] = value
     if history.get("current_tyres_stint_index") is not None:
         history["replay_counter_restored"] = True
@@ -328,10 +464,11 @@ def tyre_strategy_history(entry: dict) -> tuple[list[dict], bool, int | None]:
     history = entry.get("tyre_history", {})
     completed = lap_count(history.get("timing_completed_laps"))
     groups: list[list[dict]] = []
-    for raw in history.get("stints", []):
+    stints = history.get("stints", [])
+    for raw in stints:
         if not isinstance(raw, dict) or raw.get("source_seen") is False:
             continue
-        if raw.get("tyres_not_changed") is True:
+        if is_tyre_continuation(stints, raw):
             if groups:
                 groups[-1].append(raw)
             continue
@@ -391,7 +528,9 @@ def tyre_strategy_history(entry: dict) -> tuple[list[dict], bool, int | None]:
         distance = total - age if total is not None and age is not None else None
         if distance is not None and distance < 0:
             distance = None
-        first = lap_count(head.get("first_lap"))
+        first = lap_count(head.get("first_lap")) or _observed_pit_first_lap(
+            stints, head
+        )
         if first == 0:
             first = None
         active = index == current_index
@@ -414,12 +553,23 @@ def tyre_strategy_history(entry: dict) -> tuple[list[dict], bool, int | None]:
                 "coverage": "partial",
             }
         )
-    for position, stint in enumerate(result):
+    for position in reversed(range(len(result))):
+        stint = result[position]
         first = stint["first_lap"]
         if position + 1 < len(result):
             next_start = result[position + 1]["first_lap"]
             if next_start is not None:
-                stint["last_lap"] = next_start - 1
+                # When a row is reused, intervening physical sets may have
+                # disappeared. Only join the old range if its own distance agrees.
+                reopened = (
+                    groups[position + 1][0].get("reopened_first_lap") == next_start
+                )
+                if reopened and (
+                    first is None or next_start - first != stint["stint_laps"]
+                ):
+                    stint["first_lap"] = first = None
+                else:
+                    stint["last_lap"] = next_start - 1
         last = stint["last_lap"]
         if first is not None and last is not None and last >= first:
             stint["stint_laps"] = last - first + 1
