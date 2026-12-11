@@ -2284,6 +2284,10 @@ class _RaceControlCountSensor(_RawLiveObservationSensor, RestoreEntity, SensorEn
 
     _had_messages = False
 
+    def __init__(self, coordinator, unique_id, entry_id, device_name):
+        super().__init__(coordinator, unique_id, entry_id, device_name)
+        self._history_generation = getattr(coordinator, "history_generation", 0)
+
     @property
     def _waiting_for_messages(self) -> bool:
         return self._live_feed_healthy and not getattr(
@@ -2304,6 +2308,14 @@ class _RaceControlCountSensor(_RawLiveObservationSensor, RestoreEntity, SensorEn
         super()._handle_observation_live_state(is_live, reason)
 
     def _handle_coordinator_update(self) -> None:
+        generation = getattr(self.coordinator, "history_generation", 0)
+        if generation != self._history_generation:
+            self._history_generation = generation
+            self._had_messages = False
+            self._clear_state()
+            if self.coordinator.data is None:
+                self._safe_write_ha_state()
+                return
         if self._received_message_reset():
             self._had_messages = False
             return

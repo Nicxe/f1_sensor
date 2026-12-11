@@ -3698,6 +3698,7 @@ class RaceControlCoordinator(DataUpdateCoordinator):
         self._session_info_unsub: Callable[[], None] | None = None
         self._live_session_key: str | None = None
         self._delivered_session_key: str | None = None
+        self.history_generation = 0
         self._delay_listener: Callable[[], None] | None = None
         self._delay = max(0, int(delay_seconds or 0))
         self._replay_mode = False
@@ -3755,9 +3756,14 @@ class RaceControlCoordinator(DataUpdateCoordinator):
     def _apply_sessioninfo(self, session_key: str, changed: bool) -> None:
         self._delivered_session_key = session_key
         if changed:
-            self._last_message = None
-            self.data_list = []
-            self.async_set_updated_data(None)
+            self.reset_history()
+
+    def reset_history(self) -> None:
+        """Retire the previous session or replay position before rebuilding."""
+        self.history_generation += 1
+        self._last_message = None
+        self.data_list = []
+        self.async_set_updated_data(None)
 
     def _on_sessioninfo(self, payload: dict) -> None:
         session_key = _stream_session_key(payload)
@@ -4777,6 +4783,7 @@ class LapCountCoordinator(DataUpdateCoordinator):
         )
         self._session_info_unsub = None
         self._live_session_key = None
+        self.delivery_revision = 0
 
     async def async_close(self, *_):
         self._unsub = _call_unsub(self._unsub)
@@ -4838,6 +4845,7 @@ class LapCountCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         if _LOGGER.isEnabledFor(logging.DEBUG):
             with suppress(Exception):
@@ -9004,12 +9012,10 @@ def _reset_replay_sensitive_coordinator_state(coordinator: Any) -> None:
         coordinator._deliver_handles.clear()
         coordinator._live_session_key = None
         coordinator._delivered_session_key = None
-        coordinator._last_message = None
-        coordinator.data_list = []
         coordinator._seen_ids_set.clear()
         coordinator._seen_ids_order.clear()
         coordinator._startup_cutoff = None
-        coordinator.async_set_updated_data(None)
+        coordinator.reset_history()
         return
 
     if isinstance(coordinator, IncidentCoordinator):
@@ -11322,6 +11328,7 @@ class TrackStatusCoordinator(DataUpdateCoordinator):
         self._session_coord = session_coord
         self.available = True
         self._last_message = None
+        self.delivery_revision = 0
         self.data_list: list[dict] = []
         self._deliver_handle: asyncio.Handle | None = None
         self._deliver_handles: list[asyncio.Handle] = []
@@ -11469,6 +11476,7 @@ class TrackStatusCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         with suppress(Exception):
             self.hass.data[LATEST_TRACK_STATUS] = msg
