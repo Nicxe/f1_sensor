@@ -35,6 +35,7 @@ from .static_data_models import (
 CONF_CARD_DATA_FEATURES = "card_data_features"
 CONF_EXPOSED_SENSOR_KEYS = "exposed_sensor_keys"
 DATA_PROTOCOL_VERSION = 1
+_RACE_CONTROL_HISTORY = frozenset({"race_control", "track_limits", "investigations"})
 
 
 def available_card_features(entry: ConfigEntry) -> frozenset[str]:
@@ -73,6 +74,7 @@ class CardDataStore:
         self._restored = set()
         self._published = {}
         self._waiting_for_source = set()
+        self._retired_timing_revisions = {}
         self._retired_grid_observation = 0
         self._grid_revisions = deque()
         self._storage = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_card_data_v1")
@@ -187,6 +189,18 @@ class CardDataStore:
         self.generation = uuid4().hex
         self._models.clear()
         self._waiting_for_source = set(LIVE_PRODUCTS)
+        # These push coordinators also receive frames with no dashboard open.
+        # A retained value is current only after an accepted post-reset delivery.
+        self._retired_timing_revisions = {
+            key: revision
+            for key in ("track_status", "race_lap_count")
+            if isinstance(
+                revision := getattr(
+                    self.data.get(LIVE_PRODUCTS[key][0]), "delivery_revision", None
+                ),
+                int,
+            )
+        }
         self._restored.clear()
         self._persisted = {
             key: value
@@ -310,6 +324,9 @@ class CardDataStore:
 
     def _waiting_for_observation(self, key, context):
         waiting = key in self._waiting_for_source
+        if waiting and key in self._retired_timing_revisions:
+            coordinator = self.data[LIVE_PRODUCTS[key][0]]
+            return coordinator.delivery_revision <= self._retired_timing_revisions[key]
         if key != "starting_grid":
             return waiting
         coordinator = self.data.get("starting_grid_coordinator")
@@ -353,6 +370,36 @@ class CardDataStore:
             self._delayed[key] = async_call_later(self.hass, remaining, publish_grid)
         return revisions[0][1] if visible else None
 
+    def _access_barrier(self, key, context_token, manager):
+        """Use the same visibility rules for ingestion and dashboard reads."""
+        if self.closed:
+            return "closed", "entry_unloaded"
+        if key not in DATA_PRODUCTS:
+            return "unsupported", "unsupported_dataset"
+        if key not in NON_SPOILER_PRODUCTS and (manager is None or manager.is_active):
+            return "blocked", "no_spoiler"
+        if (
+            key in LIVE_PRODUCTS
+            and context_token[1] is None
+            and getattr(self.data.get("replay_controller"), "replay_active", None)
+            is True
+        ):
+            # A coordinator update cannot assign an unidentified active replay.
+            return "loading", "waiting_for_current_context"
+        if self._waiting_for_observation(key, context_token):
+            return "loading", "waiting_for_current_context"
+        return None
+
+    def _model_for(self, key, coordinator):
+        model = self._models.get(key)
+        if model is None:
+            projector = DATA_PRODUCTS[key][1]
+            model = projector(coordinator, None, self.entry.entry_id, None)
+            model.hass = self.hass
+            self._models[key] = model
+        self._hydrate(key, model)
+        return model
+
     def _snapshot(self, key: str) -> dict[str, Any]:
         """Retain an owned envelope internally; copy it before calling consumers."""
         context_token = self._check_context()
@@ -363,22 +410,8 @@ class CardDataStore:
         if not is_qualifying or manager is None or manager.is_active:
             qualifying_part = None
         status, reason, payload = "ready", None, None
-        if self.closed:
-            status, reason = "closed", "entry_unloaded"
-        elif key not in DATA_PRODUCTS:
-            status, reason = "unsupported", "unsupported_dataset"
-        elif key not in NON_SPOILER_PRODUCTS and (manager is None or manager.is_active):
-            status, reason = "blocked", "no_spoiler"
-        elif (
-            key in LIVE_PRODUCTS
-            and context_token[1] is None
-            and getattr(self.data.get("replay_controller"), "replay_active", None)
-            is True
-        ):
-            # A coordinator update cannot assign an unidentified active replay.
-            status, reason = "loading", "waiting_for_current_context"
-        elif self._waiting_for_observation(key, context_token):
-            status, reason = "loading", "waiting_for_current_context"
+        if barrier := self._access_barrier(key, context_token, manager):
+            status, reason = barrier
         elif key == "session_context":
             payload = {
                 "state": context_token[0],
@@ -413,12 +446,7 @@ class CardDataStore:
                 if isinstance(projector, type) and issubclass(
                     projector, ProjectionModel
                 ):
-                    model = self._models.get(key)
-                    if model is None:
-                        model = projector(coordinator, None, self.entry.entry_id, None)
-                        model.hass = self.hass
-                        self._models[key] = model
-                    self._hydrate(key, model)
+                    model = self._model_for(key, coordinator)
                     projection = (
                         model._snapshot_for_owner()
                         if key == "driver_positions"
@@ -598,11 +626,28 @@ class CardDataStore:
         if sources := self.data.get("card_data_sources"):
             sources.mark_updated(name)
         previous = self.generation
-        self._check_context()
+        context = self._check_context()
         self._waiting_for_source.difference_update(
-            key for key, (source, _model) in LIVE_PRODUCTS.items() if source == name
+            key
+            for key, (source, _model) in LIVE_PRODUCTS.items()
+            if source == name
+            and (
+                key not in self._retired_timing_revisions
+                or not self._waiting_for_observation(key, context)
+            )
         )
-        for key in self._wanted():
+        wanted = self._wanted()
+        if name == "race_control_coordinator":
+            # The coordinator delivers one row at a time, including a burst on
+            # seek. Consume every row before publication coalesces notifications.
+            coordinator = self.data[name]
+            manager = self.hass.data.get(DOMAIN, {}).get("no_spoiler_manager")
+            for key in wanted & _RACE_CONTROL_HISTORY:
+                if coordinator.data is not None and not self._access_barrier(
+                    key, context, manager
+                ):
+                    self._model_for(key, coordinator).consume_source()
+        for key in wanted:
             if key in self.allowed and (
                 previous != self.generation or name in self._dependencies(key)
             ):
@@ -639,6 +684,8 @@ class CardDataStore:
         """Retire this generation and release all coordinator ownership."""
         if self.closed:
             return
+        for key in self._delayed.keys() & _RACE_CONTROL_HISTORY:
+            self._snapshot(key)
         self.closed = True
         if self._stop_unsub is not None:
             self._stop_unsub()

@@ -128,7 +128,8 @@ class LiveProjectionModel(StreamStateMixin, ProjectionModel):
         """Return the primary data compared before refreshing the projection."""
         return self.coordinator.data
 
-    def snapshot(self):
+    def consume_source(self):
+        """Apply source changes without copying a dashboard payload."""
         reg = entry_runtime_registry(self.hass, self._entry_id)
         for attribute, key in self.context_bindings.items():
             setattr(self, attribute, reg.get(key))
@@ -164,6 +165,9 @@ class LiveProjectionModel(StreamStateMixin, ProjectionModel):
             self._bootstrap_from_ergast()
         if type(self).__name__ == "LapCountModel":
             self._handle_stale_timeout()
+
+    def snapshot(self):
+        self.consume_source()
         return DataSnapshot(self.state, deepcopy(self.extra_state_attributes))
 
     _persistent_fields = {
