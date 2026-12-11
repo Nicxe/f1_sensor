@@ -87,7 +87,7 @@ LATEST_TRACK_STATUS = "f1_latest_track_status"
 
 # Features that require an explicit user choice instead of being enabled when
 # their sensor key first appears in an integration update.
-OPT_IN_SENSOR_KEYS = frozenset({"favorite_driver"})
+OPT_IN_SENSOR_KEYS = frozenset({"favorite_driver", "teammate_duels"})
 
 # All supported sensor keys (used for normalization and config entry filtering).
 SUPPORTED_SENSOR_KEYS = frozenset(
@@ -105,6 +105,7 @@ SUPPORTED_SENSOR_KEYS = frozenset(
         "current_tyres",
         "last_race_results",
         "season_results",
+        "teammate_duels",
         "sprint_results",
         "lap_position_progression",
         "driver_points_progression",

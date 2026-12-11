@@ -1,0 +1,28 @@
+{
+  "source": "https://livetiming.formula1.com/static/2026/2026-12-06_Abu_Dhabi_Grand_Prix/2026-12-06_Race/",
+  "scope": "Selected messages from the first twelve and a half minutes after SessionStatus Started, with race-relative milliseconds and original stream values.",
+  "frames": [
+    {"t": 0, "s": "SessionStatus", "p": {"Status": "Started", "Started": "Started"}},
+    {"t": 0, "s": "SessionInfo", "p": {"Key": 11436, "Name": "Race", "Type": "Race"}},
+    {"t": 55668, "s": "TrackStatus", "p": {"Status": "2", "Message": "Yellow"}},
+    {"t": 92685, "s": "LapCount", "p": {"CurrentLap": 2}},
+    {"t": 116886, "s": "TrackStatus", "p": {"Status": "6", "Message": "VSCDeployed"}},
+    {"t": 157387, "s": "TrackStatus", "p": {"Status": "7", "Message": "VSCEnding"}},
+    {"t": 169021, "s": "TrackStatus", "p": {"Status": "1", "Message": "AllClear"}},
+    {"t": 197577, "s": "LapCount", "p": {"CurrentLap": 3}},
+    {"t": 263937, "s": "RaceControlMessages", "p": {"Messages": {"29": {"Utc": "2026-12-06T13:07:55", "Lap": 3, "Category": "Other", "Message": "TURN 6 INCIDENT INVOLVING CARS 41 (LIN) AND 10 (GAS) NOTED (17:04:14)"}}}},
+    {"t": 286938, "s": "LapCount", "p": {"CurrentLap": 4}},
+    {"t": 376207, "s": "LapCount", "p": {"CurrentLap": 5}},
+    {"t": 433641, "s": "RaceControlMessages", "p": {"Messages": {"30": {"Utc": "2026-12-06T13:10:45", "Lap": 5, "Category": "Other", "Message": "TURN 7 INCIDENT INVOLVING CARS 81 (PIA) AND 44 (HAM) NOTED (17:04:19)"}}}},
+    {"t": 465423, "s": "LapCount", "p": {"CurrentLap": 6}},
+    {"t": 533021, "s": "RaceControlMessages", "p": {"Messages": {"31": {"Utc": "2026-12-06T13:12:24", "Lap": 6, "Category": "Other", "Message": "FIA STEWARDS: TURN 6 INCIDENT INVOLVING CARS 41 (LIN) AND 10 (GAS) - CAUSING A COLLISION - UNDER INVESTIGATION (17:04:14)"}}}},
+    {"t": 554965, "s": "LapCount", "p": {"CurrentLap": 7}},
+    {"t": 592825, "s": "RaceControlMessages", "p": {"Messages": {"32": {"Utc": "2026-12-06T13:13:24", "Lap": 7, "Category": "Other", "Message": "CAR 30 (LAW) TIME 1:31.134 DELETED - TRACK LIMITS AT TURN 1 LAP 5 17:10:13"}}}},
+    {"t": 606259, "s": "RaceControlMessages", "p": {"Messages": {"33": {"Utc": "2026-12-06T13:13:37", "Lap": 7, "Category": "Other", "Message": "FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 10 (GAS) - CAUSING A COLLISION (17:04:14)"}}}},
+    {"t": 631956, "s": "RaceControlMessages", "p": {"Messages": {"34": {"Utc": "2026-12-06T13:14:03", "Lap": 7, "Category": "Other", "Message": "FIA STEWARDS: TURN 7 INCIDENT INVOLVING CARS 81 (PIA) AND 44 (HAM) REVIEWED NO FURTHER INVESTIGATION (17:04:19)"}}}},
+    {"t": 644306, "s": "LapCount", "p": {"CurrentLap": 8}},
+    {"t": 733911, "s": "LapCount", "p": {"CurrentLap": 9}},
+    {"t": 736020, "s": "RaceControlMessages", "p": {"Messages": {"35": {"Utc": "2026-12-06T13:15:47", "Lap": 9, "Category": "Other", "Message": "CAR 3 (VER) TIME 1:29.220 DELETED - TRACK LIMITS AT TURN 1 LAP 3 17:06:58"}}}},
+    {"t": 745556, "s": "RaceControlMessages", "p": {"Messages": {"36": {"Utc": "2026-12-06T13:15:57", "Lap": 9, "Category": "Other", "Message": "CAR 23 (ALB) TIME 1:51.165 DELETED - TRACK LIMITS AT TURN 1 LAP 2 17:05:21"}}}}
+  ]
+}

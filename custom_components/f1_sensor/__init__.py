@@ -214,7 +214,11 @@ from .runtime import (
     entry_value,
     track_sensor_demand,
 )
-from .schedule_laps import add_scheduled_laps, validate_session_page
+from .schedule_laps import (
+    add_scheduled_laps,
+    scheduled_laps_query_url,
+    validate_session_page,
+)
 from .session_rain_risk import SessionRainRiskCoordinator
 from .signalr import (
     AUTH_GATED_LIVE_STREAMS,
@@ -245,8 +249,10 @@ from .track_map_websocket import TRACK_MAP_WS_MARKER, async_register_track_map_w
 from .tyre_history import (
     current_physical_stint,
     current_tyre_counter,
+    is_tyre_continuation,
     lap_count,
     normalize_compound,
+    observe_pit_stint,
     observe_tyre_boundaries,
     restore_tyre_boundaries,
 )
@@ -1720,6 +1726,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
         data.pop("install_legacy_cards", None)
         options.pop("install_legacy_cards", None)
         changed = True
+    if entry.version < 4 or entry.minor_version < 6:
+        disabled = set(
+            options.get("disabled_sensors", data.get("disabled_sensors")) or []
+        )
+        options["disabled_sensors"] = sorted(disabled | {"teammate_duels"})
+        changed = True
     if changed or entry.version != 4:
         hass.config_entries.async_update_entry(
             entry,
@@ -1727,7 +1739,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
             options=options,
             unique_id=unique_id,
             version=4,
-            minor_version=max(entry.minor_version, 5) if entry.version == 4 else 5,
+            minor_version=max(entry.minor_version, 6) if entry.version == 4 else 6,
         )
     return True
 
@@ -2041,6 +2053,18 @@ async def _async_setup_entry(
             )
             if key in SUPPORTED_SENSOR_KEYS and key not in selected:
                 registry.async_remove(entity.entity_id)
+    elif "teammate_duels" in (entry.options.get("disabled_sensors") or ()):
+        # Entries without an exposure allowlist also need to retire the optional
+        # duel entity after deselection, including a user-renamed entity ID.
+        registry = er.async_get(hass)
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_teammate_duels"
+        )
+        if (
+            entity_id
+            and registry.async_get(entity_id).config_entry_id == entry.entry_id
+        ):
+            registry.async_remove(entity_id)
     # Dev-only: periodically report how many Jolpica requests actually hit the network.
     _ensure_jolpica_stats_reporting(hass)
     settings = effective_entry_settings(entry)
@@ -2073,6 +2097,7 @@ async def _async_setup_entry(
             "driver_points_progression",
             "constructor_points_progression",
             "season_results",
+            "teammate_duels",
             "sprint_results",
             "lap_position_progression",
             "calendar",
@@ -2090,6 +2115,7 @@ async def _async_setup_entry(
         k in enabled
         for k in (
             "season_results",
+            "teammate_duels",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -3696,6 +3722,7 @@ class RaceControlCoordinator(DataUpdateCoordinator):
         self._session_info_unsub: Callable[[], None] | None = None
         self._live_session_key: str | None = None
         self._delivered_session_key: str | None = None
+        self.history_generation = 0
         self._delay_listener: Callable[[], None] | None = None
         self._delay = max(0, int(delay_seconds or 0))
         self._replay_mode = False
@@ -3753,9 +3780,14 @@ class RaceControlCoordinator(DataUpdateCoordinator):
     def _apply_sessioninfo(self, session_key: str, changed: bool) -> None:
         self._delivered_session_key = session_key
         if changed:
-            self._last_message = None
-            self.data_list = []
-            self.async_set_updated_data(None)
+            self.reset_history()
+
+    def reset_history(self) -> None:
+        """Retire the previous session or replay position before rebuilding."""
+        self.history_generation += 1
+        self._last_message = None
+        self.data_list = []
+        self.async_set_updated_data(None)
 
     def _on_sessioninfo(self, payload: dict) -> None:
         session_key = _stream_session_key(payload)
@@ -4775,6 +4807,7 @@ class LapCountCoordinator(DataUpdateCoordinator):
         )
         self._session_info_unsub = None
         self._live_session_key = None
+        self.delivery_revision = 0
 
     async def async_close(self, *_):
         self._unsub = _call_unsub(self._unsub)
@@ -4836,6 +4869,7 @@ class LapCountCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         if _LOGGER.isEnabledFor(logging.DEBUG):
             with suppress(Exception):
@@ -8017,6 +8051,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             progressing_stints: set[int] = set()
             for stint_idx, stint_data in stint_items:
                 stored_stints = tyre_history["stints"]
+                first_seen = (
+                    stint_idx >= len(stored_stints)
+                    or stored_stints[stint_idx].get("source_seen") is False
+                )
                 previous_laps = (
                     stored_stints[stint_idx].get("total_laps", 0)
                     if stint_idx < len(stored_stints)
@@ -8024,6 +8062,13 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 )
                 if self._update_stint_history(tyre_history, stint_idx, stint_data):
                     stints_changed = True
+                if payload.get("_f1_snapshot") is not True:
+                    observe_pit_stint(
+                        tyre_history,
+                        stored_stints[stint_idx],
+                        first_seen=first_seen,
+                        compound_updated="Compound" in stint_data,
+                    )
                 if "TotalLaps" in stint_data and (
                     stored_stints[stint_idx].get("total_laps", 0) > previous_laps
                 ):
@@ -8031,11 +8076,6 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
 
             # Statistics and lap-time ownership remain attached to the physical
             # tyre set, while current tyres can follow a later same-set stint.
-            current_stint_index = self._current_valid_stint_index(tyre_history)
-            if tyre_history["current_stint_index"] != current_stint_index:
-                tyre_history["current_stint_index"] = current_stint_index
-                stints_changed = True
-
             if payload.get("_f1_snapshot") is True and tyre_history.pop(
                 "replay_counter_restored", False
             ):
@@ -8043,6 +8083,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             tyre_stint_index = self._current_tyre_stint_index(
                 tyre_history, progressing_stints
             )
+            current_stint_index = self._current_valid_stint_index(tyre_history)
+            if tyre_history["current_stint_index"] != current_stint_index:
+                tyre_history["current_stint_index"] = current_stint_index
+                stints_changed = True
             if tyre_history.get("current_tyres_stint_index") != tyre_stint_index:
                 tyre_history["current_tyres_stint_index"] = tyre_stint_index
                 stints_changed = True
@@ -8397,8 +8441,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             driver_name = identity.get("last_name") or identity.get("name")
             team_color = identity.get("team_color")
 
-            for stint in tyre_history.get("stints", []):
-                if stint.get("tyres_not_changed") is True:
+            stints = tyre_history.get("stints", [])
+            for stint in stints:
+                if is_tyre_continuation(stints, stint):
                     continue
                 compound = self._normalize_compound(stint.get("compound"))
                 if not compound or compound == "UNKNOWN":
@@ -8991,12 +9036,10 @@ def _reset_replay_sensitive_coordinator_state(coordinator: Any) -> None:
         coordinator._deliver_handles.clear()
         coordinator._live_session_key = None
         coordinator._delivered_session_key = None
-        coordinator._last_message = None
-        coordinator.data_list = []
         coordinator._seen_ids_set.clear()
         coordinator._seen_ids_order.clear()
         coordinator._startup_cutoff = None
-        coordinator.async_set_updated_data(None)
+        coordinator.reset_history()
         return
 
     if isinstance(coordinator, IncidentCoordinator):
@@ -9307,10 +9350,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
         if any(isinstance(race, dict) and race.get("Sprint") for race in races):
             session_types.append("SR")
         for kind in session_types:
-            url = (
-                "https://api.jolpi.ca/f1/alpha/core/sessions/"
-                f"?year={season}&session_type={kind}"
-            )
+            url = scheduled_laps_query_url(season, kind)
             try:
                 page = await fetch_json(
                     self.hass,
@@ -10058,6 +10098,11 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
             return None
         return None
 
+    @property
+    def requested_season(self) -> str | None:
+        """Season selected by the shared calendar when it is available."""
+        return self._extract_season(getattr(self._season_source, "data", None))
+
     def _effective_base_url(self) -> str:
         """Prefer a season-scoped URL (/f1/<year>/...) over /f1/current/... when possible.
 
@@ -10065,12 +10110,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         same URL, but the "meaning" changes.
         """
         base = str(self._base_url)
-        src = (
-            getattr(self._season_source, "data", None)
-            if self._season_source is not None
-            else None
-        )
-        season = self._extract_season(src)
+        season = self.requested_season
         if not season:
             return base
         # Only rewrite known /current/ Ergast paths.
@@ -11309,6 +11349,7 @@ class TrackStatusCoordinator(DataUpdateCoordinator):
         self._session_coord = session_coord
         self.available = True
         self._last_message = None
+        self.delivery_revision = 0
         self.data_list: list[dict] = []
         self._deliver_handle: asyncio.Handle | None = None
         self._deliver_handles: list[asyncio.Handle] = []
@@ -11456,6 +11497,7 @@ class TrackStatusCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         with suppress(Exception):
             self.hass.data[LATEST_TRACK_STATUS] = msg

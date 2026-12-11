@@ -412,3 +412,68 @@ async def test_reused_model_drops_previous_session_history_on_empty_reset(
     after = model.snapshot()
     assert after.value == 0
     assert after.attributes == {"drivers": [], "lap_current": None, "lap_total": None}
+
+
+async def test_late_same_compound_confirmation_preserves_pit_exit_lap(coordinator):
+    timing(coordinator, 0)
+    tyres(
+        coordinator, 0, Compound="SOFT", TyresNotChanged="0", StartLaps=0, TotalLaps=0
+    )
+    timing(coordinator, 7, InPit=True)
+    timing(coordinator, 7, InPit=False)
+    tyres(
+        coordinator, 1, Compound="SOFT", TyresNotChanged="1", StartLaps=3, TotalLaps=3
+    )
+    timing(coordinator, 11)
+    assert len(projected(coordinator)["stints"]) == 1
+
+    tyres(coordinator, 1, TyresNotChanged="0", TotalLaps=7)
+    first, second = projected(coordinator)["stints"]
+    assert first["last_lap"] == 7
+    assert (second["first_lap"], second["last_lap"], second["tyre_age_at_start"]) == (
+        8,
+        11,
+        3,
+    )
+
+
+async def test_one_pit_exit_cannot_anchor_two_later_confirmed_sets(coordinator):
+    timing(coordinator, 0)
+    tyres(coordinator, 0, Compound="SOFT", TyresNotChanged="0")
+    timing(coordinator, 5, InPit=True)
+    timing(coordinator, 5, InPit=False)
+    tyres(
+        coordinator, 1, Compound="HARD", TyresNotChanged="0", StartLaps=0, TotalLaps=0
+    )
+    assert projected(coordinator)["stints"][1]["first_lap"] == 6
+
+    timing(coordinator, 10)
+    tyres(
+        coordinator, 2, Compound="MEDIUM", TyresNotChanged="0", StartLaps=0, TotalLaps=5
+    )
+    _, observed, additional = projected(coordinator)["stints"]
+    assert observed["first_lap"] == 6
+    assert observed["last_lap"] is None
+    assert additional["first_lap"] is None
+
+
+@pytest.mark.parametrize(
+    "cached_context",
+    [
+        {"pit_exit_completed_lap": "27", "pit_exit_stint_index": 0},
+        {"pit_visit_stint_index": {"invalid": 0}, "observed_in_pit": True},
+    ],
+)
+async def test_bad_checkpoint_pit_context_allows_next_tyre_update(
+    coordinator, cached_context
+):
+    timing(coordinator, 27, InPit=False)
+    tyres(coordinator, 0, Compound="MEDIUM", TyresNotChanged="0")
+    coordinator._on_lap_history({"44": {"tyre_boundaries": cached_context}})
+    timing(coordinator, 28, InPit=False)
+    tyres(
+        coordinator, 1, Compound="HARD", TyresNotChanged="0", StartLaps=0, TotalLaps=1
+    )
+    row = projected(coordinator)
+    assert row["compound"] == "HARD"
+    assert row["completed_laps"] == 28

@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import diagnostics as diagnostics_module
+from custom_components.f1_sensor.alpha_archive import async_get_alpha_archive
 from custom_components.f1_sensor.auth import (
     AUTH_RUNTIME_STATUS,
     evaluate_f1tv_auth_header,
@@ -279,6 +280,21 @@ async def test_diagnostics_exposes_only_safe_jolpica_runtime_scalars(hass) -> No
     assert "api.jolpi.ca" not in str(payload)
     assert "must-not-be-exposed" not in str(payload)
     assert "sensitive-request-key" not in str(payload)
+
+
+async def test_diagnostics_reports_alpha_archive_without_starting_it(hass) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, title="F1")
+    entry.add_to_hass(hass)
+
+    initial = await diagnostics_module.async_get_config_entry_diagnostics(hass, entry)
+    assert "alpha_archive" not in initial["runtime"]
+
+    archive = await async_get_alpha_archive(hass)
+    payload = await diagnostics_module.async_get_config_entry_diagnostics(hass, entry)
+    counts = payload["runtime"]["alpha_archive"]
+    assert counts == archive.diagnostics()
+    assert counts["schedule_lookups"] == counts["result_lookups"] == 0
+    assert all(type(count) is int for count in counts.values())
 
 
 async def test_diagnostics_redacts_generic_secrets_and_replay_directory(hass) -> None:

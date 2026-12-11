@@ -83,6 +83,77 @@ test('pinned archive identity resolves through catalogue keys without parsing di
   assert.equal(missing.requests.length, 1);
 });
 
+test('Alpha practice and sprint qualifying require an explicit supported selection and exact response identity', () => {
+  const practice = { session_key: 'fp2', kind: 'practice', coverage: { results: 'on_demand' } };
+  const sprintQualifying = { session_key: 'sq', kind: 'sprint_qualifying', coverage: { results: 'on_demand' } };
+  const race = { session_key: 'race', kind: 'race', start: '2024-02-14T09:00:00Z' };
+  const meeting = { meeting_key: 'grand-prix', round: 1, sessions: [practice, sprintQualifying, race] };
+  const readAlpha = (query, override = {}) => ({ status: 'ready', data: { payload: query.type.endsWith('/catalog')
+    ? { year: 2024, meetings: [meeting] }
+    : { year: 2024, round: 1, session_key: query.session_key, session_type: query.session_type,
+      fetched_at: '2024-02-13T10:01:00Z', retry_at: '2024-02-14T10:01:00Z',
+      coverage: { source: 'jolpica_alpha', results: 'available', stale: true },
+      results: [
+        { driver_id: 'jolpica_alpha:one', position: 1, fastest_lap_time: '1:20.567', q1: '1:21.234', laps: 12 },
+        { driver_id: 'jolpica_alpha:two', position_text: 'NC', is_classified: false, q2: null, laps: 0 },
+      ], ...override } } });
+  assert.equal(archivePlan(module(), 'one', readAlpha, Date.parse('2024-02-15T10:00:00Z')).session.session_key, 'race');
+
+  const pinned = { mode: 'pinned', source: 'archive', season: 2024, meeting_key: 'grand-prix', session_key: 'fp2' };
+  const fp = archiveModel(module({}, { selection: pinned }), 'one', readAlpha);
+  assert.equal(fp.resultQuery.session_key, 'fp2');
+  assert.deepEqual(fp.fields, ['result_position', 'driver', 'best_lap', 'team', 'laps']);
+  assert.equal(fp.resultCoverage.stale, true);
+  assert.equal(fp.alphaFetchedAt, '2024-02-13T10:01:00Z');
+  assert.equal(Math.round(fp.rows[0].best_lap * 1000), 80567);
+  assert.deepEqual({ laps: fp.rows[1].laps, position: fp.rows[1].result_position, positionText: fp.rows[1].position_text, classified: fp.rows[1].is_classified }, { laps: 0, position: null, positionText: 'NC', classified: false });
+
+  const selection = module({ round: '1', session_key: 'sq' });
+  const sq = archiveModel(selection, 'one', readAlpha);
+  assert.deepEqual(sq.fields, ['result_position', 'driver', 'q1_time', 'q2_time', 'q3_time', 'team']);
+  const customFields = ['team', 'q2_time', 'driver'];
+  const custom = module({ round: '1', session_key: 'sq' }, { fields: customFields });
+  assert.deepEqual(archiveModel(custom, 'one', readAlpha).fields, customFields);
+  assert.equal(Math.round(sq.rows[0].q1_time * 1000), 81234);
+  assert.equal(sq.rows[0].q3_time, null);
+  for (const override of [{ year: 2025 }, { round: 2 }, { session_key: 'fp2' }, { session_type: 'qualifying' }, { coverage: { provider: 'jolpica' } }]) {
+    const wrong = archiveModel(selection, 'one', query => readAlpha(query, override));
+    assert.equal(wrong.alphaIdentityConflict, true);
+    assert.deepEqual(wrong.rows, []);
+  }
+  assert.equal(archivePlan(module({ round: '1', session_key: 'sq', content: 'lap_time' }), 'one', readAlpha).resultQuery, null);
+  assert.equal(archivePlan(module({ round: '1', session_key: 'sq' }, { enabled: false }), 'one', readAlpha).resultQuery, null);
+  sprintQualifying.coverage = {};
+  assert.equal(archivePlan(selection, 'one', readAlpha).resultQuery, null);
+});
+
+test('Alpha history recheck is manual, shared and respects the backend retry timestamp', async () => {
+  let attempts = 0, retryAt = '2099-12-11T00:00:00Z';
+  const query = { type: 'f1_sensor/history/results', entry_id: 'one', year: 2024, round: 1, session_type: 'practice', session_key: 'fp2' };
+  const hass = { connection: new EventTarget(), async callWS(request) {
+    attempts++;
+    assert.deepEqual(request, query);
+    return { retry_at: retryAt, coverage: { source: 'jolpica_alpha', results: 'no_data' } };
+  } };
+  const stores = [new HistoryResources(() => {}), new HistoryResources(() => {})];
+  stores.forEach(store => store.sync(hass, [query]));
+  await turn();
+  stores.forEach(store => store.retry([query], { recheck: true }));
+  await turn();
+  assert.equal(attempts, 1);
+  retryAt = '2024-12-11T00:00:00Z';
+  hass.connection.dispatchEvent(new Event('ready'));
+  await turn();
+  assert.equal(attempts, 2);
+  stores.forEach(store => store.retry([query]));
+  await turn();
+  assert.equal(attempts, 2);
+  stores.forEach(store => store.retry([query], { recheck: true }));
+  await turn();
+  assert.equal(attempts, 3);
+  stores.forEach(store => store.close());
+});
+
 test('archive date-only selection waits for the circuit day and preserves manual choices', () => {
   const meeting = { meeting_key: 'dates', round: 1, circuit_timezone: 'America/Los_Angeles', sessions: [
     { session_key: 'qualifying', kind: 'qualifying', date: '2024-03-08', start: '2024-03-08T15:00:00Z' },

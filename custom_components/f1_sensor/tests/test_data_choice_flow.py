@@ -77,12 +77,15 @@ async def test_missing_marker_never_blocks_runtime_or_triggers_reload(hass):
     assert "data_choice_version" not in config.data
 
 
-@pytest.mark.parametrize("minor", [2, 3, 4])
+@pytest.mark.parametrize("minor", [2, 3, 4, 5])
 async def test_migration_preserves_sensor_configuration_and_is_idempotent(hass, minor):
     config = entry(hass, minor_version=minor)
-    before = (dict(config.data), dict(config.options))
+    before = (
+        dict(config.data),
+        {**config.options, "disabled_sensors": ["teammate_duels", "weather"]},
+    )
     assert await async_migrate_entry(hass, config)
-    assert config.minor_version == 5
+    assert config.minor_version == 6
     assert (dict(config.data), dict(config.options)) == before
     assert await async_migrate_entry(hass, config)
     assert (dict(config.data), dict(config.options)) == before
@@ -100,5 +103,8 @@ async def test_retired_card_option_is_removed_on_upgrade(hass, enabled):
     )
     assert await async_migrate_entry(hass, config)
     assert config.data == data
-    assert config.options == options
-    assert config.minor_version == 5
+    assert config.options == {
+        **options,
+        "disabled_sensors": ["teammate_duels", "weather"],
+    }
+    assert config.minor_version == 6

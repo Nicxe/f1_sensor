@@ -685,7 +685,7 @@ async def test_replay_absolute_forward_seek_uses_state_checkpoint(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cache_version", [11, 15, 16, 17])
+@pytest.mark.parametrize("cache_version", [11, 15, 16, 17, 19])
 async def test_replay_cached_index_upgrades_seek_checkpoints(
     hass, tmp_path: Path, cache_version: int
 ) -> None:

@@ -20,6 +20,7 @@ from .static_data_models import (
     TrackTimeModel,
     WeatherModel,
 )
+from .teammate_duels import TeammateDuelsModel
 
 # Each product names the existing shared coordinator and an entity-free projector.
 DATA_PRODUCTS: dict[str, tuple[str, Callable[[Any], DataSnapshot]]] = {
@@ -40,6 +41,7 @@ DATA_PRODUCTS.update(
         "weather": ("race_weather_coordinator", WeatherModel),
         "last_race_results": ("last_race_coordinator", LastRaceModel),
         "season_results": ("season_results_coordinator", SeasonResultsModel),
+        "teammate_duels": ("season_results_coordinator", TeammateDuelsModel),
         "sprint_results": ("sprint_results_coordinator", SprintResultsModel),
         "lap_position_progression": (
             "lap_position_progression_coordinator",
@@ -58,6 +60,7 @@ DATA_PRODUCTS.update(
 )
 DATA_DEPENDENCIES = {
     "next_race": ("race_coordinator", "next_race_history_coordinator"),
+    "teammate_duels": ("race_coordinator", "season_results_coordinator"),
     "weather": ("race_weather_coordinator", "race_coordinator"),
     "fia_documents": ("fia_documents_coordinator", "race_coordinator"),
     "lap_position_progression": (
