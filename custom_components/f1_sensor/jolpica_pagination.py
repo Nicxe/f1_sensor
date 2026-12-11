@@ -35,6 +35,7 @@ class JolpicaPaginationResult:
 
     total: int
     pages: tuple[JolpicaPage, ...]
+    empty_probe: JolpicaPage | None = None
 
 
 PageValidator = Callable[[dict[str, Any]], None]
@@ -212,6 +213,12 @@ def merge_result_pages(
     """Merge result rows split across API pages into deterministic races."""
     races_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     race_table_metadata: dict[str, Any] = {}
+    if result.empty_probe is not None:
+        # A published zero-row season still has a source year; never infer one
+        # from the wall clock or the requested URL (which can fall back to current).
+        table = result.empty_probe.payload["MRData"].get("RaceTable")
+        if isinstance(table, dict) and "season" in table:
+            race_table_metadata["season"] = table["season"]
     for page in result.pages:
         race_table = page.payload.get("MRData", {}).get("RaceTable", {})
         if not isinstance(race_table, dict):
@@ -415,7 +422,7 @@ async def async_paginate_jolpica(
         )
         authoritative_total = probe.total
         if authoritative_total == 0:
-            return JolpicaPaginationResult(total=0, pages=())
+            return JolpicaPaginationResult(total=0, pages=(), empty_probe=probe)
 
         pages: list[JolpicaPage] = []
         all_keys: list[Hashable] = []

@@ -71,6 +71,7 @@ from .race_weather import weather_icon
 from .replay_entities import F1ReplayStatusSensor
 from .runtime import F1ConfigEntry, entry_value
 from .stream_state import replay_is_active
+from .teammate_duels import TeammateDuelsModel
 
 
 class _ReplayOrAuthGatedStreamMixin:
@@ -120,6 +121,7 @@ async def async_setup_entry(
         "race_lap_count": (F1RaceLapCountSensor, data.get("lap_count_coordinator")),
         "last_race_results": (F1LastRaceSensor, data["last_race_coordinator"]),
         "season_results": (F1SeasonResultsSensor, data["season_results_coordinator"]),
+        "teammate_duels": (F1TeammateDuelsSensor, data["season_results_coordinator"]),
         "sprint_results": (F1SprintResultsSensor, data["sprint_results_coordinator"]),
         "lap_position_progression": (
             F1LapPositionProgressionSensor,
@@ -1077,6 +1079,61 @@ class F1SeasonResultsSensor(F1BaseEntity, SensorEntity):
         return _static_models.SeasonResultsModel.__dict__[
             "extra_state_attributes"
         ].fget(self)
+
+
+class F1TeammateDuelsSensor(F1BaseEntity, SensorEntity):
+    """Count decided race duels and expose each pair's season record."""
+
+    _device_category = "race"
+    _attr_translation_key = "teammate_duels"
+    _attr_icon = "mdi:account-switch"
+    _unrecorded_attributes = frozenset({"pairs", "unpaired"})
+
+    def __init__(self, coordinator, unique_id, entry_id, device_name):
+        super().__init__(coordinator, unique_id, entry_id, device_name)
+        self._model = TeammateDuelsModel(coordinator)
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        manager = self.hass.data.get(const.DOMAIN, {}).get("no_spoiler_manager")
+        if manager is not None:
+            self.async_on_remove(
+                manager.add_listener(lambda _: self.async_write_ha_state())
+            )
+
+        calendar = entry_runtime_registry(self.hass, self._entry_id).get(
+            "race_coordinator"
+        )
+        if calendar is not None:
+            season = self.coordinator.requested_season
+
+            @callback
+            def calendar_changed():
+                nonlocal season
+                current = self.coordinator.requested_season
+                if current != season:
+                    season = current
+                    self.async_write_ha_state()
+
+            self.async_on_remove(calendar.async_add_listener(calendar_changed))
+
+    @property
+    def available(self):
+        manager = self.hass.data.get(const.DOMAIN, {}).get("no_spoiler_manager")
+        return (
+            super().available
+            and manager is not None
+            and not manager.is_active
+            and self._model.state is not None
+        )
+
+    @property
+    def native_value(self):
+        return self._model.state if self.available else None
+
+    @property
+    def extra_state_attributes(self):
+        return self._model.extra_state_attributes if self.available else None
 
 
 class F1SprintResultsSensor(F1BaseEntity, SensorEntity):

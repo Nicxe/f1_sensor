@@ -53,7 +53,7 @@ Use **Add module** to add content, then select the module to edit it. Select fie
 | --- | --- |
 | Planning | Overview, Schedule and Weather. |
 | Session | [Timing](/cards/timing), [Minisectors](/cards/minisectors), Race Control, [Team Radio (experimental)](/cards/team-radio), Tyres, [Pit stops](/cards/pit-stops) and Incidents. |
-| Results | Results, Championship, Season progression and Historical archive. |
+| Results | Results, Teammate duels, Championship, Season progression and Historical archive. |
 | Analysis | Lap history chart, Session timeline, Strategy analysis, Battles and position changes, and Track map. |
 | Watching later | Replay and Replay telemetry. |
 | Officials | FIA documents. |

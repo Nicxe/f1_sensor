@@ -69,7 +69,7 @@ The card combines the following modules in one visual editor. [Choose a focused 
 | --- | --- |
 | Plan a weekend | Overview, Schedule, Weather, Precipitation radar (beta) |
 | Follow a session | [Timing](/cards/timing), [Minisectors](/cards/minisectors), Race Control, [Team Radio (experimental)](/cards/team-radio), Tyres, [Pit stops](/cards/pit-stops), Incidents |
-| Review results | Results, Championship, Historical archive, Season progression |
+| Review results | Results, Teammate duels, Championship, Historical archive, Season progression |
 | Analyse a session | Lap history chart, Session timeline, Strategy analysis, Battles and position changes, Track map |
 | Watch later | Replay, Replay telemetry |
 | Read official material | FIA documents |
@@ -97,6 +97,12 @@ You can export the complete card configuration or a named reusable template as J
 ## Module options and data notes
 
 The focused guides in the finder cover Timing, Minisectors, Team Radio, Pit stops, archive, replay and analysis. Open these notes for the remaining modules.
+
+### Teammate duels module {/* #teammate-duels-module */}
+
+Add **Teammate duels** in the visual editor. Select a driver pairing to see how many Grands Prix each teammate finished ahead in. Open the round details to see the two classifications and which races counted. When a team changes drivers, each pairing has its own score.
+
+The module reads the season's published Grand Prix results when you open it, including when the optional sensor is off. Other cards and sensors share the same results. [Teammate duels sensor and scoring rules](/entities/teammate-duels).
 
 <NativeDetails summary="Read options for planning, results and other modules">
 

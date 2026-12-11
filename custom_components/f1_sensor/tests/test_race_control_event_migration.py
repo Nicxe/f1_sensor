@@ -53,7 +53,7 @@ async def test_legacy_event_automation_survives_upgrade_and_reload(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.version == 4
-    assert entry.minor_version == 5
+    assert entry.minor_version == 6
     assert entry.data["legacy_race_control_events"] is True
     events = []
     received = asyncio.Event()
@@ -225,6 +225,6 @@ async def test_migration_preserves_existing_compatibility_metadata(hass, minor_v
 
     assert await async_migrate_entry(hass, entry)
     assert entry.version == 4
-    assert entry.minor_version == max(minor_version, 5)
+    assert entry.minor_version == max(minor_version, 6)
     assert entry.data["legacy_race_control_events"] is True
     assert entry.options["enable_race_control"] is False

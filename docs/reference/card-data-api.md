@@ -26,6 +26,12 @@ A client on an older backend without `data_api` uses existing entity discovery. 
 
 The command acknowledges the subscription, sends its own initial snapshot for every requested area, then sends changed requested areas. There is no separate initial GET. Unsubscribe using Home Assistant's standard `unsubscribe_events` command. Unknown entries, unsupported areas, unloaded runtime return explicit errors. There is no upgrade-acknowledgement error in the automatic backend.
 
+## Read one teammate pairing
+
+Subscribe to `teammate_duels` for current-season Grand Prix scores. Its summary gives the team, both driver IDs in display order, their wins, counts of decided and excluded rounds, and a revision for each pairing. The optional sensor uses the same summary.
+
+When someone opens a pairing, send `f1_sensor/teammate_duels/details` with the subscribed `entry_id`, integer `season`, `constructor_id`, ordered `driver_ids` and that pairing's `revision`. The response contains the individual races for that pairing. The lookup reads the season results already held by the integration. A different season or an outdated pairing revision returns `changed`. Clear old rows when the summary changes or protection takes effect.
+
 ## Read envelopes
 
 Every snapshot includes `protocol_version`, `entry_id`, `dataset`, `source`, `context`, `generation`, `revision`, `status`, `reason`, `timestamps` and `payload`. `payload` contains processed `state` and `attributes`. Status is `ready`, `stale`, `loading`, `unavailable`, `blocked`, `unsupported` or `closed`.
