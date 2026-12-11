@@ -1318,8 +1318,8 @@
   "legacy.modular.hide": "Nascondi",
   "legacy.modular.hide_blue_flag_messages": "Nascondi i messaggi di bandiera blu",
   "legacy.modular.hide_track_limits_messages": "Nascondi i messaggi sui limiti della pista",
-  "legacy.modular.highlight": "evidenzia",
-  "legacy.modular.highlight_selection": "Evidenzia la selezione",
+  "legacy.modular.highlight": "Momento migliore",
+  "legacy.modular.highlight_selection": "Seleziona il momento migliore",
   "legacy.modular.historical_archive": "Archivio storico",
   "legacy.modular.home_time": "Ora di casa",
   "legacy.modular.horizontal_axis": "Asse orizzontale",
@@ -1950,5 +1950,12 @@
   "legacy.platform.weekend_ready": "Weekend pronto",
   "legacy.platform.wind": "Vento",
   "legacy.platform.year": "Anno",
-  "legacy.platform.yes": "Sì"
+  "legacy.platform.yes": "Sì",
+  "legacy.modular.2026": "2026",
+  "legacy.modular.4": "4",
+  "legacy.modular.4_2": "4:2",
+  "legacy.modular.asc": "asc",
+  "legacy.modular.auto": "automatico",
+  "legacy.modular.f1": "F1",
+  "legacy.modular.hard": "Dura"
 }

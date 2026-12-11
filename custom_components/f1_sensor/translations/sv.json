@@ -41,7 +41,7 @@
           "operation_mode": "Driftläge",
           "replay_file": "Sökväg till replaydumpfil",
           "enable_race_control": "Aktivera F1:s live-API (Race Control/bana/session)",
-          "install_dashboard_cards": "Installera medföljande instrumentpanelskort",
+          "install_dashboard_cards": "Installera F1-sensorns instrumentpanelskort",
           "race_week_start_day": "Första dagen i tävlingsveckan",
           "live_timing_auth_header": "Manuellt alternativ: F1TV-auktoriseringsvärde",
           "start_f1tv_pairing": "Rekommenderat: Anslut F1TV-åtkomst via Token Helper",
@@ -52,7 +52,7 @@
           "operation_mode": "Välj Live för att ansluta till Formula 1 SignalR, eller Utveckling för att spela upp en sparad dumpfil lokalt.",
           "replay_file": "Absolut sökväg till en inspelad SignalR-dumpfil. Krävs endast i utvecklingsläge.",
           "enable_race_control": "Ansluter till Formula 1 Live Timing via SignalR för att ta emot liveuppdateringar. Om det är inaktiverat skapas inte dessa livesensorer.",
-          "install_dashboard_cards": "Registrerar de medföljande F1 Sensor-korten i Home Assistant. Stäng av detta om du bara använder entiteter och automationer. Befintliga F1-instrumentpanelskort slutar fungera när du laddar om webbläsaren.",
+          "install_dashboard_cards": "Registrerar det modulära F1-sensorkortet i Home Assistant. Inaktivera det om du endast använder entiteter och automatiseringar. När du har laddat om webbläsaren kommer instrumentpaneler som använder det modulära kortet inte längre att visa det.",
           "race_week_start_day": "Välj om tävlingsveckan börjar på lördag, söndag eller måndag.",
           "live_timing_auth_header": "Manuellt alternativ om parkoppling med Token Helper inte fungerar. Klistra bara in hela Bearer-tokenen från F1TV Token Helper som en avancerad reservlösning. Lämna tomt för att använda publik livetiming utan reprisläge eller arkivmedia.",
           "start_f1tv_pairing": "Rekommenderat alternativ. Koppla ditt Formula 1-konto för återspelning och arkivdata. Ett gratiskonto räcker för återspelning; ytterligare live-data beror på kontots behörigheter och sessionstillgänglighet. Publik live-timing fungerar utan det.",
@@ -68,7 +68,7 @@
           "operation_mode": "Driftläge",
           "replay_file": "Sökväg till replaydumpfil",
           "enable_race_control": "Aktivera F1:s live-API",
-          "install_dashboard_cards": "Installera medföljande instrumentpanelskort",
+          "install_dashboard_cards": "Installera F1-sensorns instrumentpanelskort",
           "race_week_start_day": "Första dagen i tävlingsveckan",
           "live_timing_auth_header": "Manuellt alternativ: F1TV-auktoriseringsvärde",
           "start_f1tv_pairing": "Rekommenderat: Anslut F1TV via Token Helper",
@@ -79,7 +79,7 @@
           "operation_mode": "Välj Live för att ansluta till Formula 1 SignalR, eller Utveckling för att spela upp en sparad dump lokalt.",
           "replay_file": "Absolut sökväg till en inspelad SignalR-dumpfil. Krävs endast i Utvecklingsläge.",
           "enable_race_control": "Ansluter till Formula 1 Live Timing för att ta emot liveuppdateringar. Om det är inaktiverat skapas inte dessa livesensorer.",
-          "install_dashboard_cards": "Registrerar de medföljande F1 Sensor-korten i Home Assistant. Stäng av detta om du bara använder entiteter och automationer. Befintliga F1-instrumentpanelskort slutar fungera när du laddar om webbläsaren.",
+          "install_dashboard_cards": "Registrerar det modulära F1-sensorkortet i Home Assistant. Inaktivera det om du endast använder entiteter och automatiseringar. När du har laddat om webbläsaren kommer instrumentpaneler som använder det modulära kortet inte längre att visa det.",
           "race_week_start_day": "Välj om tävlingsveckan börjar på lördag, söndag eller måndag.",
           "live_timing_auth_header": "Manuellt alternativ om parkoppling med Token Helper inte fungerar. Klistra bara in en ny fullständig Bearer-token som en avancerad reservlösning. Lämna tomt för att behålla nuvarande värde.",
           "start_f1tv_pairing": "Rekommenderad väg. Koppla ditt Formula 1-konto för uppspelningsläge och arkiverad data. Ett gratiskonto räcker för uppspelning; ytterligare live-data beror på kontobehörigheter och sessionstillgänglighet. Offentlig live-timing fungerar utan det.",
@@ -137,7 +137,7 @@
         "data": {
           "enabled_sensors": "Aktiverade sensorer",
           "enable_race_control": "Aktivera F1:s live-API",
-          "install_dashboard_cards": "Installera medföljande instrumentpanelskort",
+          "install_dashboard_cards": "Installera F1-sensorns instrumentpanelskort",
           "race_week_start_day": "Första dagen i tävlingsveckan",
           "operation_mode": "Driftläge",
           "replay_file": "Sökväg till replaydumpfil",
@@ -145,7 +145,7 @@
         },
         "data_description": {
           "enable_race_control": "Anslut endast till Formula 1 Live Timing när livefunktioner är aktiverade.",
-          "install_dashboard_cards": "Registrerar de medföljande F1 Sensor-korten i Home Assistant. Stäng av detta om du bara använder entiteter och automationer. Befintliga F1-instrumentpanelskort slutar fungera när du laddar om webbläsaren.",
+          "install_dashboard_cards": "Registrerar det modulära F1-sensorkortet i Home Assistant. Inaktivera det om du endast använder entiteter och automatiseringar. När du har laddat om webbläsaren kommer instrumentpaneler som använder det modulära kortet inte längre att visa det.",
           "race_week_start_day": "Välj om tävlingsveckan börjar på lördag, söndag eller måndag.",
           "operation_mode": "Välj Live eller utvecklingsläge med lokal replay-dump.",
           "replay_file": "Absolut sökväg till en replay-dump som endast används i utvecklingsläge.",
@@ -195,7 +195,7 @@
       "title": "F1TV-token för livetiming behöver åtgärdas"
     },
     "stale_live_data_card_resources": {
-      "description": "Home Assistant har fortfarande inaktuella Lovelace-resurser för det gamla fristående F1-kortet ({stale_resource_count} upptäckta). De kan orsaka dubbla kort eller göra att F1-kort fortfarande visas efter att de medföljande instrumentpanelskorten har stängts av. Ta bort det gamla fristående HACS-repot för kortet och dess inaktuella Lovelace-resurser. Starta sedan om Home Assistant eller ladda om Lovelace-resurserna och gör en fullständig omladdning av webbläsaren.",
+      "description": "Home Assistant hittade {stale_resource_count} resurs-poster för instrumentpanelen som pekar på gamla URL:er för F1-kort. Gå igenom resurserna för instrumentpanelen och ta bort de föråldrade posterna. Om du använder de arkiverade korten, följ installationsguiden för arkivet för att hitta deras specifika resurs-URL. Läs in resurserna för instrumentpanelen på nytt och uppdatera din webbläsare.",
       "title": "Resurser för det gamla fristående F1-livedatakortet upptäcktes"
     }
   },
