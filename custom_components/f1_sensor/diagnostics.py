@@ -9,6 +9,7 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
+from .alpha_archive import alpha_archive_diagnostics
 from .auth import (
     AUTH_RUNTIME_STATUS,
     F1TvAuthStatus,
@@ -272,6 +273,9 @@ async def async_get_config_entry_diagnostics(
             with suppress(Exception):
                 jolpica_runtime["cache_entries"] = len(http_cache)
         runtime["jolpica"] = jolpica_runtime
+
+    if alpha_archive := alpha_archive_diagnostics(hass):
+        runtime["alpha_archive"] = alpha_archive
 
     persistent_cache = entry_runtime.get("http_persistent_cache")
     cache_diagnostics = getattr(persistent_cache, "diagnostics", None)

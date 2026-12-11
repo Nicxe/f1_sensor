@@ -348,8 +348,15 @@ export class F1SensorCard extends LitElement {
     }
     if (this.viewingRequest && (this.viewingRequest.entryId !== entry?.entry_id || this.viewingRequest.connection !== this.sourceHass.connection)) this.viewingRequest = null;
     const usable = module => module.enabled && this.moduleVisible(module) && this.moduleSessionState(module).available && module.when.includes(this.moduleSessionState(module).phase);
-    const historyQueries = entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear'
-      ? this.config.modules.filter(module => usable(module) && module.type === 'archive').flatMap(module => season.archivePlan({ ...module, selection: resolveSelection(this.config.context, module, this.groupContext), options: { ...module.options, ...this.choices.get(module.id) } }, entry.entry_id, query => this.history.read(query)).requests) : [];
+    const historyQueries = [], alphaQueries = [];
+    if (entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
+      for (const module of this.config.modules.filter(module => usable(module) && module.type === 'archive')) {
+        const effective = { ...module, selection: resolveSelection(this.config.context, module, this.groupContext), options: { ...module.options, ...this.choices.get(module.id) } };
+        const plan = season.archivePlan(effective, entry.entry_id, query => this.history.read(query));
+        historyQueries.push(...plan.requests.filter(query => !plan.alpha || query !== plan.resultQuery));
+        if (plan.alpha && !this.frozen) alphaQueries.push({ id: module.id, query: plan.resultQuery });
+      }
+    }
     if (entry && !this.frozen && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
       for (const module of this.config.modules) {
         if (module.type !== 'teammate_duels' || !usable(module)) continue;
@@ -360,7 +367,7 @@ export class F1SensorCard extends LitElement {
         if (query) historyQueries.push(query);
       }
     }
-    this.history.sync(this.sourceHass, historyQueries);
+    this.pendingHistoryQueries = { historyQueries, alphaQueries };
     const replay = data.replayModel(this.sourceHass, entry);
     const telemetryContext = replay.loaded && entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear' ? JSON.stringify([entry.entry_id, replay.sessionId]) : '';
     if (telemetryContext !== this.telemetryContext) { this.telemetryRequests.clear(); this.telemetryContext = telemetryContext; }
@@ -416,6 +423,17 @@ export class F1SensorCard extends LitElement {
     }
   }
   updated(changed) {
+    if (this.pendingHistoryQueries) {
+      const { historyQueries, alphaQueries } = this.pendingHistoryQueries;
+      this.pendingHistoryQueries = null;
+      // The active tab is determined during render. Hidden tabs can load their
+      // classic catalog, but must wait to request an Alpha classification.
+      for (const { id, query } of alphaQueries) {
+        const node = this.moduleNodes.get(id);
+        if (node?.isConnected && !node.hidden) historyQueries.push(query);
+      }
+      this.history.sync(this.sourceHass, historyQueries);
+    }
     this.syncUserStyles();
     this.syncCardSize();
     if (changed.has('layout')) this.updateCardSize();
@@ -1133,8 +1151,12 @@ export class F1SensorCard extends LitElement {
           event.stopPropagation();
           if (!this.config.modules.some(item => item.id === event.detail.module)) return;
           const saved = this.config.modules.find(item => item.id === event.detail.module);
-          if (saved.type === 'archive' && event.detail.key === 'retry') {
-            if (!this.modelPreview && !this.preview && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') this.history.retry(season.archivePlan({ ...saved, options: { ...saved.options, ...this.choices.get(saved.id) } }, this.entry.entry_id, query => this.history.read(query)).requests);
+          if (saved.type === 'archive' && ['retry', 'recheck'].includes(event.detail.key)) {
+            const archive = node.model;
+            if (archive?.requests && !this.modelPreview && !this.preview && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
+              if (event.detail.key === 'retry') this.history.retry(archive.requests);
+              else if (!this.frozen && archive.alpha && archive.resultQuery && !archive.alphaIdentityConflict) this.history.retry([archive.resultQuery], { recheck: true });
+            }
             return;
           }
           const reset = saved.type !== 'archive' ? {} : event.detail.key === 'year' ? { round: '', session_key: '', selected: [] } : event.detail.key === 'round' ? { session_key: '', selected: [] } : event.detail.key === 'session_key' ? { selected: [] } : {};
