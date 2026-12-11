@@ -400,6 +400,30 @@ class CardDataStore:
         self._hydrate(key, model)
         return model
 
+    def teammate_duel_details(self, season, constructor_id, driver_ids, revision):
+        """Read one pair from the loaded season without acquiring or refreshing a source."""
+        manager = self.hass.data.get(DOMAIN, {}).get("no_spoiler_manager")
+        if (
+            "teammate_duels" not in self.allowed
+            or self.closed
+            or manager is None
+            or manager.is_active
+        ):
+            return "blocked", None
+        coordinator = self.data.get("season_results_coordinator")
+        if (
+            not self._listeners.get("teammate_duels")
+            or coordinator is None
+            or coordinator.data is None
+            or not coordinator.last_update_success
+        ):
+            return "unavailable", None
+        model = self._model_for("teammate_duels", coordinator)
+        details = model.pair_details(season, constructor_id, driver_ids)
+        if details is None or details["revision"] != revision:
+            return "changed", None
+        return "ready", details
+
     def _snapshot(self, key: str) -> dict[str, Any]:
         """Retain an owned envelope internally; copy it before calling consumers."""
         context_token = self._check_context()
@@ -434,6 +458,8 @@ class CardDataStore:
             coordinator = self.data.get(coordinator_key)
             if coordinator is None:
                 status, reason = "unavailable", "source_not_loaded"
+            elif key == "teammate_duels" and not coordinator.last_update_success:
+                status, reason = "unavailable", "source_update_failed"
             elif coordinator.data is None:
                 status, reason = "loading", "waiting_for_data"
             elif (
@@ -477,6 +503,8 @@ class CardDataStore:
                     )
                 if key in LIVE_PRODUCTS and not model.available:
                     status, reason, payload = "unavailable", "source_inactive", None
+                elif key == "teammate_duels" and projection.value is None:
+                    status, reason, payload = "unavailable", "waiting_for_data", None
                 elif not getattr(coordinator, "last_update_success", True):
                     status, reason = "stale", "source_update_failed"
         if key == "starting_grid":

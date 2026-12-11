@@ -228,6 +228,9 @@
       "season_results": {
         "name": "Season results"
       },
+      "teammate_duels": {
+        "name": "Teammate duels"
+      },
       "sprint_results": {
         "name": "Sprint results"
       },

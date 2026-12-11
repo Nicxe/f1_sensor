@@ -116,6 +116,39 @@ function predictions(hass, entry, teams) {
     : session.active && /^(race|sprint)$/i.test(session.name ?? '');
   return { source: selected, active, status, rows: active && selected.status === 'available' && (status === null || status === 'ready') ? rows : [] };
 }
+// The summary contains one revision per exact pairing. Never reuse a round list
+// from another season, constructor, lineup or revision, even if the score ties.
+export function teammateDuelModel(hass, entry, module, { preview = false, retained = false, expandedPair = null } = {}) {
+  const selected = source(hass, entry, 'teammate_duels'), attrs = selected.attributes;
+  const season = Number.isInteger(attrs.season) ? attrs.season : null;
+  const pairs = records(attrs.pairs).filter(pair => text(pair.constructor_id) && Array.isArray(pair.drivers)
+    && pair.drivers.length === 2 && pair.drivers.every(driver => text(driver?.id))).map(pair => ({
+    ...pair, id: [pair.constructor_id, ...pair.drivers.map(driver => driver.id)].map(encodeURIComponent).join('/'),
+    label: [pair.constructor_name || pair.constructor_id, pair.drivers.map(driver => driver.name || driver.code || driver.id).join(' / ')].join(' · '),
+  }));
+  const pair = module.options.pair ? pairs.find(item => item.id === module.options.pair) : pairs[0];
+  const selection = pair && season ? JSON.stringify([entry.entry_id, season, pair.id]) : null;
+  const eligible = Boolean(selection && pair.revision && !retained && hass?.connection?.connected !== false
+    && (preview || selected.transport === 'direct' && selected.data_status === 'ready'));
+  const expanded = Boolean(selection && selection === expandedPair && module.fields.includes('duel_rounds'));
+  const query = expanded && eligible ? {
+    type: 'f1_sensor/teammate_duels/details', entry_id: entry.entry_id, season, constructor_id: pair.constructor_id,
+    driver_ids: pair.drivers.map(driver => driver.id), revision: pair.revision,
+  } : null;
+  return { source: selected, context: { season }, pairs, pair, selection, eligible, expanded, query,
+    roundCount: attrs.round_count, unpairedCount: records(attrs.unpaired).filter(item => !pair || item.constructor_id === pair.constructor_id).length };
+}
+
+export function teammateDuelRounds(query, state) {
+  if (!query || !state) return { status: 'unavailable' };
+  if (state.status === 'loading' || state.status === 'refreshing') return { status: 'loading' };
+  const payload = state.status === 'ready' && state.data?.payload;
+  if (!payload || payload.season !== query.season || payload.constructor_id !== query.constructor_id
+    || payload.revision !== query.revision || !Array.isArray(payload.driver_ids) || payload.driver_ids.length !== 2
+    || !payload.driver_ids.every((id, index) => id === query.driver_ids[index]) || !Array.isArray(payload.results)) return { status: 'unavailable' };
+  return { status: 'ready', results: payload.results };
+}
+
 export function standingsModel(hass, entry, module, focus = {}) {
   const teams = module.options.competitors === 'teams';
   const selected = source(hass, entry, teams ? 'constructor_standings' : 'driver_standings');

@@ -1722,6 +1722,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
         data.pop("install_legacy_cards", None)
         options.pop("install_legacy_cards", None)
         changed = True
+    if entry.version < 4 or entry.minor_version < 6:
+        disabled = set(
+            options.get("disabled_sensors", data.get("disabled_sensors")) or []
+        )
+        options["disabled_sensors"] = sorted(disabled | {"teammate_duels"})
+        changed = True
     if changed or entry.version != 4:
         hass.config_entries.async_update_entry(
             entry,
@@ -1729,7 +1735,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
             options=options,
             unique_id=unique_id,
             version=4,
-            minor_version=max(entry.minor_version, 5) if entry.version == 4 else 5,
+            minor_version=max(entry.minor_version, 6) if entry.version == 4 else 6,
         )
     return True
 
@@ -2043,6 +2049,18 @@ async def _async_setup_entry(
             )
             if key in SUPPORTED_SENSOR_KEYS and key not in selected:
                 registry.async_remove(entity.entity_id)
+    elif "teammate_duels" in (entry.options.get("disabled_sensors") or ()):
+        # Entries without an exposure allowlist also need to retire the optional
+        # duel entity after deselection, including a user-renamed entity ID.
+        registry = er.async_get(hass)
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_teammate_duels"
+        )
+        if (
+            entity_id
+            and registry.async_get(entity_id).config_entry_id == entry.entry_id
+        ):
+            registry.async_remove(entity_id)
     # Dev-only: periodically report how many Jolpica requests actually hit the network.
     _ensure_jolpica_stats_reporting(hass)
     settings = effective_entry_settings(entry)
@@ -2075,6 +2093,7 @@ async def _async_setup_entry(
             "driver_points_progression",
             "constructor_points_progression",
             "season_results",
+            "teammate_duels",
             "sprint_results",
             "lap_position_progression",
             "calendar",
@@ -2092,6 +2111,7 @@ async def _async_setup_entry(
         k in enabled
         for k in (
             "season_results",
+            "teammate_duels",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -10077,6 +10097,11 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
             return None
         return None
 
+    @property
+    def requested_season(self) -> str | None:
+        """Season selected by the shared calendar when it is available."""
+        return self._extract_season(getattr(self._season_source, "data", None))
+
     def _effective_base_url(self) -> str:
         """Prefer a season-scoped URL (/f1/<year>/...) over /f1/current/... when possible.
 
@@ -10084,12 +10109,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         same URL, but the "meaning" changes.
         """
         base = str(self._base_url)
-        src = (
-            getattr(self._season_source, "data", None)
-            if self._season_source is not None
-            else None
-        )
-        season = self._extract_season(src)
+        season = self.requested_season
         if not season:
             return base
         # Only rewrite known /current/ Ergast paths.

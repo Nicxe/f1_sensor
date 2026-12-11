@@ -9,7 +9,7 @@ const { telemetryPlan, telemetryModel } = await load('./telemetry-data.js');
 const { replayModel } = await load('./data.js');
 const { cardAccent, PALETTES, SIGNALS } = await load('./semantics.js');
 let telemetryLoading;
-const { resultChoices, resultsModel, standingsModel, progressionModel, archiveModel, archivePlan } = await load('./season-data.js');
+const { teammateDuelModel, resultChoices, resultsModel, standingsModel, progressionModel, archiveModel, archivePlan } = await load('./season-data.js');
 
 export class F1SensorCardEditor extends LitElement {
   static properties = { hass: { attribute: false }, config: { state: true }, selected: { state: true }, error: { state: true }, pendingPreset: { state: true }, entries: { state: true }, transfer: { state: true }, templateName: { state: true }, pendingTemplate: { state: true }, templateEntry: { state: true }, arranging: { state: true } };
@@ -73,12 +73,12 @@ export class F1SensorCardEditor extends LitElement {
     textarea { min-height:130px; font-family:monospace; font-size:.85em; }
     @media(forced-colors:active) { .scope-panel,.selected-module,.module-row[data-selected=true] { border-color:CanvasText; } .scope-badge,.module-number { border-color:CanvasText; color:CanvasText; } }
   `];
-  constructor() { super(); this.archive = new HistoryResources(() => this.requestUpdate()); this.telemetry = new HistoryResources(() => this.requestUpdate()); this.history = []; this.entries = []; this.selected = ''; this.error = ''; this.pendingPreset = ''; this.transfer = ''; this.templateName = ''; this.pendingTemplate = null; this.templateEntry = ''; }
+  constructor() { super(); this.editorSources = new Map(); this.archive = new HistoryResources(() => this.requestUpdate()); this.telemetry = new HistoryResources(() => this.requestUpdate()); this.history = []; this.entries = []; this.selected = ''; this.error = ''; this.pendingPreset = ''; this.transfer = ''; this.templateName = ''; this.pendingTemplate = null; this.templateEntry = ''; }
   setConfig(value) { this.config = configAPI.normalizeConfig(value); if (!this.selected || !this.config.modules.some(module => module.id === this.selected)) this.selected = this.config.modules[0]?.id ?? ''; }
   get language() { return this.hass?.locale?.language ?? this.hass?.language ?? 'en'; }
   w(source, replacements = {}) { return words(this.language, source, replacements); }
   connectedCallback() { super.connectedCallback(); this.requestUpdate(); }
-  disconnectedCallback() { super.disconnectedCallback(); this.archive.close(); this.telemetry.close(); this.stopEntries?.(); this.stopEntries = null; this.connection = null; this.stopTraceRoster?.(); this.stopTraceRoster = null; this.traceRoster = null; this.traceRosterEntry = null; }
+  disconnectedCallback() { super.disconnectedCallback(); this.archive.close(); this.telemetry.close(); this.stopEntries?.(); this.stopEntries = null; this.connection = null; this.syncEditorSource(null, null); }
   willUpdate() {
     if (this.isConnected && this.hass?.connection && this.connection !== this.hass.connection) {
       this.stopEntries?.(); this.connection = this.hass.connection;
@@ -86,24 +86,40 @@ export class F1SensorCardEditor extends LitElement {
     }
     const entry = this.config?.f1_entry_id ? this.entries.find(item => item.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
     const module = this.config?.modules.find(item => item.id === this.selected);
-    this.syncTraceRoster(entry, module);
+    this.syncEditorSource(entry, module);
     this.telemetry.sync(this.hass, this.isConnected && entry && module?.type === 'telemetry' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? telemetryPlan(module, entry, replayModel(this.hass, entry), query => this.telemetry.read(query)).requests : []);
     this.archive.sync(this.hass, this.isConnected && entry && module?.type === 'archive' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? archivePlan(module, entry.entry_id, query => this.archive.read(query)).requests : []);
   }
-  syncTraceRoster(entry, module) {
-    const wanted = this.isConnected && this.hass?.connection && module?.type === 'lap_chart'
-      && module.options.metric === 'cumulative_lap_delta' && entry?.data_api?.enabled?.includes('driver_list');
-    if (!wanted || this.traceRosterEntry !== entry?.entry_id || this.traceRosterConnection !== this.hass?.connection) {
-      this.stopTraceRoster?.(); this.stopTraceRoster = null; this.traceRoster = null;
-      this.traceRosterEntry = null; this.traceRosterConnection = null;
+  editorDataEntry(entry) {
+    if (!entry) return null;
+    const cardData = { ...entry.card_data };
+    for (const [key, resource] of this.editorSources) {
+      if (resource.entryId === entry.entry_id && resource.connection === this.hass?.connection) cardData[key] = resource.state;
     }
-    if (wanted && !this.stopTraceRoster) {
-      this.traceRosterEntry = entry.entry_id; this.traceRosterConnection = this.hass.connection;
-      this.stopTraceRoster = watchCardData(this.hass, entry.entry_id, 'driver_list', state => { this.traceRoster = state; this.requestUpdate(); });
+    return { ...entry, card_data: cardData };
+  }
+  syncEditorSource(entry, module) {
+    const wanted = new Set();
+    if (this.isConnected && this.hass?.connection && entry) {
+      if (module?.type === 'teammate_duels') {
+        wanted.add('session_context');
+        if (spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') wanted.add('teammate_duels');
+      }
+      if (module?.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta') wanted.add('driver_list');
+    }
+    for (const [key, resource] of this.editorSources) {
+      if (wanted.has(key) && entry.data_api?.enabled?.includes(key) && resource.entryId === entry.entry_id && resource.connection === this.hass.connection) continue;
+      resource.stop?.(); this.editorSources.delete(key);
+    }
+    for (const key of wanted) {
+      if (!entry.data_api?.enabled?.includes(key) || this.editorSources.has(key)) continue;
+      const resource = { entryId: entry.entry_id, connection: this.hass.connection };
+      this.editorSources.set(key, resource);
+      resource.stop = watchCardData(this.hass, entry.entry_id, key, state => { resource.state = state; this.requestUpdate(); });
     }
   }
   traceDriverChoices(entry) {
-    const selected = entry ? { ...entry, card_data: { ...entry.card_data, driver_list: this.traceRoster } } : null;
+    const selected = this.editorDataEntry(entry);
     const drivers = array(source(this.hass, selected, 'driver_list').attributes?.drivers);
     const choices = new Map();
     for (const driver of drivers) {
@@ -474,6 +490,14 @@ export class F1SensorCardEditor extends LitElement {
           const choices = model.allRounds.map(item => [String(item.id), `${item.id} · ${item.race_name ?? ''}`]);
           if (value && !choices.some(([id]) => id === value)) choices.push([value, `${value} · ${this.w('modular.saved_selection')}`]);
           return this.select(title, value, [['', this.w('modular.all_available_rounds')], ...choices], value => this.setOption(key, value));
+        }
+        if (module.type === 'teammate_duels' && key === 'pair') {
+          const entry = this.config.f1_entry_id ? this.entries.find(item => item.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
+          const selected = this.editorDataEntry(entry);
+          const clear = spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
+          const choices = clear ? teammateDuelModel(this.hass, selected, module).pairs.map(pair => [pair.id, pair.label]) : [];
+          if (value && !choices.some(([id]) => id === value)) choices.push([value, this.w('modular.saved_selection_unavailable')]);
+          return this.select(title, value, [['', this.w('modular.duel_first_pair')], ...choices], value => this.setOption(key, value));
         }
         if (option.type === 'source_choice') {
           if (!['race_results', 'sprint_results'].includes(module.options.content)) return '';

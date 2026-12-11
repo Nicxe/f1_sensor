@@ -67,6 +67,7 @@ SENSOR_OPTIONS = {
     "weather": "Weather",
     "last_race_results": "Last race results",
     "season_results": "Season results",
+    "teammate_duels": "Teammate duels",
     "sprint_results": "Sprint results",
     "lap_position_progression": "Lap position progression",
     "driver_points_progression": "Driver points progression",
@@ -124,7 +125,7 @@ def _normalize_auth_header(value: object) -> str:
 
 class F1FlowHandler(SensorSelectionFlow, config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 4
-    MINOR_VERSION = 5
+    MINOR_VERSION = 6
     _pending_f1tv_setup_data: dict | None = None
     _pending_f1tv_setup_options: dict | None = None
     _completed_f1tv_pairing_session_id: str | None = None

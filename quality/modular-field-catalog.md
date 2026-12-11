@@ -2,7 +2,7 @@
 
 This catalog is generated from the delivered module registry. It records the source path, data capability, supported modes and sessions, identity boundary, time provenance, freshness rule, unit and presentation for every field in every content-dependent module variant.
 
-Configuration version: 3. Modules: 23. Base field IDs: 156. Resolved sources: 34.
+Configuration version: 3. Modules: 24. Base field IDs: 158. Resolved sources: 35.
 
 A source path describes the contract consumed by the card; it is not a promise that the value is available in every session. `identity` lists the values that must still describe the same observation before fields may be combined. `timestamps` distinguishes source time, receipt time, entity update time and display snapshot time where the source supplies them.
 
@@ -435,6 +435,15 @@ Declared sources: `driver_list`, `team_radio`.
 | `radio_audio` — Audio clip | `team_radio` → `radio_audio` | Capability: extended_timing; modes: live, replay; sessions: practice, qualifying, sprint_qualifying, sprint, race; freshness: source; spoiler-protected | Identity: entry, session, clip; generation: session; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: audio; radio |
 | `radio_transcript` — Transcript | `team_radio` → `radio_transcript` | Capability: extended_timing; modes: live, replay; sessions: practice, qualifying, sprint_qualifying, sprint, race; freshness: source; spoiler-protected | Identity: entry, session, clip; generation: session; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: dialogue; radio |
 | `radio_time` — Message time | `team_radio` → `radio_time` | Capability: extended_timing; modes: live, replay; sessions: practice, qualifying, sprint_qualifying, sprint, race; freshness: source; spoiler-protected | Identity: entry, session, clip; generation: session; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: datetime; radio |
+
+## Teammate duels (`teammate_duels`)
+
+Declared sources: `teammate_duels`.
+
+| Field | Source and path | Coverage | Identity and time | Presentation |
+| --- | --- | --- | --- | --- |
+| `duel_score` — Head-to-head score | `teammate_duels` → `pairs[].wins + pairs[].counted + pairs[].excluded` | Capability: public; modes: results; sessions: all; freshness: source; spoiler-protected | Identity: entry, season, constructor, drivers; generation: season; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: score; summary |
+| `duel_rounds` — Round details | `teammate_duels` → `teammate_duels/details.results[]` | Capability: public; modes: results; sessions: all; freshness: source; spoiler-protected | Identity: entry, season, constructor, drivers, round; generation: season; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: table; detail |
 
 ## Replay telemetry (`telemetry`)
 
