@@ -84,7 +84,7 @@ async def _ws_get_history_results(
     await _send_async_result(
         connection,
         msg,
-        runtime.history.service.async_get_session_results(
+        runtime.history.service.async_get_archive_results(
             year=msg["year"],
             session_key=msg["session_key"],
             round_number=msg["round"],

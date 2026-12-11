@@ -178,9 +178,11 @@ export class F1SensorCardEditor extends LitElement {
     }
     this.setModule(key, selected);
   }
-  fieldName(module, id) {
-    return module.type === 'timing' && id === 'position'
-      ? this.w('modular.timing_position_column') : label(fieldDefinition(module, id), this.language) || id;
+  fieldName(module, id, archiveSessionKind) {
+    if (module.type === 'timing' && id === 'position') return this.w('modular.timing_position_column');
+    const field = fieldDefinition(module, id);
+    if (archiveSessionKind === 'sprint_qualifying' && /^q[123]_time$/.test(id)) return label({ ...field, label: field.label.replace('Q', 'SQ') }, this.language);
+    return label(field, this.language) || id;
   }
   setOption(key, value) {
     this.updateConfig(config => {
@@ -398,7 +400,7 @@ export class F1SensorCardEditor extends LitElement {
       </details>
       ${['timing', 'archive'].includes(module.type) && module.options.profile !== 'custom' && (module.type !== 'archive' || module.options.content === 'classification') ? html`<p class="muted">${this.w('modular.this_profile_chooses_the_columns_changing_a_checkbox_or_order_switches_to_custom_columns')}</p>` : ''}
       <details open><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
-        ${this.check(this.fieldName(module, id), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
+        ${this.check(this.fieldName(module, id, archiveState?.sessionKind), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
         ${module.fields.includes(id) && !tyreHistory ? html`<button aria-label=${`${this.w('modular.move_up')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === 0} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]]; this.setModule('fields', fields); }}>↑</button><button aria-label=${`${this.w('modular.move_down')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === module.fields.length - 1} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]]; this.setModule('fields', fields); }}>↓</button>` : ''}
         ${!available.includes(id) ? html`<small class="muted">${this.w('modular.saved_not_used_by_this_view')}</small>` : ''}
       </div>`)}</details>

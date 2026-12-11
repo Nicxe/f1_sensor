@@ -282,13 +282,15 @@ export function archivePlan(module, entryId, read, now = Date.now()) {
   const requestedSession = pinned?.session_key ?? options.session_key;
   const session = requestedSession ? sessions.find(item => key(item.session_key) === requestedSession) ?? null
     : latestArchiveSession(sessions.filter(eligible), meeting?.circuit_timezone, now);
-  const requests = [catalogQuery], unsupported = Boolean(session && !eligible(session));
+  const alpha = Boolean(module.enabled && requestedSession && options.content === 'classification'
+    && ['practice', 'sprint_qualifying'].includes(session?.kind) && session.coverage?.results === 'on_demand');
+  const requests = [catalogQuery], unsupported = Boolean(session && !eligible(session) && !alpha);
   let resultQuery = null, lapQuery = null;
   if (session && !unsupported) {
     resultQuery = { type: 'f1_sensor/history/results', entry_id: entryId, year, round: Number(meeting.round), session_type: session.kind, session_key: session.session_key }; requests.push(resultQuery);
     if (options.content !== 'classification') { lapQuery = { type: 'f1_sensor/history/laps', entry_id: entryId, year, round: Number(meeting.round), session_type: session.kind }; requests.push(lapQuery); }
   }
-  return { year, meeting, session, meetings, sessions, requests, catalogState, resultQuery, lapQuery, unsupported,
+  return { year, meeting, session, meetings, sessions, requests, catalogState, resultQuery, lapQuery, unsupported, alpha,
     requestedRound: pinned?.meeting_key ?? options.round, requestedSession: pinned?.session_key ?? options.session_key };
 }
 
@@ -298,7 +300,13 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
   const loading = states.some(state => ['loading', 'refreshing'].includes(state.status));
   const resultState = resultQuery ? read(resultQuery) : null, lapState = lapQuery ? read(lapQuery) : null;
   const ready = state => state?.status === 'ready' && !state.data?.failed ? state.data?.payload : null;
-  const result = ready(resultState), laps = ready(lapState);
+  const candidate = plan.alpha && resultState?.status === 'refreshing' ? resultState.data?.payload : ready(resultState);
+  const alphaIdentityConflict = Boolean(plan.alpha && candidate && (
+    candidate.coverage?.source !== 'jolpica_alpha' || candidate.year !== plan.year
+    || candidate.round !== Number(meeting.round) || candidate.session_key !== session.session_key
+    || candidate.session_type !== session.kind
+  ));
+  const result = alphaIdentityConflict ? null : candidate, laps = ready(lapState);
   const results = records(result?.results), seenDrivers = new Set(), sharedDrivers = new Set();
   for (const item of results) {
     const id = text(item.driver_id);
@@ -313,6 +321,7 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
     const id = sharedCar ? JSON.stringify([stableId, key(item.driver_number)]) : stableId;
     return { id: id ?? `unidentified:${index}`, stableId, sharedCar, number: key(item.driver_number), driver: text(item.driver_acronym) ?? name ?? stableId ?? '—', name: name ?? stableId ?? '—',
       team: text(item.constructor_name), team_id: text(item.constructor_id), result_position: position, grid_position: Number.isInteger(grid) && grid >= 0 ? grid : null,
+      ...(plan.alpha ? { position_text: text(item.position_text), is_classified: typeof item.is_classified === 'boolean' ? item.is_classified : null } : {}),
       position_change: positionChange(position, grid), laps: number(item.laps), points: number(item.points), result_time: text(item.duration), result_status: text(item.status_detail) ?? text(item.status),
       best_lap: seconds(item.fastest_lap_time), best_lap_number: positiveInteger(item.fastest_lap_number), fastest_lap_rank: positiveInteger(item.fastest_lap_rank),
       q1_time: seconds(item.q1), q2_time: seconds(item.q2), q3_time: seconds(item.q3), history: [] };
@@ -335,11 +344,19 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
     const lap = lapByDriver.get(item.id)?.get(Number(round.id)), value = options.content === 'lap_position' ? positiveInteger(lap?.position) <= 100 ? positiveInteger(lap?.position) : null : seconds(lap?.lap_duration);
     return { round: round.id, value };
   }) }));
-  const resultUnsupported = result?.coverage?.results === 'not_available';
+  const resultUnsupported = !plan.alpha && result?.coverage?.results === 'not_available';
+  let fields = module.fields;
+  if (options.content === 'classification' && options.profile === 'auto') {
+    if (session?.kind === 'qualifying') fields = ['result_position', 'driver', 'team', 'q1_time', 'q2_time', 'q3_time'];
+    else if (plan.alpha && session.kind === 'sprint_qualifying') fields = ['result_position', 'driver', 'q1_time', 'q2_time', 'q3_time', 'team'];
+    else if (plan.alpha) fields = ['result_position', 'driver', 'best_lap', 'team', 'laps'];
+    else fields = defaultFields(module);
+  }
   return { ...plan, ...selectRows(filteredRows, { ...module, driver: '', team: '' }), filtered: selectedIds.length > 0, allRows: rows, allSeries, series, rounds, axisKind: 'lap', metric: options.content,
-    error, disconnected, loading, invalidRange, unsupported: plan.unsupported || resultUnsupported,
-    context: meeting && session ? { season: plan.year, round: meeting.round, meetingKey: key(meeting.meeting_key), session: session.name, sessionKey: key(session.session_key), source: 'jolpica', updated: (lapState ?? resultState)?.received_at, updatedKind: 'received' } : null,
-    fields: options.content === 'classification' && options.profile === 'auto' ? session?.kind === 'qualifying' ? ['result_position', 'driver', 'team', 'q1_time', 'q2_time', 'q3_time'] : defaultFields(module) : module.fields,
+    error, disconnected, loading, invalidRange, unsupported: plan.unsupported || resultUnsupported, fields,
+    sessionKind: session?.kind,
+    alphaIdentityConflict, alphaFetchedAt: result?.fetched_at, alphaRetryAt: result?.retry_at,
+    context: meeting && session ? { season: plan.year, round: meeting.round, meetingKey: key(meeting.meeting_key), session: session.name, sessionKey: key(session.session_key), source: plan.alpha ? 'jolpica_alpha' : 'jolpica', updated: plan.alpha ? result?.fetched_at : (lapState ?? resultState)?.received_at, updatedKind: 'received' } : null,
     resultCoverage: result?.coverage, lapCoverage: laps?.coverage, attribution: text(result?.attribution) ?? text(laps?.attribution) ?? 'Data provided by Jolpica (jolpi.ca)',
     invalidIdentity: Boolean(laps && !validLaps.length && records(laps.laps).length),
   };

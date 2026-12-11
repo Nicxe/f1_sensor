@@ -156,6 +156,22 @@ Automatic backends advertise `race_control_event: "f1_sensor_race_control_data"`
 
 Map, analysis, minisectors, archive and telemetry retain their specialized APIs. Race Control log reads and the `clear_race_control_log` action accept `entry_id` for sensor-free use, or the existing `entity_id`. Supply one address.
 
+### Archive practice and sprint qualifying
+
+The `f1_sensor/history/catalog` response identifies practice and sprint qualifying sessions with a verified schedule by setting `coverage.results` to `on_demand`. An archive client requests a selected classification through `f1_sensor/history/results` with its exact `year`, `round`, `session_key` and `session_type` from the catalog. Pass `entry_id` to address the chosen integration installation. Practice keys distinguish FP1, FP2 and FP3. Sprint qualifying uses `sprint_qualifying`, including historical sprint shootout sessions.
+
+For Jolpica's alpha results, `coverage.provider` is `jolpica` and `coverage.source` is `jolpica_alpha`. The result includes the selection identity, classification rows, attribution and these additional fields.
+
+| Field | Meaning |
+| --- | --- |
+| `coverage.results` | `available` for a classification, `no_data` for a valid empty classification, `not_yet_available` before the lookup window, `not_available` for an unverified or cancelled session, or `provider_unavailable` for a failed lookup. |
+| `coverage.stale` | A saved table is shown after an unsuccessful recheck. |
+| `coverage.reason` | Optional reason for an unavailable result or stale table. |
+| `fetched_at` | UTC ISO 8601 retrieval time for the response data, or `null`. |
+| `retry_at` | Earliest UTC ISO 8601 time for another check, or `null`. It applies to explicit refreshes. |
+
+The integration verifies the selection against the Ergast session catalog. If the catalog is unavailable, the lookup reports a provider error. The lookup window opens at midnight after the session's scheduled date in the circuit's timezone. Lookups run on request and use a shared cache. Preserve missing fields when rendering a classification.
+
 ## Upgrade metadata
 
 Config-entry schema 4.4 preserves sensor configuration and does not require an upgrade choice. `card_data_notice_version` in entry data records that one-time information was shown. It never controls operation. New installations start with this information already acknowledged.

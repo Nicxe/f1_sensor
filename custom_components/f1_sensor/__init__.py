@@ -214,7 +214,11 @@ from .runtime import (
     entry_value,
     track_sensor_demand,
 )
-from .schedule_laps import add_scheduled_laps, validate_session_page
+from .schedule_laps import (
+    add_scheduled_laps,
+    scheduled_laps_query_url,
+    validate_session_page,
+)
 from .session_rain_risk import SessionRainRiskCoordinator
 from .signalr import (
     AUTH_GATED_LIVE_STREAMS,
@@ -9346,10 +9350,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
         if any(isinstance(race, dict) and race.get("Sprint") for race in races):
             session_types.append("SR")
         for kind in session_types:
-            url = (
-                "https://api.jolpi.ca/f1/alpha/core/sessions/"
-                f"?year={season}&session_type={kind}"
-            )
+            url = scheduled_laps_query_url(season, kind)
             try:
                 page = await fetch_json(
                     self.hass,

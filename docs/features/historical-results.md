@@ -20,7 +20,7 @@ Update F1 Sensor and reload the dashboard. You need a working F1 Sensor installa
 
 | Archive view | What it shows |
 | --- | --- |
-| **Classification** | Race, Sprint or qualifying results where published |
+| **Classification** | Published race, sprint, qualifying, practice and sprint qualifying results |
 | **Lap time** | Recorded lap-time history for selected drivers |
 | **Lap position** | Recorded position by lap for selected drivers |
 
@@ -37,6 +37,12 @@ Automatic selection uses published start times. When a session has only a date, 
 If the session selector is hidden and automatic selection cannot determine the session, **Choose a recorded session** opens it temporarily. This does not change your saved card settings. Explicitly cancelled sessions are excluded from automatic selection, but you can still select them manually to inspect any available records.
 
 Published classifications can be corrected later. Refreshing the archive can retrieve those corrections; an empty response is not proof of a final result.
+
+### Practice and sprint qualifying
+
+In **Classification**, choose **Practice 1**, **Practice 2**, **Practice 3** or **Sprint qualifying**. You can also pin the module to one of these sessions. Practice shows the published position, driver, team, best lap and laps completed. Sprint qualifying shows position, driver, team and published SQ1–SQ3 times. A result row can have empty timing fields.
+
+The archive needs a published start time and the circuit's timezone to check these sessions. It first checks a selected session from the day after its scheduled date at the circuit. Jolpica's publication timing and historical coverage vary. If a check fails after the archive previously retrieved a table, the card can show the saved results with their retrieval time. Use **Check for updated results** when the card shows that another check is available. See [Jolpica's experimental results API](https://github.com/jolpica/jolpica-f1/discussions/319) and the [Jolpica data terms](https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md).
 
 ## Open the archive first
 
