@@ -1810,6 +1810,107 @@ test('archive discards late sessions, retries manually, and clears requests and 
   await expect(page.getByRole('button', { name: /Historical round 1/ })).toHaveCount(0);
 });
 
+test('Alpha archive reads only a visible selected session and presents practice and sprint qualifying on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 350, height: 900 });
+  await page.evaluate(() => {
+    window.mountModular({ config: { layout: 'tabs', modules: [{ type: 'overview' }, { type: 'archive', options: {
+      year: 2024, round: '1', session_key: 'demo:2024:1:practice',
+    } }] } });
+    const card = window.fixtureCard, demo = window.fixtureDemo;
+    const connection = new EventTarget(); connection.connected = true;
+    connection.subscribeEvents = async () => () => {};
+    connection.subscribeMessage = async () => () => {};
+    window.alphaArchiveQueries = [];
+    window.alphaArchiveStale = false;
+    card.previewData = null;
+    card.hass = { ...demo.hass, connection, callWS: async query => {
+      if (query.type === 'f1_sensor/entities') return demo.preview.entries;
+      if (query.type === 'f1_sensor/history/catalog') {
+        const payload = demo.preview.history(query).data.payload;
+        const sessions = payload.meetings[0].sessions;
+        sessions[0].coverage = { results: 'on_demand' };
+        sessions.push({ session_key: 'demo:2024:1:sq', name: 'Sprint Qualifying', kind: 'sprint_qualifying', coverage: { results: 'on_demand' } });
+        return payload;
+      }
+      if (query.type === 'f1_sensor/history/results' && ['practice', 'sprint_qualifying'].includes(query.session_type)) {
+        window.alphaArchiveQueries.push(query);
+        const practice = query.session_type === 'practice', stale = practice && window.alphaArchiveStale;
+        return { year: query.year, round: query.round, session_key: query.session_key, session_type: query.session_type,
+          fetched_at: '2024-02-12T10:00:00Z', retry_at: stale ? '2099-12-11T00:00:00Z' : '2024-02-14T00:00:00Z',
+          coverage: { source: 'jolpica_alpha', results: 'available', stale },
+          results: [
+            { driver_id: 'alpha:first', driver_name: 'Alexandria Example-Vanderberg', constructor_name: 'Record Racing International Works Team', position: 1, laps: 12,
+              fastest_lap_time: practice ? '1:20.567' : null, q1: practice ? null : '1:21.234', q2: '1:20.686', q3: '1:20.123' },
+            { driver_id: 'alpha:second', driver_name: 'Second Example', position_text: 'NC', is_classified: false, laps: 0 },
+          ] };
+      }
+      if (query.type === 'f1_sensor/history/laps') throw new Error('Alpha classifications must not request lap charts');
+      return demo.preview.history(query).data.payload;
+    } };
+  });
+  const archiveTab = page.getByRole('button', { name: 'Historical archive', exact: true });
+  await expect(archiveTab).toBeVisible();
+  expect(await page.evaluate(() => window.alphaArchiveQueries.length)).toBe(0);
+  await archiveTab.click();
+  await expect(page.getByRole('columnheader', { name: 'Best lap', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Laps', exact: true })).toBeVisible();
+  await expect(page.getByText('1:20.567', { exact: true })).toBeVisible();
+  const resultsViewport = page.getByRole('region', { name: /Historical archive .*scroll horizontally/i });
+  const insideResultsViewport = selector => resultsViewport.evaluate((viewport, selector) => {
+    const boundary = viewport.getBoundingClientRect().left + viewport.clientLeft;
+    const rect = viewport.querySelector(selector)?.getBoundingClientRect();
+    return Boolean(rect && rect.width > 0 && rect.left >= boundary - 1 && rect.right <= boundary + viewport.clientWidth + 1);
+  }, selector);
+  const primaryRow = 'tbody tr[data-driver="alpha:first"]';
+  for (const width of [350, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const field of ['result_position', 'driver', 'best_lap']) {
+      await expect.poll(() => insideResultsViewport(`${primaryRow} [data-field="${field}"]`)).toBe(true);
+    }
+  }
+  await page.setViewportSize({ width: 350, height: 900 });
+  const driver = page.getByRole('button', { name: /Alexandria Example-Vanderberg/ });
+  await driver.click();
+  const lapsDetail = page.locator('td.details dl > div').filter({ has: page.getByText('Laps', { exact: true }) });
+  await expect(lapsDetail.getByText('12', { exact: true })).toBeVisible();
+  await expect.poll(() => insideResultsViewport('td.details dl > div:last-child dd')).toBe(true);
+  await driver.click();
+  await expect(page.getByText('Not classified', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Jolpica · Alpha' })).toHaveAttribute('href', 'https://jolpi.ca/');
+  await expect(page.locator('f1-module-view:not([hidden]) time[datetime="2024-02-12T10:00:00Z"]')).toBeVisible();
+
+  await page.evaluate(() => { window.alphaArchiveStale = true; });
+  const recheck = page.getByRole('button', { name: 'Check for updated results' });
+  await recheck.click();
+  await expect(page.getByText('Showing the last saved results. An update from Jolpica is unavailable.')).toBeVisible();
+  await expect(page.getByText('1:20.567', { exact: true })).toBeVisible();
+  await expect(recheck).toBeDisabled();
+  await expect(page.getByText(/You can check again after/)).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Session', exact: true }).selectOption('demo:2024:1:sq');
+  for (const part of [1, 2, 3]) await expect(page.getByRole('columnheader', { name: `SQ${part} time`, exact: true })).toBeVisible();
+  await expect(page.getByText('1:21.234', { exact: true })).toBeVisible();
+  for (const width of [350, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const field of ['result_position', 'driver', 'q1_time']) {
+      await expect.poll(() => insideResultsViewport(`${primaryRow} [data-field="${field}"]`)).toBe(true);
+    }
+  }
+  await driver.click();
+  await expect(page.locator('dl dt').getByText('SQ2 time', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await page.evaluate(() => window.alphaArchiveQueries.map(query => [query.session_type, query.force_refresh])))
+    .toEqual([['practice', undefined], ['practice', undefined], ['sprint_qualifying', undefined]]);
+
+  await page.evaluate(() => {
+    const card = window.fixtureCard;
+    card.hass = { ...card.hass, states: { ...card.hass.states, 'switch.f1_demo_spoilers': { state: 'on', attributes: {} } } };
+  });
+  await expect(page.getByText('Spoiler protection is active.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Jolpica · Alpha' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.fixtureCard.history.resources.size)).toBe(0);
+});
+
 test('archive editor saves source choices and fields, resetting dependent choices only when the context changes', async ({ page }) => {
   await page.evaluate(() => {
     window.mountModular({ editor: true, config: { modules: [{ type: 'archive', options: { year: 2024 } }] } });

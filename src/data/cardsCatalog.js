@@ -215,6 +215,21 @@ export const cardsCatalog = [
     "nativeAnchor": true
   },
   {
+    "id": "teammate_duels",
+    "title": "Teammate duels",
+    "category": "Results",
+    "description": "Compare teammates across the season and inspect which Grands Prix counted for each pair.",
+    "href": "/cards/cards-overview#teammate-duels-module",
+    "availability": [
+      "Published Grand Prix results"
+    ],
+    "keywords": "head to head teammates team driver comparison classified wins season rounds",
+    "sources": [
+      "teammate_duels"
+    ],
+    "nativeAnchor": true
+  },
+  {
     "id": "standings",
     "title": "Championship",
     "category": "Results",

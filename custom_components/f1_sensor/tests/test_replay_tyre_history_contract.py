@@ -241,3 +241,198 @@ async def test_lap_distance_delta_matches_checkpoint_and_live(
         harness.manager._seek_checkpoint_state(accumulator)["LapCount"]["TotalLaps"]
         == expected
     )
+
+
+def recorded_tyre_frames(session):
+    path = Path(__file__).parent / "fixtures/issue1096_delayed_tyre_changes.json"
+    records = json.loads(path.read_text())[session]["frames"]
+    return [ReplayFrame(row["t"], row["s"], row["p"]) for row in records]
+
+
+def driver_tyres(harness):
+    return snapshot(harness)["drivers"][0]
+
+
+@pytest.mark.parametrize(
+    "session,unknown_at,known_at,compound,first_lap,last_on_announcement,last_in_excerpt",
+    [
+        pytest.param("miami", 6_294_789, 6_429_820, "HARD", 28, 28, 31, id="miami-ham"),
+        pytest.param(
+            "china", 4_104_655, 4_159_696, "SOFT", 14, None, 19, id="china-rus"
+        ),
+    ],
+)
+async def test_recorded_delayed_tyre_change_from_live_messages_and_seeks(
+    tyre_replay,
+    session,
+    unknown_at,
+    known_at,
+    compound,
+    first_lap,
+    last_on_announcement,
+    last_in_excerpt,
+):
+    frames = recorded_tyre_frames(session)
+
+    def verify(expected_compound, last_lap):
+        row = driver_tyres(tyre_replay)
+        assert row["compound"] == expected_compound
+        stints = row["stints"]
+        if expected_compound == "MEDIUM":
+            assert [stint["compound"] for stint in stints] == ["MEDIUM"]
+            return
+        assert [stint["compound"] for stint in stints] == ["MEDIUM", compound]
+        assert stints[0]["last_lap"] == first_lap - 1
+        assert (stints[1]["first_lap"], stints[1]["last_lap"]) == (first_lap, last_lap)
+
+    for frame in frames:
+        tyre_replay.bus.inject_message(frame.stream, frame.payload)
+        if frame.timestamp_ms == unknown_at:
+            verify("MEDIUM", None)
+        elif frame.timestamp_ms == known_at:
+            verify(compound, last_on_announcement)
+    verify(compound, last_in_excerpt)
+
+    # Rebuild after the last recorded update, then rewind into the unconfirmed stop.
+    for target, expected, last in (
+        (frames[-1].timestamp_ms, compound, last_in_excerpt),
+        (unknown_at, "MEDIUM", None),
+    ):
+        accumulator = tyre_replay.manager._new_seek_checkpoint_accumulator()
+        for frame in frames:
+            if frame.timestamp_ms <= target:
+                tyre_replay.manager._accumulate_seek_checkpoint_frame(
+                    accumulator, frame
+                )
+        state = tyre_replay.manager._seek_checkpoint_state(accumulator)
+        tyre_replay.coordinator.reset_for_replay()
+        tyre_replay.controller._inject_initial_state(state)
+        verify(expected, last)
+
+    # The pending change must still be recognized when playback resumes.
+    for frame in frames:
+        if frame.timestamp_ms > unknown_at:
+            tyre_replay.bus.inject_message(frame.stream, frame.payload)
+    verify(compound, last_in_excerpt)
+
+
+async def test_recorded_mexico_prestart_row_does_not_replace_the_race_tyres(
+    tyre_replay,
+):
+    frames = recorded_tyre_frames("mexico")
+    for frame in frames:
+        tyre_replay.bus.inject_message(frame.stream, frame.payload)
+    row = driver_tyres(tyre_replay)
+    assert row["compound"] == "MEDIUM"
+    assert [stint["compound"] for stint in row["stints"]] == ["MEDIUM"]
+
+
+async def test_compound_correction_retracts_inferred_change_after_replay_seek(
+    tyre_replay,
+):
+    # Start from HAM's actual provisional HARD. Model a subsequent source correction.
+    harness = tyre_replay
+    accumulator = harness.manager._new_seek_checkpoint_accumulator()
+    for frame in recorded_tyre_frames("miami"):
+        if frame.timestamp_ms > 6_429_820:
+            break
+        harness.bus.inject_message(frame.stream, frame.payload)
+        harness.manager._accumulate_seek_checkpoint_frame(accumulator, frame)
+    assert driver_tyres(harness)["compound"] == "HARD"
+
+    frame = ReplayFrame(
+        6_430_000,
+        "TimingAppData",
+        {"Lines": {"44": {"Stints": {"1": {"Compound": "MEDIUM"}}}}},
+    )
+    harness.bus.inject_message(frame.stream, frame.payload)
+    harness.manager._accumulate_seek_checkpoint_frame(accumulator, frame)
+    corrected = driver_tyres(harness)
+    assert corrected["compound"] == "MEDIUM"
+    assert [stint["compound"] for stint in corrected["stints"]] == ["MEDIUM"]
+
+    harness.coordinator.reset_for_replay()
+    harness.controller._inject_initial_state(
+        harness.manager._seek_checkpoint_state(accumulator)
+    )
+    assert driver_tyres(harness) == corrected
+
+    # A later explicit confirmation with conflicting counters cannot prove a start lap.
+    harness.bus.inject_message("TimingData", {"Lines": {"44": {"NumberOfLaps": 31}}})
+    harness.bus.inject_message(
+        "TimingAppData",
+        {"Lines": {"44": {"Stints": {"1": {"TyresNotChanged": "0", "TotalLaps": 2}}}}},
+    )
+    first, second = driver_tyres(harness)["stints"]
+    assert first["last_lap"] is None
+    assert second["first_lap"] is None
+
+
+@pytest.mark.parametrize(
+    "session,first_lap",
+    [("abu_dhabi", 23), ("bahrain", 46)],
+)
+async def test_real_pit_stop_reuses_a_previously_confirmed_stint_index(
+    tyre_replay, session, first_lap
+):
+    harness = tyre_replay
+    frames = recorded_tyre_frames(session)
+    for frame in frames:
+        harness.bus.inject_message(frame.stream, frame.payload)
+
+    def verify_first_completed_lap_on_mediums():
+        driver = driver_tyres(harness)
+        (current,) = [stint for stint in driver["stints"] if stint["is_current"]]
+        assert driver["compound"] == current["compound"] == "MEDIUM"
+        assert (current["first_lap"], current["last_lap"]) == (first_lap, first_lap)
+
+    verify_first_completed_lap_on_mediums()
+    harness.coordinator.reset_for_replay()
+    state = harness.manager._build_initial_state(frames, frames[-1].timestamp_ms)
+    harness.controller._inject_initial_state(state)
+    verify_first_completed_lap_on_mediums()
+
+
+async def test_rewritten_bahrain_stint_does_not_inflate_twelve_laps_to_forty_three(
+    tyre_replay,
+):
+    for frame in recorded_tyre_frames("bahrain"):
+        tyre_replay.bus.inject_message(frame.stream, frame.payload)
+    previous = driver_tyres(tyre_replay)["stints"][-2]
+    assert previous["total_laps"] == previous["stint_laps"] == 12
+    assert (previous["first_lap"], previous["last_lap"]) == (None, None)
+
+
+async def test_delayed_confirmation_on_reset_stint_cannot_reuse_old_lap_range(
+    tyre_replay,
+):
+    harness = tyre_replay
+    for frame in recorded_tyre_frames("bahrain"):
+        harness.bus.inject_message(frame.stream, frame.payload)
+        if frame.timestamp_ms == 13_963_919:
+            break
+
+    # Unlike the recording, the replacement MEDIUM is only confirmed two laps
+    # later, with an age that cannot be matched to the observed lap-45 pit exit.
+    harness.bus.inject_message("TimingData", {"Lines": {"81": {"NumberOfLaps": 47}}})
+    harness.bus.inject_message(
+        "TimingAppData",
+        {
+            "Lines": {
+                "81": {
+                    "Stints": {
+                        "4": {
+                            "Compound": "MEDIUM",
+                            "TyresNotChanged": "0",
+                            "StartLaps": 0,
+                            "TotalLaps": 1,
+                        }
+                    }
+                }
+            }
+        },
+    )
+    row = driver_tyres(harness)
+    (current,) = [stint for stint in row["stints"] if stint["is_current"]]
+    assert current["compound"] == "MEDIUM"
+    assert (current["first_lap"], current["last_lap"]) == (None, None)

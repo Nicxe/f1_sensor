@@ -976,6 +976,33 @@ export const entityCatalog = [
     ]
   },
   {
+    "id": "teammate-duels",
+    "title": "Teammate duels",
+    "href": "/entities/teammate-duels",
+    "category": "Results and championship",
+    "entityIds": [
+      "sensor.f1_teammate_duels"
+    ],
+    "description": "Count decided teammate comparisons and see the Grand Prix score for each driver pair.",
+    "availability": "Published Grand Prix results",
+    "scope": "static",
+    "keywords": "head to head driver pair constructor standings classified season wins excluded",
+    "related": [
+      {
+        "label": "Teammate duels dashboard module",
+        "href": "/cards/cards-overview#teammate-duels-module"
+      },
+      {
+        "label": "Season results",
+        "href": "/entities/season-results"
+      },
+      {
+        "label": "Automatic card data and optional sensors",
+        "href": "/features/card-data-and-sensors"
+      }
+    ]
+  },
+  {
     "id": "top-three",
     "title": "Top Three",
     "href": "/entities/top-three",
