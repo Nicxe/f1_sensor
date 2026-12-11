@@ -40,7 +40,7 @@ test('Swedish module names distinguish automatic weather from the race forecast'
   const editor = page.locator('f1-sensor-card-editor');
   const moduleRows = editor.locator('.module-row');
   await expect(moduleRows).toHaveCount(2);
-  const moduleNames = await moduleRows.locator('.select-module').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+  const moduleNames = await moduleRows.locator('.module-name').allTextContents();
   expect(moduleNames[0]).not.toEqual(moduleNames[1]);
   await moduleRows.nth(1).locator('button').nth(1).click();
   await expect(moduleRows.nth(0).locator('.select-module')).toHaveAttribute('data-module', 'weather-2');

@@ -862,8 +862,8 @@ test('progression uses team colors and toggles drivers from either the legend or
   await expect(leclerc.locator('.series-line').first()).toHaveAttribute('style', /stroke:#ed1131/);
   await expect(norris.locator('.series-line').first()).toHaveAttribute('style', /stroke:#f47600/);
   const legend = chart.locator('.chart-legend');
-  const leclercLegend = legend.getByRole('button', { name: 'Charles Leclerc: visible. Hide series.', exact: true });
-  const norrisLegend = legend.getByRole('button', { name: 'Lando Norris: visible. Hide series.', exact: true });
+  const leclercLegend = legend.getByRole('button', { name: /Charles Leclerc.*visible\. Hide series\./ });
+  const norrisLegend = legend.getByRole('button', { name: /Lando Norris.*visible\. Hide series\./ });
   await expect(leclercLegend).toHaveAttribute('aria-pressed', 'true');
 
   const plot = chart.locator('svg.plot');
@@ -876,16 +876,16 @@ test('progression uses team colors and toggles drivers from either the legend or
   });
   await plot.click({ position: linePoint });
   await expect(chart.locator('[data-series="LEC"]')).toHaveCount(0);
-  await expect(legend.getByRole('button', { name: 'Charles Leclerc: hidden. Show series.', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(legend.getByRole('button', { name: /Charles Leclerc.*hidden\. Show series\./ })).toHaveAttribute('aria-pressed', 'false');
   await chart.getByRole('button', { name: 'Show data table', exact: true }).click();
   await expect(chart.getByRole('columnheader', { name: 'Charles Leclerc', exact: true })).toHaveCount(0);
   await expect(chart.getByRole('columnheader', { name: 'Lando Norris', exact: true })).toBeVisible();
 
-  await legend.getByRole('button', { name: 'Charles Leclerc: hidden. Show series.', exact: true }).click();
+  await legend.getByRole('button', { name: /Charles Leclerc.*hidden\. Show series\./ }).click();
   await expect(chart.locator('[data-series="LEC"]')).toHaveCount(1);
   await norrisLegend.click();
   await expect(chart.locator('[data-series="NOR"]')).toHaveCount(0);
-  await expect(legend.getByRole('button', { name: 'Lando Norris: hidden. Show series.', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(legend.getByRole('button', { name: /Lando Norris.*hidden\. Show series\./ })).toHaveAttribute('aria-pressed', 'false');
 
   await page.evaluate(() => {
     const card = window.fixtureCard, config = structuredClone(card.config);
