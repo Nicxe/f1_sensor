@@ -65,6 +65,21 @@ export function makeDemo(scene = 'race', language = 'en', entryId = 'demo') {
     wins: [1, 0], counted: 1, excluded: 1, revision: 'demo-1',
   }));
   put('teammate_duels', '2', { season: 2026, round_count: 2, pairs: duelPairs, unpaired: [] });
+  const duelSample = (key, wins, excluded, stats) => {
+    const counted = wins[0] + wins[1];
+    put(key, String(counted * duelPairs.length), { season: 2026, round_count: counted + excluded, unpaired: [],
+      pairs: duelPairs.map(pair => ({ ...pair, revision: `demo-${key}`, wins, counted, excluded, stats })) });
+  };
+  duelSample('teammate_gp_stats', [1, 0], 1, {
+    points: [28, 12], victories: [0, 0], podiums: [1, 0], points_finishes: [2, 1],
+    avg_grid: [4, 3.5], avg_finish: [3.5, 4], positions_gained: [1, -1], fastest_laps: [1, 0], faster_laps: [1, 1],
+    grid_samples: [2, 2], finish_samples: [2, 1], positions_samples: [2, 1], faster_lap_samples: 2,
+    dnf: [0, 1], dns: [0, 0], dsq: [0, 0], unclassified: [0, 1], unknown_status: [0, 0],
+  });
+  duelSample('teammate_qualifying', [1, 1], 0, {
+    avg_position: [4, 3.5], first_places: [0, 0], q2_times: [2, 2], q3_times: [2, 2], gap_seconds: -.125, gap_samples: 2,
+  });
+  duelSample('teammate_sprint', [0, 1], 0, { points: [5, 8], victories: [0, 1], podiums: [0, 1], dnf: [0, 0], unknown_status: [0, 0] });
   put('last_race_results', 'Leclerc', { race_name: 'Demo Grand Prix', round: '14', race_start_utc: '2026-09-06T13:00:00Z', results });
   put('season_results', '2', { races: [{ round: '13', race_name: 'Previous Demo Grand Prix', results: results.map(item => ({ ...item, time: null })) }, { round: '14', race_name: 'Demo Grand Prix', results }] });
   put('sprint_results', '1', { races: [{ round: '13', race_name: 'Demo Sprint', results: results.map((item, index) => ({ ...item, laps: '24', points: String(8 - index) })) }] });

@@ -2,7 +2,7 @@
   "format_version": 1,
   "configuration_version": 3,
   "generated_from": "modular/catalog.js",
-  "field_count": 158,
+  "field_count": 162,
   "module_count": 24,
   "sources": [
     "analysis",
@@ -34,6 +34,9 @@
     "starting_grid",
     "team_radio",
     "teammate_duels",
+    "teammate_gp_stats",
+    "teammate_qualifying",
+    "teammate_sprint",
     "track_limits",
     "track_map",
     "track_status",
@@ -8772,7 +8775,10 @@
       "id": "teammate_duels",
       "label": "Teammate duels",
       "sources": [
-        "teammate_duels"
+        "teammate_duels",
+        "teammate_gp_stats",
+        "teammate_qualifying",
+        "teammate_sprint"
       ],
       "variants": [
         {
@@ -8847,6 +8853,150 @@
                 "source": "not_provided",
                 "received": "not_provided",
                 "updated": "entity.last_updated",
+                "displayed": "snapshot"
+              },
+              "type": "table",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "duel_gp_stats",
+              "identity": [
+                "entry",
+                "season",
+                "constructor",
+                "drivers"
+              ],
+              "label": "GP statistics",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "pairs[].stats",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "teammate_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "table",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "duel_qualifying",
+              "identity": [
+                "entry",
+                "season",
+                "constructor",
+                "drivers"
+              ],
+              "label": "Qualifying",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": false,
+              "source": "teammate_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "table",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "duel_sprint",
+              "identity": [
+                "entry",
+                "season",
+                "constructor",
+                "drivers"
+              ],
+              "label": "Sprint",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": false,
+              "source": "teammate_sprint",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "table",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "duel_dnf",
+              "identity": [
+                "entry",
+                "season",
+                "constructor",
+                "drivers"
+              ],
+              "label": "DNF and race status",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "pairs[].stats.dnf + dns + dsq + unclassified + unknown_status",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "teammate_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
                 "displayed": "snapshot"
               },
               "type": "table",

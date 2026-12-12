@@ -29,7 +29,7 @@ For example, the 2025 McLaren score was **Norris 12–10 Piastri** across 22 cou
 | `pairs` | Team and driver identities, wins in driver order, and counts of decided and excluded rounds for each pairing. |
 | `unpaired` | Team appearances where a pair could not be established. |
 
-Open a pairing's round details in the dashboard to see its individual classifications. Qualifying and sprint results are outside this Grand Prix comparison.
+Open a pairing's round details in the dashboard to see individual GP classifications. The [dashboard module](/cards/cards-overview#teammate-duels-module) also offers GP statistics, qualifying, sprint races and retirement counts as independent fields. The sensor keeps the same Grand Prix score and attributes regardless of the fields you select.
 
 ## Related references
 
