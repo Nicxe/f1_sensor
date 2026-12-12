@@ -13,6 +13,7 @@ STATIC_SOURCE_ORDER = (
     "last_race_coordinator",
     "season_results_coordinator",
     "sprint_results_coordinator",
+    "qualifying_results_coordinator",
     "next_race_history_coordinator",
     "race_weather_coordinator",
     "lap_position_progression_coordinator",
@@ -20,6 +21,8 @@ STATIC_SOURCE_ORDER = (
 )
 STATIC_SOURCE_PARENTS = {
     "season_results_coordinator": ("race_coordinator",),
+    "sprint_results_coordinator": ("race_coordinator",),
+    "qualifying_results_coordinator": ("race_coordinator",),
     "next_race_history_coordinator": ("race_coordinator",),
     "race_weather_coordinator": ("race_coordinator",),
     "lap_position_progression_coordinator": (
@@ -116,6 +119,7 @@ class CardDataSources:
         return (
             source.data is None
             or not source.last_update_success
+            or getattr(source, "needs_season_refresh", False)
             or monotonic() - self._refreshed.get(name, float("-inf")) >= max_age
         )
 

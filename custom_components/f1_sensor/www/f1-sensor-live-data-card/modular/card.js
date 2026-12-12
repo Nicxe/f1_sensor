@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds, teammateDuelSources }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./data.js'), load('./semantics.js'), load('./connection.js'), load('./view.js'), load('./visibility.js'),
 ]);
 const { makeDemo } = await load('./demo.js');
@@ -331,7 +331,12 @@ export class F1SensorCard extends LitElement {
     const entry = this.entry;
     // Data needed to establish module/session visibility must be acquired before
     // applying that visibility, otherwise a sensor-free card could never start.
-    const wantedData = new Set(this.config.modules.filter(module => module.enabled).flatMap(module => MODULES[module.type]?.sources ?? []).filter(key => entry?.data_api?.enabled?.includes(key)));
+    const usable = module => module.enabled && this.moduleVisible(module) && this.moduleSessionState(module).available && module.when.includes(this.moduleSessionState(module).phase);
+    const wantedData = new Set(this.config.modules.filter(module => module.enabled).flatMap(module => {
+      if (module.type !== 'teammate_duels') return MODULES[module.type]?.sources ?? [];
+      return entry && usable(module) && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear'
+        ? teammateDuelSources(module) : [];
+    }).filter(key => entry?.data_api?.enabled?.includes(key)));
     const usesEventFocus = this.config.modules.some(module => module.enabled && module.type === 'timeline' && module.options.event_focus)
       || this.config.context.scope === 'group' && this.config.context.share.includes('event_focus');
     if (usesEventFocus && entry?.data_api?.enabled?.includes('driver_positions')) wantedData.add('driver_positions');
@@ -347,7 +352,6 @@ export class F1SensorCard extends LitElement {
       resource.stop = watchCardData(this.sourceHass, entry.entry_id, key, state => { resource.state = state; this.revision++; });
     }
     if (this.viewingRequest && (this.viewingRequest.entryId !== entry?.entry_id || this.viewingRequest.connection !== this.sourceHass.connection)) this.viewingRequest = null;
-    const usable = module => module.enabled && this.moduleVisible(module) && this.moduleSessionState(module).available && module.when.includes(this.moduleSessionState(module).phase);
     const historyQueries = [], alphaQueries = [];
     if (entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
       for (const module of this.config.modules.filter(module => usable(module) && module.type === 'archive')) {
@@ -735,7 +739,7 @@ export class F1SensorCard extends LitElement {
       if (!previous?.pair) continue;
       const effective = { ...module, options: { ...module.options, ...this.choices.get(module.id) } };
       const current = season.teammateDuelModel(this.sourceHass, this.entry, effective, { preview: Boolean(this.modelPreview) });
-      if (!current.eligible || previous.selection !== current.selection || previous.pair.revision !== current.pair.revision) {
+      if (!current.snapshot || previous.snapshot !== current.snapshot) {
         models.set(module.id, { title: previous.title, blocked: this.w('modular.duel_snapshot_changed') });
       }
     }
@@ -813,7 +817,13 @@ export class F1SensorCard extends LitElement {
         Object.assign(model, season.teammateDuelModel(viewHass, viewEntry, effective, { preview: Boolean(this.modelPreview), retained: saved.retained, expandedPair: this.choices.get(module.id)?.expanded_pair }));
         const state = model.query && (this.modelPreview ? this.modelPreview.history?.(model.query) : this.history.read(model.query));
         model.detail = season.teammateDuelRounds(model.query, state);
-        if (effective.options.show_explanation !== false) model.explanation = this.w('modular.duel_explanation');
+        if (effective.options.show_explanation !== false && model.source) {
+          model.explanation = Object.keys(model.sections).every(key => key === 'teammate_duels')
+            ? this.w('modular.duel_explanation')
+            : [this.w('modular.duel_sections_explanation'),
+              module.fields.includes('duel_qualifying') && this.w('modular.duel_qualifying_explanation'),
+              module.fields.includes('duel_dnf') && this.w('modular.duel_dnf_explanation')].filter(Boolean).join(' ');
+        }
       }
       if (module.type === 'results') {
         Object.assign(model, season.resultsModel(viewHass, viewEntry, effective, focus));
