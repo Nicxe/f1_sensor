@@ -146,6 +146,45 @@ async def test_equal_timestamp_order_is_independent_of_download_completion(
     assert index.archive_identity["status"] == "matched"
 
 
+async def test_cached_start_cannot_seed_observations_from_the_future(hass, tmp_path):
+    """Rebuild the old index locally while keeping data known at session start."""
+    manager = _manager(hass, tmp_path)
+    session = _session()
+    frames, index_file = _cache(
+        tmp_path, session, normalization_version=replay_mode.NORMALIZATION_VERSION
+    )
+    early = {"TrackStatus": {"Status": "1"}, "SessionStatus": {"Status": "Started"}}
+    later = {
+        "RaceControlMessages": {"Messages": [{"Message": "LAP DELETED"}]},
+        "WeatherData": {"AirTemp": "22.7"},
+        "TeamRadio": {"Captures": [{"RacingNumber": "14", "Path": "ALO.mp3"}]},
+    }
+    metadata = json.loads(index_file.read_text())
+    metadata.update(
+        cache_version=20,
+        identity_version=replay_mode.ARCHIVE_IDENTITY_VERSION,
+        archive_identity={"session_id": session.unique_id, "status": "missing"},
+        initial_state={**early, **later},
+    )
+    index_file.write_text(json.dumps(metadata))
+    rows = [
+        replay_mode.ReplayFrame(offset, name, payload)
+        for offset, group in ((123456, early), (164710, later))
+        for name, payload in group.items()
+    ]
+    contents = "".join(
+        json.dumps({"t": row.timestamp_ms, "s": row.stream, "p": row.payload}) + "\n"
+        for row in rows
+    )
+    frames.write_text(contents)
+    index = await manager._download_and_index_session(session)
+    assert index.initial_state == early
+    assert manager._build_initial_state(rows, 123456) == early
+    assert later.keys() <= index.seek_checkpoints[-1]["state"].keys()
+    assert frames.read_text() == contents
+    assert not manager._http.mock_calls
+
+
 async def test_cached_mexico_race_starts_on_race_day(hass, tmp_path):
     case = json.loads(
         (

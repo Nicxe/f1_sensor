@@ -705,9 +705,16 @@ class _LiveObservationSensor(F1LiveObservationEntity, F1BaseEntity):
         return None
 
     def _clear_delivered_reset(self, empty: bool) -> bool:
-        """Clear the observation when the coordinator delivers a live session reset."""
-        if not empty or self._live_feed_health is None:
+        """Retire observations on live session resets and replay rebuilds."""
+        if not empty:
             return False
+        if self._live_feed_health is None:
+            # A seek owns the input even while the player is neither playing
+            # nor paused. Do not retain a value from later in the recording.
+            registry = entry_runtime_registry(self.hass, self._entry_id)
+            controller = registry.get("replay_controller")
+            if getattr(controller, "replay_active", False) is not True:
+                return False
         self._clear_state()
         self._safe_write_ha_state()
         return True
