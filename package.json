@@ -21,6 +21,7 @@
     "test:release": "python3 scripts/check_release_build.py",
     "test:quality": "python3 scripts/check_translations.py custom_components/f1_sensor/translations && npm run test:automation && npm run test:release && npm run test:frontend:unit && npm run test:frontend",
     "setup:ci": "python3 scripts/setup_ci_environment.py",
+    "verify:season": ".venv-ci/bin/python -m scripts.season_audit",
     "verify:changed": "python3 scripts/verify_dev.py changed",
     "verify:dev": "python3 scripts/verify_dev.py full",
     "verify:release": "python3 scripts/verify_dev.py release",
