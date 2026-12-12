@@ -30,7 +30,6 @@
     "test:docs:build": "node --test docs-tests/build.test.cjs",
     "test:docs:browser": "playwright test --config playwright.docs.config.js",
     "test:docs": "npm run build && npm run test:docs:build && npm run test:docs:browser",
-    "capture:docs-cards": "node docs-tests/capture-cards.cjs",
     "test:automation": "python3 -m unittest discover -s ci_tests && node --test ci_tests/*.test.cjs ci_tests/*.test.mjs",
     "test:field-catalog": "node scripts/build_modular_field_catalog.mjs",
     "build:field-catalog": "node scripts/build_modular_field_catalog.mjs --write",
@@ -51,12 +50,12 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
+    "@axe-core/playwright": "4.14.1",
     "@docusaurus/faster": "3.10.2",
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/types": "3.10.2",
     "@nicxe/semantic-release-config": "^1.5.2",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@semantic-release/commit-analyzer": "^13.0.1",
     "@semantic-release/exec": "^7.1.0",
     "@semantic-release/github": "^12.0.11",
@@ -100,7 +99,7 @@
     "@semantic-release/github": {
       "undici": "^7.30.1"
     },
-    "websocket-driver": "^0.8.2",
+    "websocket-driver": "^0.8.3",
     "cheerio": {
       "undici": "^7.30.1"
     },

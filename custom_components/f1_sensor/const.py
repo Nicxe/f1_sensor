@@ -33,7 +33,6 @@ CONF_LIVE_TIMING_AUTH_HEADER = "live_timing_auth_header"
 CONF_CLEAR_LIVE_TIMING_AUTH_HEADER = "clear_live_timing_auth_header"
 CONF_START_F1TV_PAIRING = "start_f1tv_pairing"
 CONF_INSTALL_DASHBOARD_CARDS = "install_dashboard_cards"
-CONF_INSTALL_LEGACY_CARDS = "install_legacy_cards"
 CONF_RACE_WEEK_SUNDAY_START = "race_week_sunday_start"
 CONF_RACE_WEEK_START_DAY = "race_week_start_day"
 RACE_WEEK_START_MONDAY = "monday"
@@ -45,8 +44,6 @@ OPERATION_MODE_LIVE = "live"
 OPERATION_MODE_DEVELOPMENT = "development"
 DEFAULT_OPERATION_MODE = OPERATION_MODE_LIVE
 DEFAULT_INSTALL_DASHBOARD_CARDS = True
-# Preserve existing dashboards when an older entry has no explicit choice.
-DEFAULT_INSTALL_LEGACY_CARDS = True
 
 # Internal naming metadata. This is not user-configurable; it lets new config
 # entries snapshot the backend language for localized friendly names while
@@ -90,7 +87,7 @@ LATEST_TRACK_STATUS = "f1_latest_track_status"
 
 # Features that require an explicit user choice instead of being enabled when
 # their sensor key first appears in an integration update.
-OPT_IN_SENSOR_KEYS = frozenset({"favorite_driver"})
+OPT_IN_SENSOR_KEYS = frozenset({"favorite_driver", "teammate_duels"})
 
 # All supported sensor keys (used for normalization and config entry filtering).
 SUPPORTED_SENSOR_KEYS = frozenset(
@@ -108,6 +105,7 @@ SUPPORTED_SENSOR_KEYS = frozenset(
         "current_tyres",
         "last_race_results",
         "season_results",
+        "teammate_duels",
         "sprint_results",
         "lap_position_progression",
         "driver_points_progression",

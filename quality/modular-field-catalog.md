@@ -2,7 +2,7 @@
 
 This catalog is generated from the delivered module registry. It records the source path, data capability, supported modes and sessions, identity boundary, time provenance, freshness rule, unit and presentation for every field in every content-dependent module variant.
 
-Configuration version: 3. Modules: 23. Base field IDs: 156. Resolved sources: 34.
+Configuration version: 3. Modules: 24. Base field IDs: 158. Resolved sources: 35.
 
 A source path describes the contract consumed by the card; it is not a promise that the value is available in every session. `identity` lists the values that must still describe the same observation before fields may be combined. `timestamps` distinguishes source time, receipt time, entity update time and display snapshot time where the source supplies them.
 
@@ -23,6 +23,7 @@ Declared sources: `history`.
 | `result_time` — Time / gap | `history/results` → `results[].duration` | Capability: history; modes: history; sessions: all; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: classification_time; unit: source_defined; table, detail |
 | `result_status` — Classification status | `history/results` → `results[].status_detail` | Capability: history; modes: history; sessions: all; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: text; table, detail |
 | `points` — Points | `history/results` → `results[].points` | Capability: history; modes: history; sessions: all; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: number; unit: points; table, detail |
+| `best_lap` — Best lap | `history/results` → `results[].fastest_lap_time` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: classification_duration; unit: s; table, detail |
 | `q1_time` — Q1 time | `history/results` → `results[].q1` | Capability: history; modes: history; sessions: qualifying, sprint_qualifying; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: classification_duration; table, detail |
 | `q2_time` — Q2 time | `history/results` → `results[].q2` | Capability: history; modes: history; sessions: qualifying, sprint_qualifying; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: classification_duration; table, detail |
 | `q3_time` — Q3 time | `history/results` → `results[].q3` | Capability: history; modes: history; sessions: qualifying, sprint_qualifying; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: classification_duration; table, detail |
@@ -434,6 +435,15 @@ Declared sources: `driver_list`, `team_radio`.
 | `radio_audio` — Audio clip | `team_radio` → `radio_audio` | Capability: extended_timing; modes: live, replay; sessions: practice, qualifying, sprint_qualifying, sprint, race; freshness: source; spoiler-protected | Identity: entry, session, clip; generation: session; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: audio; radio |
 | `radio_transcript` — Transcript | `team_radio` → `radio_transcript` | Capability: extended_timing; modes: live, replay; sessions: practice, qualifying, sprint_qualifying, sprint, race; freshness: source; spoiler-protected | Identity: entry, session, clip; generation: session; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: dialogue; radio |
 | `radio_time` — Message time | `team_radio` → `radio_time` | Capability: extended_timing; modes: live, replay; sessions: practice, qualifying, sprint_qualifying, sprint, race; freshness: source; spoiler-protected | Identity: entry, session, clip; generation: session; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: datetime; radio |
+
+## Teammate duels (`teammate_duels`)
+
+Declared sources: `teammate_duels`.
+
+| Field | Source and path | Coverage | Identity and time | Presentation |
+| --- | --- | --- | --- | --- |
+| `duel_score` — Head-to-head score | `teammate_duels` → `pairs[].wins + pairs[].counted + pairs[].excluded` | Capability: public; modes: results; sessions: all; freshness: source; spoiler-protected | Identity: entry, season, constructor, drivers; generation: season; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: score; summary |
+| `duel_rounds` — Round details | `teammate_duels` → `teammate_duels/details.results[]` | Capability: public; modes: results; sessions: all; freshness: source; spoiler-protected | Identity: entry, season, constructor, drivers, round; generation: season; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: table; detail |
 
 ## Replay telemetry (`telemetry`)
 

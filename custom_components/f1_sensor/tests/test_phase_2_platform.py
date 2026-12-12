@@ -253,7 +253,7 @@ async def test_options_migration_preserves_identity_and_connection_data(hass) ->
     assert await async_migrate_entry(hass, entry)
 
     assert entry.version == 4
-    assert entry.minor_version == 4
+    assert entry.minor_version == 6
     assert entry.entry_id == original_entry_id
     assert entry.unique_id == DOMAIN
     assert entry.data == {
@@ -263,7 +263,11 @@ async def test_options_migration_preserves_identity_and_connection_data(hass) ->
         "legacy_race_control_events": True,
     }
     assert entry.options["enable_race_control"] is True
-    assert entry.options["disabled_sensors"] == ["favorite_driver", "team_radio"]
+    assert entry.options["disabled_sensors"] == [
+        "favorite_driver",
+        "team_radio",
+        "teammate_duels",
+    ]
     assert entry.options["live_delay_seconds"] == 15
     assert entry.options[CONF_OPERATION_MODE] == OPERATION_MODE_LIVE
 

@@ -32,6 +32,7 @@ from .const import (
     EVENT_TRACKER_REQUEST_TIMEOUT,
 )
 from .signalr import LiveBus, LiveConnectionState
+from .stream_state import has_recent_stream_activity
 
 if TYPE_CHECKING:
     from . import LiveSessionCoordinator
@@ -100,7 +101,10 @@ class LiveAvailabilityTracker:
 
     def __init__(self) -> None:
         self._listeners: list[Callable[[bool, str | None], None]] = []
+        self._feed_health_listeners: set[Callable[[], None]] = set()
+        self._feed_healthy: bool | None = None
         self._state = False
+        self._scheduled_idle = False
         self._reason: str | None = "init"
         self._replay_locked = False  # When True, only replay can change state
         self._replay_generation = 0
@@ -108,6 +112,11 @@ class LiveAvailabilityTracker:
     @property
     def is_live(self) -> bool:
         return self._state
+
+    @property
+    def is_scheduled_idle(self) -> bool:
+        """Return whether the schedule or a confirmed session end explains the pause."""
+        return self._scheduled_idle
 
     @property
     def reason(self) -> str | None:
@@ -123,7 +132,9 @@ class LiveAvailabilityTracker:
         """Identify replay takeovers, including those already stopped."""
         return self._replay_generation
 
-    def set_state(self, is_live: bool, reason: str | None = None) -> None:
+    def set_state(
+        self, is_live: bool, reason: str | None = None, *, scheduled_idle: bool = False
+    ) -> None:
         is_replay_reason = reason in self._REPLAY_REASONS
 
         # If replay has locked the state, only replay reasons can change it
@@ -143,9 +154,16 @@ class LiveAvailabilityTracker:
         elif reason in ("replay-completed", "replay-stopped"):
             self._replay_locked = False
 
-        if self._state == is_live and (reason is None or reason == self._reason):
+        if (
+            self._state == is_live
+            and (reason is None or reason == self._reason)
+            and self._scheduled_idle == scheduled_idle
+        ):
             return
+        if self._state != is_live or is_replay_reason:
+            self._feed_healthy = None
         self._state = is_live
+        self._scheduled_idle = scheduled_idle
         self._reason = reason
         state_label = "LIVE" if is_live else "IDLE"
         if _LOGGER.isEnabledFor(logging.INFO):
@@ -178,6 +196,24 @@ class LiveAvailabilityTracker:
                 _LOGGER.debug("Failed to remove availability listener", exc_info=True)
 
         return _remove
+
+    def add_feed_health_listener(
+        self, callback: Callable[[], None]
+    ) -> Callable[[], None]:
+        """Notify an observer when source activity changes within a live window."""
+        self._feed_health_listeners.add(callback)
+        return lambda: self._feed_health_listeners.discard(callback)
+
+    def update_feed_health(self, healthy: bool) -> None:
+        """Refresh entity observations without resetting live coordinators."""
+        if self._feed_healthy is healthy:
+            return
+        self._feed_healthy = healthy
+        for callback in tuple(self._feed_health_listeners):
+            try:
+                callback()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Feed health listener raised", exc_info=True)
 
 
 def _parse_offset(offset: str | None) -> timedelta:
@@ -454,6 +490,15 @@ class ScheduleFetchResult:
     index_http_status: int | None = None
     last_error: str | None = None
 
+    @property
+    def confirms_schedule(self) -> bool:
+        """Only usable sessions from a successful source can establish a quiet period."""
+        return (
+            bool(self.windows)
+            and self.last_error is None
+            and (self.source != "index" or self.index_http_status == 200)
+        )
+
 
 class LiveScheduleSource(Protocol):
     async def async_fetch_windows(
@@ -481,7 +526,8 @@ class IndexScheduleSource:
     ) -> ScheduleFetchResult:
         del active
         data = getattr(self._session_coord, "data", None)
-        if not data:
+        year = dt_util.utcnow().year
+        if not data or getattr(self._session_coord, "year", year) != year:
             try:
                 await self._session_coord.async_refresh()
                 data = getattr(self._session_coord, "data", None)
@@ -494,13 +540,35 @@ class IndexScheduleSource:
                     ),
                     last_error=str(err),
                 )
-        windows = build_session_windows(
-            data, pre_window=pre_window, post_window=post_window
-        )
+        try:
+            windows = build_session_windows(
+                data, pre_window=pre_window, post_window=post_window
+            )
+            # Keep usable rows for scheduling, but an undated session could be live.
+            all_sessions_parsed = len(windows) == sum(
+                1 for _ in _iter_meeting_sessions(data)
+            )
+        except (AttributeError, TypeError, ValueError):
+            return ScheduleFetchResult(
+                windows=[],
+                source="index",
+                index_http_status=getattr(
+                    self._session_coord, "last_http_status", None
+                ),
+                last_error="invalid-index-schedule",
+            )
+        error = None
+        if not all_sessions_parsed:
+            error = "invalid-index-schedule"
+        elif windows and not getattr(
+            self._session_coord, "last_index_fetch_succeeded", True
+        ):
+            error = "using-cached-index-after-failed-refresh"
         return ScheduleFetchResult(
             windows=windows,
             source="index",
             index_http_status=getattr(self._session_coord, "last_http_status", None),
+            last_error=error,
         )
 
 
@@ -814,32 +882,32 @@ class EventTrackerScheduleSource:
         meeting_key: int | None = None
 
         try:
-            root_payload = await self._fetch_tracker_json(
+            schedule_payload = await self._fetch_tracker_json(
                 self._endpoint,
                 endpoint_kind="root",
             )
-            meeting_key = self._extract_meeting_key(root_payload)
+            meeting_key = self._extract_meeting_key(schedule_payload)
             windows = self._windows_from_payload(
-                root_payload,
+                schedule_payload,
                 pre_window=pre_window,
                 post_window=post_window,
                 meeting_key=meeting_key,
             )
         except Exception as err:  # noqa: BLE001
             errors.append(f"root:{err}")
-            root_payload = None
+            schedule_payload = None
 
         if not windows and meeting_key is None:
-            meeting_key = self._extract_meeting_key(root_payload)
+            meeting_key = self._extract_meeting_key(schedule_payload)
         if not windows and meeting_key is not None:
             try:
-                meeting_payload = await self._fetch_tracker_json(
+                schedule_payload = await self._fetch_tracker_json(
                     self._meeting_endpoint(meeting_key),
                     endpoint_kind="meeting",
                     meeting_key=meeting_key,
                 )
                 windows = self._windows_from_payload(
-                    meeting_payload,
+                    schedule_payload,
                     pre_window=pre_window,
                     post_window=post_window,
                     meeting_key=meeting_key,
@@ -847,6 +915,8 @@ class EventTrackerScheduleSource:
             except Exception as err:  # noqa: BLE001
                 errors.append(f"meeting:{err}")
 
+        if windows and len(windows) != len(self._extract_timetables(schedule_payload)):
+            errors.append("invalid-event-tracker-schedule")
         result = ScheduleFetchResult(
             windows=windows,
             source="event_tracker",
@@ -1160,6 +1230,7 @@ class LiveSessionSupervisor:
         self._observed_status: _LiveSessionStatus | None = None
         self._observed_generation = self._availability.replay_generation
         self._known_windows: list[SessionWindow] = []
+        self._has_confirmed_schedule = False
         self._last_live_probe: float | None = None
         self._monitor_needs_fresh_info = False
         # Throttle noisy logs (e.g. missing index at season rollover)
@@ -1282,7 +1353,12 @@ class LiveSessionSupervisor:
                         window, source = discovered
                         now = dt_util.utcnow()
                 if window is None:
-                    self._availability.set_state(False, "no-session-found")
+                    self._availability.set_state(
+                        False,
+                        "no-session-found",
+                        scheduled_idle=self._has_confirmed_schedule
+                        and not self._is_no_spoiler_active,
+                    )
                     await self._interruptible_sleep(IDLE_REFRESH.total_seconds())
                     continue
                 if now < window.connect_at:
@@ -1301,7 +1377,10 @@ class LiveSessionSupervisor:
                         window.disconnect_at.isoformat(),
                     )
                     self._availability.set_state(
-                        False, f"waiting-{window.session_name}"
+                        False,
+                        f"waiting-{window.session_name}",
+                        scheduled_idle=self._has_confirmed_schedule
+                        and not self._is_no_spoiler_active,
                     )
                     await self._interruptible_sleep(wait)
                     continue
@@ -1662,6 +1741,7 @@ class LiveSessionSupervisor:
             post_window=self._post_window,
         )
         self._known_windows = list(primary.windows)
+        self._has_confirmed_schedule = primary.confirms_schedule
         self._index_http_status = primary.index_http_status
         if primary.last_error:
             self._last_schedule_error = primary.last_error
@@ -1674,6 +1754,9 @@ class LiveSessionSupervisor:
             if fallback_error:
                 self._last_schedule_error = fallback_error
             if reconciled_window is not None:
+                # Retained fallback timing after a failed refresh can still arm
+                # the bus, but cannot independently establish a healthy pause.
+                self._has_confirmed_schedule = fallback_error is None
                 selected_window = await self._select_window(
                     [reconciled_window], source="event_tracker"
                 )
@@ -1732,6 +1815,7 @@ class LiveSessionSupervisor:
             fallback_result.windows, source="event_tracker"
         )
         if fallback_window is not None:
+            self._has_confirmed_schedule = fallback_result.confirms_schedule
             self._set_schedule_state(
                 source="event_tracker",
                 fallback_active=True,
@@ -1742,6 +1826,7 @@ class LiveSessionSupervisor:
             self._last_event_tracker_window = fallback_window
             return fallback_window, "event_tracker"
 
+        self._has_confirmed_schedule |= fallback_result.confirms_schedule
         self._set_schedule_state(
             source="none",
             fallback_active=False,
@@ -1838,7 +1923,11 @@ class LiveSessionSupervisor:
                         if reason == "no-spoiler-activated"
                         else f"finished-{window.session_name}"
                     )
-                    self._availability.set_state(False, availability_reason)
+                    self._availability.set_state(
+                        False,
+                        availability_reason,
+                        scheduled_idle=reason == "session-finished",
+                    )
                     _LOGGER.info("Live timing closed for %s (%s)", window.label, reason)
                 else:
                     _LOGGER.debug(
@@ -1906,6 +1995,7 @@ class LiveSessionSupervisor:
             now = dt_util.utcnow()
             hb_age = self._bus.last_heartbeat_age()
             activity_age = self._bus.last_stream_activity_age(LIVE_ACTIVITY_STREAMS)
+            self._availability.update_feed_health(has_recent_stream_activity(self._bus))
             if status.session_key != _as_int(window.session_key) and status.started:
                 successor = self._live_window(
                     self._known_windows, status=status, allow_terminal=True

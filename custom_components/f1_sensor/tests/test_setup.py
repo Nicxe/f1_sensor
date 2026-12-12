@@ -16,6 +16,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import DATA_ENTITY_PLATFORM
+from homeassistant.helpers.storage import Store
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from yarl import URL
@@ -29,9 +30,12 @@ from custom_components.f1_sensor import (
     CONFIG_SCHEMA,
     RACE_CONTROL_LOG_MAX_FIELD_CHARS,
     RACE_CONTROL_LOG_MAX_ITEMS,
+    F1DataCoordinator,
     RaceControlCoordinator,
     RaceControlLogStore,
+    _async_close_runtime_mapping,
     _async_get_shared_jolpica_client,
+    _async_setup_race_summary,
     _ensure_jolpica_stats_reporting,
     async_migrate_entry,
     async_remove_entry,
@@ -40,10 +44,13 @@ from custom_components.f1_sensor import (
 )
 from custom_components.f1_sensor.auth import f1tv_auth_repair_issue_id
 from custom_components.f1_sensor.const import (
+    API_URL,
     CONF_LIVE_TIMING_AUTH_HEADER,
     CONF_OPERATION_MODE,
     CONF_REPLAY_FILE,
     DOMAIN,
+    DRIVER_STANDINGS_URL,
+    LAST_RACE_RESULTS_URL,
     OPERATION_MODE_DEVELOPMENT,
     OPERATION_MODE_LIVE,
     PLATFORMS,
@@ -52,6 +59,8 @@ from custom_components.f1_sensor.const import (
 from custom_components.f1_sensor.jolpica import JolpicaClient
 from custom_components.f1_sensor.live_delay import LiveDelayReferenceController
 from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
+from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
+from custom_components.f1_sensor.replay_mode import ReplayState
 from custom_components.f1_sensor.runtime import F1RuntimeData
 from custom_components.f1_sensor.signalr import LiveBus
 from custom_components.f1_sensor.team_radio_transcription import (
@@ -232,6 +241,9 @@ class DummyJolpicaClient:
 
 
 class FakeReplayController:
+    replay_active = False
+    state = ReplayState.IDLE
+
     def __init__(self, *args, **kwargs) -> None:
         self._initialized = False
         self.closed = False
@@ -838,6 +850,92 @@ async def test_failed_first_refresh_rolls_back_all_started_runtime(
         assert retry_bus.started is True
         assert isinstance(mock_config_entry.runtime_data, F1RuntimeData)
         assert await async_unload_entry(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize("schedule_season", ["2026", "2027"], ids=["expired", "mixed"])
+async def test_restart_refreshes_previous_season_standings(
+    hass, freezer, enable_custom_integrations, monkeypatch, schedule_season
+) -> None:
+    """A fresh season must replace the still-cached standings when HA starts."""
+    freezer.move_to("2027-01-02T00:00:00Z")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=4,
+        data={"sensor_name": "F1", "data_choice_version": 1},
+        options={
+            "disabled_sensors": sorted(
+                SUPPORTED_SENSOR_KEYS - {"current_season", "driver_standings"}
+            )
+        },
+    )
+    entry.add_to_hass(hass)
+    schedule_url = f"{API_URL}?limit=100"
+    now = datetime.now(UTC).timestamp()
+    previous_standings = {
+        "season": "2026",
+        "round": "23",
+        "DriverStandings": [{"Driver": {"driverId": "test_driver"}, "position": "1"}],
+    }
+    store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_http_cache_v1")
+    await store.async_save(
+        {
+            schedule_url: {
+                "saved_at": now - 90000 if schedule_season == "2026" else now,
+                "ttl_seconds": 86400,
+                "data": {
+                    "MRData": {
+                        "total": "0",
+                        "limit": "100",
+                        "offset": "0",
+                        "RaceTable": {"season": schedule_season, "Races": []},
+                    }
+                },
+            },
+            DRIVER_STANDINGS_URL: {
+                "saved_at": now - 3600,
+                "ttl_seconds": 86400,
+                "data": {
+                    "MRData": {
+                        "total": "1",
+                        "limit": "100",
+                        "offset": "0",
+                        "StandingsTable": {
+                            "season": "2026",
+                            "StandingsLists": [previous_standings],
+                        },
+                    }
+                },
+            },
+        }
+    )
+    responses = {
+        schedule_url: {"RaceTable": {"season": "2027", "Races": []}},
+        DRIVER_STANDINGS_URL: {
+            "StandingsTable": {"season": "2027", "StandingsLists": []}
+        },
+    }
+
+    async def get_json(_client, url, **kwargs):
+        return {
+            "MRData": {"total": "0", "limit": "100", "offset": "0", **responses[url]}
+        }
+
+    monkeypatch.setattr(JolpicaClient, "async_get_json", get_json)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    try:
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert (
+            hass.states.get("sensor.f1_current_season").attributes["season"] == "2027"
+        )
+        assert hass.states.get("sensor.f1_driver_standings").state == "0"
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+    retained = await store.async_load()
+    assert retained[schedule_url]["data"]["MRData"]["RaceTable"]["season"] == "2027"
+    assert (
+        retained[DRIVER_STANDINGS_URL]["data"]["MRData"]["StandingsTable"]["season"]
+        == "2027"
+    )
 
 
 @pytest.mark.parametrize("complete_outage", [False, True], ids=["sprint", "all"])
@@ -1921,7 +2019,7 @@ async def test_legacy_enabled_sensor_migration_is_lossless_and_idempotent(hass) 
     first_data = dict(entry.data)
 
     assert entry.version == 4
-    assert entry.minor_version == 4
+    assert entry.minor_version == 6
     assert entry.unique_id == DOMAIN
     assert "disabled_sensors" not in entry.data
     assert "next_race" not in entry.options["disabled_sensors"]
@@ -1946,3 +2044,123 @@ async def test_async_remove_entry_removes_only_entry_owned_storage(hass) -> None
         await async_remove_entry(hass, entry)
 
     remover.assert_awaited_once_with(hass, entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("enabled", "mode"),
+    [
+        ({"season_results"}, OPERATION_MODE_LIVE),
+        (set(), OPERATION_MODE_LIVE),
+        ({"last_race_results"}, OPERATION_MODE_DEVELOPMENT),
+    ],
+)
+async def test_gp_summary_observes_only_selected_last_race_sensor(hass, enabled, mode):
+    entry = MockConfigEntry(domain=DOMAIN)
+    data = {"operation_mode": mode, "last_race_coordinator": DummyCoordinator()}
+
+    with patch(
+        "custom_components.f1_sensor.RaceSummaryTracker", autospec=True
+    ) as tracker:
+        await _async_setup_race_summary(hass, entry, data, enabled)
+    tracker.assert_not_called()
+    tracker.async_deactivate.assert_awaited_once_with(hass, entry.entry_id)
+    assert "race_summary_tracker" not in data
+
+
+async def test_gp_summary_passively_observes_normal_reads_and_survives_storage_failure(
+    hass, caplog
+):
+    """Normal sensor refreshes alone supply results, including during spoiler protection."""
+    entry = MockConfigEntry(domain=DOMAIN, options={"live_delay_seconds": 18})
+    entry.add_to_hass(hass)
+    spoiler = NoSpoilerModeManager(hass)
+    hass.data[DOMAIN] = {_NO_SPOILER_MANAGER_KEY: spoiler}
+    results = F1DataCoordinator(
+        hass, LAST_RACE_RESULTS_URL, "Results", config_entry=entry
+    )
+    calendar = F1DataCoordinator(hass, API_URL, "Calendar", config_entry=entry)
+    data = {
+        "operation_mode": OPERATION_MODE_LIVE,
+        "last_race_coordinator": results,
+        "race_coordinator": calendar,
+    }
+    published = {"MRData": {"RaceTable": {"Races": [{"raceName": "Published GP"}]}}}
+    schedule = {"MRData": {"RaceTable": {"Races": []}}}
+    revised = {"MRData": {"RaceTable": {"Races": [{"raceName": "Revised GP"}]}}}
+
+    with (
+        patch(
+            "custom_components.f1_sensor.RaceSummaryTracker", autospec=True
+        ) as tracker_type,
+        patch(
+            "custom_components.f1_sensor.fetch_json", new_callable=AsyncMock
+        ) as fetch,
+    ):
+        tracker = tracker_type.return_value
+        await _async_setup_race_summary(hass, entry, data, {"last_race_results"})
+        assert tracker_type.call_args.kwargs["get_delay"]() == 18
+        fetch.assert_not_awaited()
+        assert list(results.async_contexts()) == list(calendar.async_contexts()) == []
+
+        fetch.return_value = published
+        tracker.async_observe.side_effect = OSError("store unavailable")
+        await results.async_refresh()
+        assert results.last_update_success and results.data == published
+        tracker.async_observe.assert_awaited_once_with(
+            None, published, result_fetched_at=None
+        )
+        assert "Could not process GP podium event" in caplog.text
+
+        tracker.async_observe.side_effect = None
+        fetch.return_value = schedule
+        await calendar.async_refresh()
+        tracker.async_observe.assert_awaited_with(
+            schedule, published, result_fetched_at=None
+        )
+
+        await spoiler.async_set_active(True)
+        assert tracker_type.call_args.kwargs["is_blocked"]()
+        fetch.return_value = revised
+        await results.async_refresh()
+        tracker.async_observe.assert_awaited_with(
+            schedule, revised, result_fetched_at=None
+        )
+        assert results.data == published
+        assert fetch.await_count == 3
+
+        await _async_close_runtime_mapping(data)
+        assert results.observe_race_summary is None
+        assert calendar.observe_race_summary is None
+        tracker.async_close.assert_awaited_once()
+
+
+async def test_gp_summary_rechecks_replay_on_actual_input_changes(hass):
+    entry = MockConfigEntry(domain=DOMAIN)
+    hass.data[DOMAIN] = {}
+    replay = FakeReplayController()
+    replay.session_manager = MagicMock()
+    data = {
+        "operation_mode": OPERATION_MODE_LIVE,
+        "last_race_coordinator": DummyCoordinator(),
+        "replay_controller": replay,
+        "live_delay_controller": MagicMock(),
+    }
+    with patch(
+        "custom_components.f1_sensor.RaceSummaryTracker", autospec=True
+    ) as tracker_type:
+        await _async_setup_race_summary(hass, entry, data, {"last_race_results"})
+        tracker = tracker_type.return_value
+        blocked = tracker_type.call_args.kwargs["is_blocked"]
+        replay_changed = replay.session_manager.add_listener.call_args.args[0]
+        replay.state = ReplayState.LOADING
+        replay_changed({})
+        assert blocked()
+        replay.state = ReplayState.PAUSED
+        replay_changed({})
+        tracker.context_changed.assert_called_once()
+        replay.state = ReplayState.IDLE
+        replay_changed({})
+        assert not blocked()
+        assert tracker.context_changed.call_count == 2
+
+        await _async_close_runtime_mapping(data)

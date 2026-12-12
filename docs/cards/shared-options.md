@@ -209,10 +209,7 @@ Prefer the visual editor for module fields and options because it validates the 
 
 Save permanent choices in the Home Assistant card editor.
 
-Converted deprecated configurations retain a recoverable original and show differences for review. Treat conversion as a reviewed starting point and keep a dashboard backup until the new card covers the behavior you use.
-
-Follow [the migration guide](/cards/modular-migration) to convert one card at a time, interpret the review and restore the exact stored deprecated configuration when needed.
-
+For dashboards with retired single-purpose cards, see [Move to the F1 Sensor card](/cards/modular-migration).
 
 ## Related
 

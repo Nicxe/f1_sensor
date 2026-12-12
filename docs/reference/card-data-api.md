@@ -26,6 +26,12 @@ A client on an older backend without `data_api` uses existing entity discovery. 
 
 The command acknowledges the subscription, sends its own initial snapshot for every requested area, then sends changed requested areas. There is no separate initial GET. Unsubscribe using Home Assistant's standard `unsubscribe_events` command. Unknown entries, unsupported areas, unloaded runtime return explicit errors. There is no upgrade-acknowledgement error in the automatic backend.
 
+## Read one teammate pairing
+
+Subscribe to `teammate_duels` for current-season Grand Prix scores. Its summary gives the team, both driver IDs in display order, their wins, counts of decided and excluded rounds, and a revision for each pairing. The optional sensor uses the same summary.
+
+When someone opens a pairing, send `f1_sensor/teammate_duels/details` with the subscribed `entry_id`, integer `season`, `constructor_id`, ordered `driver_ids` and that pairing's `revision`. The response contains the individual races for that pairing. The lookup reads the season results already held by the integration. A different season or an outdated pairing revision returns `changed`. Clear old rows when the summary changes or protection takes effect.
+
 ## Read envelopes
 
 Every snapshot includes `protocol_version`, `entry_id`, `dataset`, `source`, `context`, `generation`, `revision`, `status`, `reason`, `timestamps` and `payload`. `payload` contains processed `state` and `attributes`. Status is `ready`, `stale`, `loading`, `unavailable`, `blocked`, `unsupported` or `closed`.
@@ -149,6 +155,22 @@ Runtime owns neutral calculation models, coordinator listeners, persisted sessio
 Automatic backends advertise `race_control_event: "f1_sensor_race_control_data"` for entry-addressed live log updates. This card channel does not opt an installation into public automation events. Public `f1_sensor_race_control_event` delivery retains its previous sensor/legacy demand. Older backends without this field use the existing event path.
 
 Map, analysis, minisectors, archive and telemetry retain their specialized APIs. Race Control log reads and the `clear_race_control_log` action accept `entry_id` for sensor-free use, or the existing `entity_id`. Supply one address.
+
+### Archive practice and sprint qualifying
+
+The `f1_sensor/history/catalog` response identifies practice and sprint qualifying sessions with a verified schedule by setting `coverage.results` to `on_demand`. An archive client requests a selected classification through `f1_sensor/history/results` with its exact `year`, `round`, `session_key` and `session_type` from the catalog. Pass `entry_id` to address the chosen integration installation. Practice keys distinguish FP1, FP2 and FP3. Sprint qualifying uses `sprint_qualifying`, including historical sprint shootout sessions.
+
+For Jolpica's alpha results, `coverage.provider` is `jolpica` and `coverage.source` is `jolpica_alpha`. The result includes the selection identity, classification rows, attribution and these additional fields.
+
+| Field | Meaning |
+| --- | --- |
+| `coverage.results` | `available` for a classification, `no_data` for a valid empty classification, `not_yet_available` before the lookup window, `not_available` for an unverified or cancelled session, or `provider_unavailable` for a failed lookup. |
+| `coverage.stale` | A saved table is shown after an unsuccessful recheck. |
+| `coverage.reason` | Optional reason for an unavailable result or stale table. |
+| `fetched_at` | UTC ISO 8601 retrieval time for the response data, or `null`. |
+| `retry_at` | Earliest UTC ISO 8601 time for another check, or `null`. It applies to explicit refreshes. |
+
+The integration verifies the selection against the Ergast session catalog. If the catalog is unavailable, the lookup reports a provider error. The lookup window opens at midnight after the session's scheduled date in the circuit's timezone. Lookups run on request and use a shared cache. Preserve missing fields when rendering a classification.
 
 ## Upgrade metadata
 

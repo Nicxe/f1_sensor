@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
+from homeassistant.const import EVENT_STATE_CHANGED
+from homeassistant.core import Event
+from homeassistant.helpers.entity_component import EntityComponent
+from homeassistant.helpers.json import json_bytes
+from homeassistant.util.json import json_loads
 import pytest
 
 from custom_components.f1_sensor import LiveDriversCoordinator
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.live_data_models import CurrentTyresModel
+from custom_components.f1_sensor.sensor import F1CurrentTyresSensor
 
 
 @pytest.fixture
@@ -32,6 +39,57 @@ def projected(coord):
     model = CurrentTyresModel(coord, None, None, None)
     assert model._update_from_coordinator()
     return model._attr_extra_state_attributes["drivers"][0]
+
+
+async def test_full_grid_tyre_history_stays_live_and_recorder_keeps_lap_counts(
+    hass,
+    coordinator,
+    cleanup_test_entity_components,
+    f1_recorder_attribute_schema,
+    caplog,
+):
+    max_bytes, state_attributes = f1_recorder_attribute_schema
+    hass.data[DOMAIN] = {
+        "entry": {
+            "live_state": SimpleNamespace(is_live=True, reason="live"),
+            "live_bus": SimpleNamespace(last_stream_activity_age=lambda: 0),
+        }
+    }
+    component = EntityComponent(logging.getLogger(__name__), "sensor", hass)
+    hass.data.setdefault("_f1_sensor_test_entity_components", []).append(component)
+    sensor = F1CurrentTyresSensor(coordinator, "current_tyres", "entry", "F1")
+    sensor.entity_id = "sensor.f1_current_tyres"
+    await component.async_add_entities([sensor])
+
+    compounds = ["MEDIUM", "SOFT", "HARD"]
+    stints = [
+        {"Compound": compound, "TyresNotChanged": "0", "StartLaps": 0, "TotalLaps": 8}
+        for compound in compounds
+    ]
+    coordinator._on_timingapp(
+        {"Lines": {str(number): {"Stints": stints} for number in range(1, 23)}}
+    )
+    coordinator._on_lapcount({"CurrentLap": 24, "TotalLaps": 58})
+    await hass.async_block_till_done()
+
+    state = hass.states.get(sensor.entity_id)
+    assert state is not None
+    assert state.state == "22"
+    drivers = state.attributes["drivers"]
+    assert len(drivers) == 22
+    for driver in drivers:
+        assert [stint["compound"] for stint in driver["stints"]] == compounds
+    assert len(json_bytes(drivers)) > max_bytes
+
+    event = Event(
+        EVENT_STATE_CHANGED,
+        {"entity_id": state.entity_id, "old_state": None, "new_state": state},
+    )
+    recorded = json_loads(state_attributes.shared_attrs_bytes_from_event(event, None))
+    assert "exceed maximum size" not in caplog.text
+    assert "drivers" not in recorded
+    assert recorded["lap_current"] == 24
+    assert recorded["lap_total"] == 58
 
 
 @pytest.mark.parametrize("age", [0, "0", 3, "3"])
@@ -354,3 +412,68 @@ async def test_reused_model_drops_previous_session_history_on_empty_reset(
     after = model.snapshot()
     assert after.value == 0
     assert after.attributes == {"drivers": [], "lap_current": None, "lap_total": None}
+
+
+async def test_late_same_compound_confirmation_preserves_pit_exit_lap(coordinator):
+    timing(coordinator, 0)
+    tyres(
+        coordinator, 0, Compound="SOFT", TyresNotChanged="0", StartLaps=0, TotalLaps=0
+    )
+    timing(coordinator, 7, InPit=True)
+    timing(coordinator, 7, InPit=False)
+    tyres(
+        coordinator, 1, Compound="SOFT", TyresNotChanged="1", StartLaps=3, TotalLaps=3
+    )
+    timing(coordinator, 11)
+    assert len(projected(coordinator)["stints"]) == 1
+
+    tyres(coordinator, 1, TyresNotChanged="0", TotalLaps=7)
+    first, second = projected(coordinator)["stints"]
+    assert first["last_lap"] == 7
+    assert (second["first_lap"], second["last_lap"], second["tyre_age_at_start"]) == (
+        8,
+        11,
+        3,
+    )
+
+
+async def test_one_pit_exit_cannot_anchor_two_later_confirmed_sets(coordinator):
+    timing(coordinator, 0)
+    tyres(coordinator, 0, Compound="SOFT", TyresNotChanged="0")
+    timing(coordinator, 5, InPit=True)
+    timing(coordinator, 5, InPit=False)
+    tyres(
+        coordinator, 1, Compound="HARD", TyresNotChanged="0", StartLaps=0, TotalLaps=0
+    )
+    assert projected(coordinator)["stints"][1]["first_lap"] == 6
+
+    timing(coordinator, 10)
+    tyres(
+        coordinator, 2, Compound="MEDIUM", TyresNotChanged="0", StartLaps=0, TotalLaps=5
+    )
+    _, observed, additional = projected(coordinator)["stints"]
+    assert observed["first_lap"] == 6
+    assert observed["last_lap"] is None
+    assert additional["first_lap"] is None
+
+
+@pytest.mark.parametrize(
+    "cached_context",
+    [
+        {"pit_exit_completed_lap": "27", "pit_exit_stint_index": 0},
+        {"pit_visit_stint_index": {"invalid": 0}, "observed_in_pit": True},
+    ],
+)
+async def test_bad_checkpoint_pit_context_allows_next_tyre_update(
+    coordinator, cached_context
+):
+    timing(coordinator, 27, InPit=False)
+    tyres(coordinator, 0, Compound="MEDIUM", TyresNotChanged="0")
+    coordinator._on_lap_history({"44": {"tyre_boundaries": cached_context}})
+    timing(coordinator, 28, InPit=False)
+    tyres(
+        coordinator, 1, Compound="HARD", TyresNotChanged="0", StartLaps=0, TotalLaps=1
+    )
+    row = projected(coordinator)
+    assert row["compound"] == "HARD"
+    assert row["completed_laps"] == 28

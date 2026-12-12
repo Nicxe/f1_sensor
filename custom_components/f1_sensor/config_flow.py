@@ -22,7 +22,6 @@ from .const import (
     CONF_ENTITY_NAME_LANGUAGE,
     CONF_ENTITY_NAME_MODE,
     CONF_INSTALL_DASHBOARD_CARDS,
-    CONF_INSTALL_LEGACY_CARDS,
     CONF_LIVE_TIMING_AUTH_HEADER,
     CONF_OPERATION_MODE,
     CONF_RACE_WEEK_START_DAY,
@@ -31,7 +30,6 @@ from .const import (
     CONF_START_F1TV_PAIRING,
     DEFAULT_ENTITY_NAME_LANGUAGE,
     DEFAULT_INSTALL_DASHBOARD_CARDS,
-    DEFAULT_INSTALL_LEGACY_CARDS,
     DEFAULT_OPERATION_MODE,
     DEFAULT_RACE_WEEK_START_DAY,
     DOMAIN,
@@ -69,6 +67,7 @@ SENSOR_OPTIONS = {
     "weather": "Weather",
     "last_race_results": "Last race results",
     "season_results": "Season results",
+    "teammate_duels": "Teammate duels",
     "sprint_results": "Sprint results",
     "lap_position_progression": "Lap position progression",
     "driver_points_progression": "Driver points progression",
@@ -126,7 +125,7 @@ def _normalize_auth_header(value: object) -> str:
 
 class F1FlowHandler(SensorSelectionFlow, config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 4
-    MINOR_VERSION = 4
+    MINOR_VERSION = 6
     _pending_f1tv_setup_data: dict | None = None
     _pending_f1tv_setup_options: dict | None = None
     _completed_f1tv_pairing_session_id: str | None = None
@@ -208,7 +207,6 @@ class F1FlowHandler(SensorSelectionFlow, config_entries.ConfigFlow, domain=DOMAI
                     user_input["exposed_sensor_keys"] = sorted(checked)
                 user_input[CONF_ENTITY_NAME_MODE] = ENTITY_NAME_MODE_LOCALIZED
                 user_input[CONF_ENTITY_NAME_LANGUAGE] = self._current_backend_language()
-                user_input.setdefault(CONF_INSTALL_LEGACY_CARDS, False)
                 data, options = _split_entry_payload(user_input)
                 data[CONF_CARD_DATA_NOTICE_VERSION] = CARD_DATA_NOTICE_VERSION
                 if start_pairing and is_auth_feature_enabled():
@@ -238,10 +236,6 @@ class F1FlowHandler(SensorSelectionFlow, config_entries.ConfigFlow, domain=DOMAI
                     CONF_INSTALL_DASHBOARD_CARDS,
                     DEFAULT_INSTALL_DASHBOARD_CARDS,
                 ),
-            ): cv.boolean,
-            vol.Optional(
-                CONF_INSTALL_LEGACY_CARDS,
-                default=current.get(CONF_INSTALL_LEGACY_CARDS, False),
             ): cv.boolean,
             vol.Optional(
                 CONF_RACE_WEEK_START_DAY,
@@ -402,12 +396,6 @@ class F1FlowHandler(SensorSelectionFlow, config_entries.ConfigFlow, domain=DOMAI
                 default=current.get(
                     CONF_INSTALL_DASHBOARD_CARDS,
                     DEFAULT_INSTALL_DASHBOARD_CARDS,
-                ),
-            ): cv.boolean,
-            vol.Optional(
-                CONF_INSTALL_LEGACY_CARDS,
-                default=current.get(
-                    CONF_INSTALL_LEGACY_CARDS, DEFAULT_INSTALL_LEGACY_CARDS
                 ),
             ): cv.boolean,
             vol.Optional(
@@ -663,12 +651,6 @@ class F1OptionsFlow(SensorSelectionFlow, config_entries.OptionsFlow):
                 default=current.get(
                     CONF_INSTALL_DASHBOARD_CARDS,
                     DEFAULT_INSTALL_DASHBOARD_CARDS,
-                ),
-            ): cv.boolean,
-            vol.Optional(
-                CONF_INSTALL_LEGACY_CARDS,
-                default=current.get(
-                    CONF_INSTALL_LEGACY_CARDS, DEFAULT_INSTALL_LEGACY_CARDS
                 ),
             ): cv.boolean,
             vol.Optional(

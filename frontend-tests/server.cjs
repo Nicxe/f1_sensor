@@ -27,7 +27,7 @@ http.createServer((request, response) => {
     response.end(`${JSON.stringify(languages)}\n`);
     return;
   }
-  const relative = pathname === '/' ? 'frontend-tests/fixture.html' : pathname.replace(/^\/+/, '');
+  const relative = pathname === '/' ? 'frontend-tests/modular.html' : pathname.replace(/^\/+/, '');
   const file = path.resolve(root, relative);
   if (!file.startsWith(`${root}${path.sep}`)) {
     response.writeHead(403).end('Forbidden');

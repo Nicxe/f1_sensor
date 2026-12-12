@@ -9,11 +9,10 @@ const { telemetryPlan, telemetryModel } = await load('./telemetry-data.js');
 const { replayModel } = await load('./data.js');
 const { cardAccent, PALETTES, SIGNALS } = await load('./semantics.js');
 let telemetryLoading;
-const { restoreLegacy, isLegacyConfig } = await load('./migration.js');
-const { resultChoices, resultsModel, standingsModel, progressionModel, archiveModel, archivePlan } = await load('./season-data.js');
+const { teammateDuelModel, resultChoices, resultsModel, standingsModel, progressionModel, archiveModel, archivePlan } = await load('./season-data.js');
 
 export class F1SensorCardEditor extends LitElement {
-  static properties = { hass: { attribute: false }, config: { state: true }, selected: { state: true }, error: { state: true }, pendingPreset: { state: true }, entries: { state: true }, transfer: { state: true }, templateName: { state: true }, pendingTemplate: { state: true }, templateEntry: { state: true }, pendingRestore: { state: true }, originalTransfer: { state: true }, arranging: { state: true } };
+  static properties = { hass: { attribute: false }, config: { state: true }, selected: { state: true }, error: { state: true }, pendingPreset: { state: true }, entries: { state: true }, transfer: { state: true }, templateName: { state: true }, pendingTemplate: { state: true }, templateEntry: { state: true }, arranging: { state: true } };
   static styles = [sharedStyles, css`
     :host { container-type:inline-size; --f1-text:var(--primary-text-color,#e9edf3); --f1-muted:var(--secondary-text-color,#b9c1ce); --f1-surface:var(--card-background-color,#17202b); --f1-border:var(--divider-color,#637083); --editor-card-accent:var(--primary-color,#03a9f4); --editor-module-accent:#e10600; }
     .builder { min-width:0; }
@@ -74,12 +73,12 @@ export class F1SensorCardEditor extends LitElement {
     textarea { min-height:130px; font-family:monospace; font-size:.85em; }
     @media(forced-colors:active) { .scope-panel,.selected-module,.module-row[data-selected=true] { border-color:CanvasText; } .scope-badge,.module-number { border-color:CanvasText; color:CanvasText; } }
   `];
-  constructor() { super(); this.archive = new HistoryResources(() => this.requestUpdate()); this.telemetry = new HistoryResources(() => this.requestUpdate()); this.history = []; this.entries = []; this.selected = ''; this.error = ''; this.pendingPreset = ''; this.transfer = ''; this.templateName = ''; this.pendingTemplate = null; this.templateEntry = ''; }
+  constructor() { super(); this.editorSources = new Map(); this.archive = new HistoryResources(() => this.requestUpdate()); this.telemetry = new HistoryResources(() => this.requestUpdate()); this.history = []; this.entries = []; this.selected = ''; this.error = ''; this.pendingPreset = ''; this.transfer = ''; this.templateName = ''; this.pendingTemplate = null; this.templateEntry = ''; }
   setConfig(value) { this.config = configAPI.normalizeConfig(value); if (!this.selected || !this.config.modules.some(module => module.id === this.selected)) this.selected = this.config.modules[0]?.id ?? ''; }
   get language() { return this.hass?.locale?.language ?? this.hass?.language ?? 'en'; }
   w(source, replacements = {}) { return words(this.language, source, replacements); }
   connectedCallback() { super.connectedCallback(); this.requestUpdate(); }
-  disconnectedCallback() { super.disconnectedCallback(); this.archive.close(); this.telemetry.close(); this.stopEntries?.(); this.stopEntries = null; this.connection = null; this.stopTraceRoster?.(); this.stopTraceRoster = null; this.traceRoster = null; this.traceRosterEntry = null; }
+  disconnectedCallback() { super.disconnectedCallback(); this.archive.close(); this.telemetry.close(); this.stopEntries?.(); this.stopEntries = null; this.connection = null; this.syncEditorSource(null, null); }
   willUpdate() {
     if (this.isConnected && this.hass?.connection && this.connection !== this.hass.connection) {
       this.stopEntries?.(); this.connection = this.hass.connection;
@@ -87,24 +86,40 @@ export class F1SensorCardEditor extends LitElement {
     }
     const entry = this.config?.f1_entry_id ? this.entries.find(item => item.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
     const module = this.config?.modules.find(item => item.id === this.selected);
-    this.syncTraceRoster(entry, module);
+    this.syncEditorSource(entry, module);
     this.telemetry.sync(this.hass, this.isConnected && entry && module?.type === 'telemetry' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? telemetryPlan(module, entry, replayModel(this.hass, entry), query => this.telemetry.read(query)).requests : []);
     this.archive.sync(this.hass, this.isConnected && entry && module?.type === 'archive' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? archivePlan(module, entry.entry_id, query => this.archive.read(query)).requests : []);
   }
-  syncTraceRoster(entry, module) {
-    const wanted = this.isConnected && this.hass?.connection && module?.type === 'lap_chart'
-      && module.options.metric === 'cumulative_lap_delta' && entry?.data_api?.enabled?.includes('driver_list');
-    if (!wanted || this.traceRosterEntry !== entry?.entry_id || this.traceRosterConnection !== this.hass?.connection) {
-      this.stopTraceRoster?.(); this.stopTraceRoster = null; this.traceRoster = null;
-      this.traceRosterEntry = null; this.traceRosterConnection = null;
+  editorDataEntry(entry) {
+    if (!entry) return null;
+    const cardData = { ...entry.card_data };
+    for (const [key, resource] of this.editorSources) {
+      if (resource.entryId === entry.entry_id && resource.connection === this.hass?.connection) cardData[key] = resource.state;
     }
-    if (wanted && !this.stopTraceRoster) {
-      this.traceRosterEntry = entry.entry_id; this.traceRosterConnection = this.hass.connection;
-      this.stopTraceRoster = watchCardData(this.hass, entry.entry_id, 'driver_list', state => { this.traceRoster = state; this.requestUpdate(); });
+    return { ...entry, card_data: cardData };
+  }
+  syncEditorSource(entry, module) {
+    const wanted = new Set();
+    if (this.isConnected && this.hass?.connection && entry) {
+      if (module?.type === 'teammate_duels') {
+        wanted.add('session_context');
+        if (spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') wanted.add('teammate_duels');
+      }
+      if (module?.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta') wanted.add('driver_list');
+    }
+    for (const [key, resource] of this.editorSources) {
+      if (wanted.has(key) && entry.data_api?.enabled?.includes(key) && resource.entryId === entry.entry_id && resource.connection === this.hass.connection) continue;
+      resource.stop?.(); this.editorSources.delete(key);
+    }
+    for (const key of wanted) {
+      if (!entry.data_api?.enabled?.includes(key) || this.editorSources.has(key)) continue;
+      const resource = { entryId: entry.entry_id, connection: this.hass.connection };
+      this.editorSources.set(key, resource);
+      resource.stop = watchCardData(this.hass, entry.entry_id, key, state => { resource.state = state; this.requestUpdate(); });
     }
   }
   traceDriverChoices(entry) {
-    const selected = entry ? { ...entry, card_data: { ...entry.card_data, driver_list: this.traceRoster } } : null;
+    const selected = this.editorDataEntry(entry);
     const drivers = array(source(this.hass, selected, 'driver_list').attributes?.drivers);
     const choices = new Map();
     for (const driver of drivers) {
@@ -151,22 +166,6 @@ export class F1SensorCardEditor extends LitElement {
     this.reviewTemplate(this.transfer);
     event.target.value = '';
   }
-  restoreOriginal() {
-    try {
-      const config = restoreLegacy(this.config);
-      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
-    } catch (error) { this.error = error.message; }
-  }
-  migrationSettings() {
-    if (!isLegacyConfig(this.config?.migration?.original)) return '';
-    return html`<details><summary>${this.w('modular.original_card_and_recovery')}</summary>
-      <p>${this.w('modular.this_card_was_converted_from')} <code>${this.config.migration.original.type}</code>.</p>
-      <p>${this.w('modular.the_saved_original_includes_settings_that_could_not_be_converted_restoring_replaces_the_current')}</p>
-      <div class="buttons"><button @click=${() => { this.originalTransfer = JSON.stringify(restoreLegacy(this.config), null, 2); }}>${this.w('modular.export_original')}</button><button @click=${() => { this.pendingRestore = true; }}>${this.w('modular.restore_original')}</button></div>
-      ${this.originalTransfer ? html`<label><span>${this.w('modular.original_configuration')}</span><textarea readonly .value=${this.originalTransfer}></textarea></label>` : ''}
-      ${this.pendingRestore ? html`<div class="notice" role="status"><p>${this.w('modular.replace_this_converted_card_with_its_exact_saved_original')}</p><div class="buttons"><button @click=${() => { this.pendingRestore = false; }}>${this.w('modular.cancel_restoration')}</button><button @click=${() => this.restoreOriginal()}>${this.w('modular.restore_original_card')}</button></div></div>` : ''}
-    </details>`;
-  }
   setGroup(group, key, value) { this.updateConfig(config => { config[group][key] = value; return config; }); }
   setModule(key, value) { this.updateConfig(config => { const module = config.modules.find(module => module.id === this.selected); if (module) { module[key] = value; if (['timing', 'archive'].includes(module.type) && key === 'fields') module.options.profile = 'custom'; } return config; }); }
   toggleField(key, fields, id, checked) {
@@ -179,9 +178,11 @@ export class F1SensorCardEditor extends LitElement {
     }
     this.setModule(key, selected);
   }
-  fieldName(module, id) {
-    return module.type === 'timing' && id === 'position'
-      ? this.w('modular.timing_position_column') : label(fieldDefinition(module, id), this.language) || id;
+  fieldName(module, id, archiveSessionKind) {
+    if (module.type === 'timing' && id === 'position') return this.w('modular.timing_position_column');
+    const field = fieldDefinition(module, id);
+    if (archiveSessionKind === 'sprint_qualifying' && /^q[123]_time$/.test(id)) return label({ ...field, label: field.label.replace('Q', 'SQ') }, this.language);
+    return label(field, this.language) || id;
   }
   setOption(key, value) {
     this.updateConfig(config => {
@@ -399,7 +400,7 @@ export class F1SensorCardEditor extends LitElement {
       </details>
       ${['timing', 'archive'].includes(module.type) && module.options.profile !== 'custom' && (module.type !== 'archive' || module.options.content === 'classification') ? html`<p class="muted">${this.w('modular.this_profile_chooses_the_columns_changing_a_checkbox_or_order_switches_to_custom_columns')}</p>` : ''}
       <details open><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
-        ${this.check(this.fieldName(module, id), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
+        ${this.check(this.fieldName(module, id, archiveState?.sessionKind), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
         ${module.fields.includes(id) && !tyreHistory ? html`<button aria-label=${`${this.w('modular.move_up')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === 0} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]]; this.setModule('fields', fields); }}>↑</button><button aria-label=${`${this.w('modular.move_down')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === module.fields.length - 1} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]]; this.setModule('fields', fields); }}>↓</button>` : ''}
         ${!available.includes(id) ? html`<small class="muted">${this.w('modular.saved_not_used_by_this_view')}</small>` : ''}
       </div>`)}</details>
@@ -491,6 +492,14 @@ export class F1SensorCardEditor extends LitElement {
           const choices = model.allRounds.map(item => [String(item.id), `${item.id} · ${item.race_name ?? ''}`]);
           if (value && !choices.some(([id]) => id === value)) choices.push([value, `${value} · ${this.w('modular.saved_selection')}`]);
           return this.select(title, value, [['', this.w('modular.all_available_rounds')], ...choices], value => this.setOption(key, value));
+        }
+        if (module.type === 'teammate_duels' && key === 'pair') {
+          const entry = this.config.f1_entry_id ? this.entries.find(item => item.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
+          const selected = this.editorDataEntry(entry);
+          const clear = spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
+          const choices = clear ? teammateDuelModel(this.hass, selected, module).pairs.map(pair => [pair.id, pair.label]) : [];
+          if (value && !choices.some(([id]) => id === value)) choices.push([value, this.w('modular.saved_selection_unavailable')]);
+          return this.select(title, value, [['', this.w('modular.duel_first_pair')], ...choices], value => this.setOption(key, value));
         }
         if (option.type === 'source_choice') {
           if (!['race_results', 'sprint_results'].includes(module.options.content)) return '';
@@ -627,7 +636,7 @@ export class F1SensorCardEditor extends LitElement {
           <p class="muted">${this.w('modular.optional_viewing_controls_change_integration_settings_live_delay_affects_this_installation_and_its_automations')}</p>
           ${this.check(this.w('modular.always_hide_spoilers_in_this_card'), this.config.context.spoilers === 'hide', value => this.setGroup('context', 'spoilers', value ? 'hide' : 'inherit'))}
           </details>
-          ${this.appearanceSettings()}${this.actionSettings()}${this.migrationSettings()}
+          ${this.appearanceSettings()}${this.actionSettings()}
           <details><summary>${this.w('modular.reusable_templates')}</summary><p class="muted">${this.w('modular.export_a_named_template_or_paste_open_one_to_review_it_before_replacing_this')}</p>
           ${this.input(this.w('modular.template_name'), this.templateName, value => { this.templateName = value; })}
           <label><span>${this.w('modular.template_json')}</span><textarea .value=${this.transfer} @input=${event => { this.transfer = event.target.value; }}></textarea></label>
@@ -642,7 +651,7 @@ export class F1SensorCardEditor extends LitElement {
         <section class="scope-panel module-scope" data-scope="module" aria-labelledby="modules-title"><div class="scope-heading"><span class="scope-badge" aria-hidden="true">${this.w('modular.module')}</span><div><p class="scope-kicker">${this.w('modular.selected_content')}</p><h3 id="modules-title">${this.w('modular.modules')}</h3><p class="scope-description">${this.w('modular.choose_a_module_to_edit_only_its_content_behavior_and_appearance')}</p></div></div>
           <button aria-expanded=${String(Boolean(this.arranging))} aria-controls="module-arrangement" @click=${() => { this.arranging = !this.arranging; }}>${this.w('modular.arrange_modules')}</button>
           ${this.arranging ? html`<div id="module-arrangement"><f1-module-arranger .config=${this.config} .language=${this.language} .selected=${this.selected} @module-selected=${event => { event.stopPropagation(); this.selected = event.detail.id; }} @arrangement-changed=${event => { event.stopPropagation(); this.updateConfig(config => ({ ...config, ...event.detail })); }}></f1-module-arranger></div>` : ''}
-          <ol class="module-list">${repeat(this.config.modules, module => module.id, (module, index) => html`<li class="module-row" data-selected=${String(this.selected === module.id)}><button class="select-module" data-module=${module.id} aria-label=${`${index + 1}. ${moduleTitle(module, this.language)}`} aria-pressed=${String(this.selected === module.id)} @click=${() => { this.selected = module.id; }}><span class="module-index">${String(index + 1).padStart(2, '0')}</span><span class="module-name">${moduleTitle(module, this.language)}${this.config.layout === 'columns' ? html`<small class="module-width">${this.columnWidth(module.column_span)}</small>` : ''}</span></button><button ?disabled=${index === 0} aria-label=${`${this.w('modular.move_up')} ${moduleTitle(module, this.language)}`} @click=${() => this.move(module.id, -1)}>↑</button><button ?disabled=${index === this.config.modules.length - 1} aria-label=${`${this.w('modular.move_down')} ${moduleTitle(module, this.language)}`} @click=${() => this.move(module.id, 1)}>↓</button></li>`)}</ol>
+          <ol class="module-list">${repeat(this.config.modules, module => module.id, (module, index) => html`<li class="module-row" data-selected=${String(this.selected === module.id)}><button class="select-module" data-module=${module.id} aria-pressed=${String(this.selected === module.id)} @click=${() => { this.selected = module.id; }}><span class="module-index">${index + 1}.</span> <span class="module-name">${moduleTitle(module, this.language)}${this.config.layout === 'columns' ? html`<small class="module-width">${this.columnWidth(module.column_span)}</small>` : ''}</span></button><button ?disabled=${index === 0} aria-label=${`${this.w('modular.move_up')} ${moduleTitle(module, this.language)}`} @click=${() => this.move(module.id, -1)}>↑</button><button ?disabled=${index === this.config.modules.length - 1} aria-label=${`${this.w('modular.move_down')} ${moduleTitle(module, this.language)}`} @click=${() => this.move(module.id, 1)}>↓</button></li>`)}</ol>
           ${this.select(this.w('modular.add_module'), '', [['', this.w('modular.choose_content')], ...Object.values(MODULES).map(module => [module.id, label(module, this.language)])], value => { if (!value) return; const module = configAPI.makeModule(value, this.config.modules); this.updateConfig(config => ({ ...config, modules: [...config.modules, module] })); this.selected = module.id; })}
           ${this.moduleSettings()}
         </section>

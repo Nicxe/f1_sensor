@@ -1,35 +1,34 @@
 ---
 id: modular-migration
 title: Move to the F1 Sensor card
-description: Convert a deprecated F1 dashboard card, review every change and keep a recoverable original.
+description: Replace retired single-purpose dashboard cards and find the archived card package.
 toc_max_heading_level: 2
 ---
 
+F1 Sensor now ships one dashboard card, `custom:f1-sensor-card`. An upgrade leaves your saved dashboard configuration in place. A dashboard tile that still uses a retired card type will show a missing custom element unless you install that card separately.
 
-The earlier single-purpose F1 dashboard cards are deprecated. Move each dashboard configuration to `custom:f1-sensor-card`, which replaces them with configurable modules in one visual editor.
+<span id="convert-an-existing-card" />
+<span id="read-the-conversion-review" />
+<span id="restore-or-export-the-original" />
 
-The new card gets [data automatically for its modules](/features/card-data-and-sensors). Existing sensor choices are kept after an update; see [the optional upgrade notice](/getting-started/required-data-choice).
+## Before upgrading
 
-:::warning[Deprecated cards]
-Deprecated card types are kept only to help existing dashboards move. Do not use them for a new dashboard. Future development and documentation target the **F1 Sensor** card.
-:::
+Back up your dashboard. If your installed version still offers **Review conversion** in the old card editor, duplicate the card and convert the copy. Review changed settings and custom entity sources, save the modular card, and compare both tiles before removing the original. Already converted cards use `custom:f1-sensor-card` and can be kept as they are.
 
-## Convert an existing card
+<span id="build-the-replacement-manually" />
+<span id="finish-the-new-configuration" />
 
-1. Make a dashboard backup. To compare both versions, duplicate the old card before converting the copy.
-2. Open the old card in the Home Assistant dashboard editor.
-3. In **This card is deprecated**, select **Review conversion**.
-4. Choose the correct F1 Sensor installation if the converter cannot identify it uniquely.
-5. Open every **Choose again or keep the original**, **Changed behavior** and **Transferred settings** section.
-6. Review the sample-data preview and accept the review statement.
-7. Select **Apply conversion**. This changes only the editor draft.
-8. Configure any missing choices in the new editor, preview the result and select **Save** in Home Assistant.
+## After upgrading
 
-The converter stores an exact copy of the original configuration inside the converted card. Canceling the conversion leaves the original unchanged.
+Add an **F1 Sensor** card alongside the old tile. Choose the closest [preset](/cards/cards-overview) and select the modules below. Check your installation, columns, driver filters and appearance before saving. Keep the old tile's YAML until you have compared the result.
 
-## Understand what the converter creates
+To continue using the retired cards, follow the manual installation instructions in the [frozen standalone archive](https://github.com/Nicxe/f1-sensor-live-data-card). Its README lists the tested versions and resource URL. The archive has no ongoing maintenance or guarantee of compatibility with future releases.
 
-| Deprecated card purpose | New starting point |
+<span id="understand-what-the-converter-creates" />
+
+## Choose replacement modules
+
+| Former card | Suggested modules |
 | --- | --- |
 | Weekend Hub | Overview, Session timeline, Strategy analysis, Battles and position changes, Replay telemetry |
 | Next Race | Overview, Schedule, current weather and race-start forecast |
@@ -50,44 +49,3 @@ The converter stores an exact copy of the original configuration inside the conv
 | Season Progression | Season progression |
 | Replay Control | Replay |
 | Track Map | Track map |
-
-This is a sensible starting point, not an exact visual copy. The new card combines shared focus, session selection, accessibility and data-availability behavior that did not exist consistently across the deprecated cards.
-
-## Read the conversion review
-
-| Review group | Meaning |
-| --- | --- |
-| **Transferred settings** | The setting has a supported destination in the new card. |
-| **Changed behavior** | The closest supported behavior is applied and the difference is explained. |
-| **Choose again or keep the original** | No equivalent is applied; choose a new value or retain the original configuration. |
-
-Entity overrides normally become installation-based source discovery. Timing symbols remain available even when a deprecated card hid color indicators. Weather settings can become separate current-condition and race-start forecast modules.
-
-Temporary archive and replay selections are not inferred. Select an archive event in its module or load a replay after conversion. Conversion never starts live data, loads a replay, changes Live Delay or changes global spoiler protection.
-
-## Finish the new configuration
-
-After applying the conversion draft:
-
-1. Confirm the selected installation and card title.
-2. Reorder, add or remove modules for the dashboard's purpose.
-3. Review fields, filters, driver or team focus and unavailable-data behavior for every module.
-4. Choose stacked or tabbed layout and adjust appearance and timing signals.
-5. Save the card, reopen its editor and confirm the saved choices.
-
-The old configuration may contain options with no direct equivalent. These remain in the stored original and are shown in the review instead of being silently discarded.
-
-## Restore or export the original
-
-Open the converted card editor and expand its migration section.
-
-- **Export original** copies the exact stored deprecated configuration as JSON.
-- **Restore original…** shows a confirmation inside the editor, then replaces the current draft with that stored configuration.
-
-Restoring does not save the dashboard automatically. Review the draft and select **Save** only if you intentionally want to return to the deprecated card.
-
-## Build the replacement manually
-
-If a deprecated card does not open its converter, add a new **F1 Sensor** card and choose the closest preset from [the card overview](/cards/cards-overview). Use the mapping above to add the equivalent modules, then remove the deprecated card after the new configuration is saved.
-
-For module setup, see [Build your F1 Sensor card](/cards/modular). For readable layouts and non-color signals, see [card accessibility](/cards/modular-accessibility).

@@ -48,8 +48,9 @@ class _Session:
 
 
 async def test_live_session_http_cache_bust_and_last_good_matrix(
-    hass, monkeypatch
+    hass, monkeypatch, freezer
 ) -> None:
+    freezer.move_to("2026-03-01T00:00:00Z")
     coordinator = LiveSessionCoordinator(
         hass,
         2026,
@@ -169,8 +170,9 @@ async def test_fia_documents_resolution_result_and_failure_matrix(
         await empty._async_update_data()
 
 
+@pytest.mark.parametrize("schedule_key", [API_URL, f"{API_URL}?limit=100"])
 async def test_f1_data_validation_provider_rollover_and_failure_matrix(
-    hass, monkeypatch
+    hass, monkeypatch, schedule_key
 ) -> None:
     current_cache = {
         API_URL: {"data": {"MRData": {"RaceTable": {"season": "2025"}}}},
@@ -178,6 +180,7 @@ async def test_f1_data_validation_provider_rollover_and_failure_matrix(
         "keep": {},
     }
     persisted = dict(current_cache)
+    persisted[schedule_key] = persisted.pop(API_URL)
     persist_save = Mock()
     entry = MockConfigEntry(domain="f1_sensor")
     entry.add_to_hass(hass)
@@ -191,7 +194,6 @@ async def test_f1_data_validation_provider_rollover_and_failure_matrix(
         persist_save=persist_save,
         config_entry=entry,
     )
-    assert coordinator._last_seen_season == "2025"
     assert coordinator._extract_season(None) is None
     assert (
         coordinator._extract_season(
@@ -239,7 +241,6 @@ async def test_f1_data_validation_provider_rollover_and_failure_matrix(
     await hass.async_block_till_done(wait_background_tasks=True)
     await coordinator.async_refresh()
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert coordinator._last_seen_season == "2026"
     assert "keep" in current_cache
     assert not any("/ergast/f1/current" in key for key in current_cache)
     persist_save.assert_called_once()

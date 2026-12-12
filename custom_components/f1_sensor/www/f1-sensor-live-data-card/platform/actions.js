@@ -4,31 +4,6 @@ const ACTION_CONFIG_KEYS = {
   double_tap: 'double_tap_action',
 };
 
-const INTERACTIVE_SELECTOR = [
-  'a',
-  'button',
-  'ha-button',
-  'ha-control-button',
-  'ha-icon-button',
-  'ha-select',
-  'ha-switch',
-  'input',
-  'select',
-  'textarea',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="menuitem"]',
-  '[role="option"]',
-  '[role="slider"]',
-  '[role="switch"]',
-  '[role="tab"]',
-].join(',');
-
-export const isF1InteractiveTarget = (event) => {
-  const target = event?.composedPath?.()[0] || event?.target;
-  return target !== event?.currentTarget && Boolean(target?.closest?.(INTERACTIVE_SELECTOR));
-};
-
 export const resolveF1ActionEntity = (host) => {
   const config = host?.config || {};
   return config.entity
@@ -81,10 +56,4 @@ export const dispatchF1CardAction = (host, actionName = 'tap') => {
     },
   }));
   return true;
-};
-
-export const handleF1CardActionKeydown = (host, event) => {
-  if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
-  event.preventDefault();
-  host?._handleCardAction?.('tap');
 };

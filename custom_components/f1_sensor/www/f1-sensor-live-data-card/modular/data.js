@@ -953,6 +953,7 @@ export function retainedSourceKey(module) {
     weather: options.content === 'track_conditions' ? 'track_weather' : 'weather',
     calendar: options.range === 'season' ? 'current_season' : 'next_race',
     documents: 'fia_documents',
+    teammate_duels: 'teammate_duels',
     results: ({ latest_race: 'last_race_results', race_results: 'season_results', sprint_results: 'sprint_results', starting_grid: 'starting_grid' })[options.content],
     standings: options.competitors === 'teams' ? 'constructor_standings' : 'driver_standings',
     progression: options.competitors === 'teams' ? 'constructor_points_progression' : 'driver_points_progression',

@@ -82,9 +82,9 @@ process.stdout.write(JSON.stringify({
   mismatchedPlaceholders,
   swedish: translate('sv-SE', 'modular.no_session_data_is_currently_available_your_settings_are_kept'),
   dutch: translate('nl-NL', 'modular.no_session_data_is_currently_available_your_settings_are_kept'),
-  replacement: translate('sv', 'a11y.open_details', { title: 'Testkort' }),
-  german: translate('de-DE', 'card.weather.name'),
-  fallback: translate('zz-ZZ', 'card.weather.name'),
+  replacement: translate('sv', 'modular.editing_module_value_of_length', { value: '2', length: '3' }),
+  german: translate('de-DE', 'card.modular.description'),
+  fallback: translate('zz-ZZ', 'card.modular.description'),
   singular: translatePlural('nl', 'modular.column_count', 1),
   plural: translatePlural('sv', 'modular.column_count', 3),
 }));
@@ -180,10 +180,10 @@ def test_frontend_locales_use_source_keys_fallbacks_and_safe_placeholders() -> N
         "nl", "modular.no_session_data_is_currently_available_your_settings_are_kept"
     )
     assert payload["replacement"] == _message(
-        "sv", "a11y.open_details", title="Testkort"
+        "sv", "modular.editing_module_value_of_length", value="2", length="3"
     )
-    assert payload["german"] == _message("de", "card.weather.name")
-    assert payload["fallback"] == _message("en", "card.weather.name")
+    assert payload["german"] == _message("de", "card.modular.description")
+    assert payload["fallback"] == _message("en", "card.modular.description")
     assert payload["singular"] == _message("nl", "modular.column_count.one", count="1")
     assert payload["plural"] == _message("sv", "modular.column_count.other", count="3")
 

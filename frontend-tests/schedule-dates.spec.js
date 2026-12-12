@@ -69,38 +69,3 @@ for (const transport of ['entity', 'direct']) {
     expect((await new AxeBuilder({ page }).include('f1-sensor-card').analyze()).violations).toEqual([]);
   });
 }
-
-test('legacy archive does not use final as proof of a date-only start and retains old dated races', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-09-20T12:00:00Z'));
-  await page.goto('/frontend-tests/fixture.html');
-  await page.waitForFunction(() => typeof window.mountF1Element === 'function');
-  await page.evaluate(async () => {
-    await window.mountF1Element({ type: 'f1-last-race-results-card' });
-    const card = document.querySelector('f1-last-race-results-card');
-    window.dateCatalog = { year: 2026, meetings: [{ meeting_key: 'dated-meeting', round: 1, name: 'Dated Grand Prix', circuit_timezone: 'UTC', sessions: [
-      { session_key: 'qualifying', name: 'Qualifying', kind: 'qualifying', start: '2026-09-19T15:00:00Z', coverage: { results: 'available' }, final: true },
-      { session_key: 'race', name: 'Race', kind: 'race', date: '2026-09-20', start: null, start_precision: 'date', coverage: { results: 'available' }, final: true },
-    ] }] };
-    card.hass = { ...card.hass, callWS: async query => query.type.endsWith('/catalog') ? window.dateCatalog : { results: [] } };
-    card.setConfig({ ...card.config, history_entry_id: 'dates', history_year: 2026 });
-    await card._switchResultScope('archive');
-  });
-  const session = page.getByRole('combobox', { name: 'Session', exact: true });
-  await expect(session).toHaveValue('qualifying');
-  await page.evaluate(async () => {
-    window.dateCatalog.meetings[0].sessions[1].date = '2026-09-19';
-    await document.querySelector('f1-last-race-results-card')._loadArchiveCatalog(true);
-  });
-  // An unknown time on the same day as qualifying cannot establish which was last.
-  await expect(session).toHaveValue('');
-  await expect(page.getByText('No session matches this selection. Choose another event or session.', { exact: true })).toBeVisible();
-  await session.selectOption('race');
-  await expect(session).toHaveValue('race');
-  await expect(page.getByText('No classification is available for this session.', { exact: true })).toBeVisible();
-  await page.evaluate(async () => {
-    window.dateCatalog.meetings[0].sessions[1].cancelled = true;
-    await document.querySelector('f1-last-race-results-card')._loadArchiveCatalog(true);
-  });
-  await expect(session).toHaveValue('race');
-  await expect(page.getByText('This session was cancelled. Any available records are shown below.', { exact: true })).toBeVisible();
-});

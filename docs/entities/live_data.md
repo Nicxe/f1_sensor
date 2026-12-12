@@ -10,7 +10,9 @@ Use these entities to follow a session, build timing dashboards, and trigger aut
 
 ## Availability model
 
-Most live entities need an active session and **Enable live F1 API** in [Configuration](/getting-started/add-integration). Outside a session they may become unavailable; Driver List retains its last known data for dashboard graphics. Check the individual reference for exceptions.
+Most live entities need **Enable live F1 API** in [Configuration](/getting-started/add-integration). When the schedule confirms a break between sessions or the end of the season, live observations such as track weather, flags and lap count show `unknown`. Home Assistant counts these entities as available in Integration Health. Driver List keeps its last known data for dashboard graphics.
+
+During a live session, an expected source that stops responding makes the affected observations `unavailable`. Individual entity references describe access requirements and which sessions supply a measurement. For automations that need a usable reading, use `has_value(entity_id)`. For a session-end action, follow the Session Status phases. An automation that watches only for `unavailable` will no longer fire for a confirmed scheduled break.
 
 | Data mode | What to expect |
 | --- | --- |

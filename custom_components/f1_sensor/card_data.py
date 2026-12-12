@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Iterable
 from copy import deepcopy
+from datetime import timedelta
 from time import monotonic
 from typing import Any
 from uuid import uuid4
@@ -33,6 +35,7 @@ from .static_data_models import (
 CONF_CARD_DATA_FEATURES = "card_data_features"
 CONF_EXPOSED_SENSOR_KEYS = "exposed_sensor_keys"
 DATA_PROTOCOL_VERSION = 1
+_RACE_CONTROL_HISTORY = frozenset({"race_control", "track_limits", "investigations"})
 
 
 def available_card_features(entry: ConfigEntry) -> frozenset[str]:
@@ -71,6 +74,9 @@ class CardDataStore:
         self._restored = set()
         self._published = {}
         self._waiting_for_source = set()
+        self._retired_timing_revisions = {}
+        self._retired_grid_observation = 0
+        self._grid_revisions = deque()
         self._storage = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_card_data_v1")
 
     async def async_start(self):
@@ -101,6 +107,7 @@ class CardDataStore:
             self._lifecycle_unsubs.append(
                 availability.add_listener(self._availability_changed)
             )
+        self._check_context()
         self._reconcile_listeners()
         for key in self._wanted():
             self.snapshot(key)
@@ -145,7 +152,10 @@ class CardDataStore:
         if self._context_token is not None and token != self._context_token:
             previous = self._context_token
             saved = self._persisted
-            self.reset_for_replay()
+            live_session_change = (
+                previous[0] == token[0] == "live" and previous[2:] == token[2:]
+            )
+            self.reset_for_replay(live_session_change=live_session_change)
             if (
                 previous[1] is None
                 and previous[0] == token[0]
@@ -167,11 +177,30 @@ class CardDataStore:
         return token
 
     @callback
-    def reset_for_replay(self):
+    def reset_for_replay(self, *, live_session_change=False):
         """Retire model state before a session/source change or replay rebuild."""
+        if not live_session_change:
+            # A matching session key alone cannot authorize an observation
+            # from before a replay, seek or live-delay change.
+            self._retired_grid_observation = getattr(
+                self.data.get("starting_grid_coordinator"), "grid_observation", 0
+            )
+        self._grid_revisions.clear()
         self.generation = uuid4().hex
         self._models.clear()
         self._waiting_for_source = set(LIVE_PRODUCTS)
+        # These push coordinators also receive frames with no dashboard open.
+        # A retained value is current only after an accepted post-reset delivery.
+        self._retired_timing_revisions = {
+            key: revision
+            for key in ("track_status", "race_lap_count")
+            if isinstance(
+                revision := getattr(
+                    self.data.get(LIVE_PRODUCTS[key][0]), "delivery_revision", None
+                ),
+                int,
+            )
+        }
         self._restored.clear()
         self._persisted = {
             key: value
@@ -227,6 +256,8 @@ class CardDataStore:
 
     @callback
     def _availability_changed(self, _live, _reason):
+        # Retire the prior delay/source even if no dashboard is currently open.
+        self._check_context()
         self._ensure_clock()
         for key in self._wanted():
             if key in self.allowed:
@@ -274,7 +305,7 @@ class CardDataStore:
         elapsed = monotonic() - self._last_sent.get(key, 0)
         if (
             key not in LIVE_PRODUCTS
-            or key in {"current_session", "session_status"}
+            or key in {"current_session", "session_status", "starting_grid"}
             or elapsed >= 1
         ):
             self._publish(key)
@@ -291,6 +322,108 @@ class CardDataStore:
         """Read a protected projection without acquiring any background demand."""
         return deepcopy(self._snapshot(key))
 
+    def _waiting_for_observation(self, key, context):
+        waiting = key in self._waiting_for_source
+        if waiting and key in self._retired_timing_revisions:
+            coordinator = self.data[LIVE_PRODUCTS[key][0]]
+            return coordinator.delivery_revision <= self._retired_timing_revisions[key]
+        if key != "starting_grid":
+            return waiting
+        coordinator = self.data.get("starting_grid_coordinator")
+        grid = getattr(coordinator, "data", None)
+        if not grid or grid.get("status") not in {"confirmed", "provisional"}:
+            return waiting
+        if context[0] != "live":
+            # The live grid coordinator ignores interactive replay frames.
+            return (
+                waiting
+                or getattr(self.data.get("replay_controller"), "replay_active", False)
+                is True
+            )
+        info = getattr(self.data.get("session_info_coordinator"), "data", None)
+        return (
+            coordinator.grid_observation <= self._retired_grid_observation
+            or not coordinator.grid_matches_card_session(info)
+        )
+
+    def _delayed_grid_payload(self, coordinator, payload, seconds):
+        """Deliver each observed grid in order at its configured live delay."""
+        key = "starting_grid"
+        cutoff = dt_util.utcnow() - timedelta(seconds=seconds)
+        observed = coordinator.grid_observed_at
+        if key not in self._listeners:
+            return payload if observed <= cutoff else None
+        revisions = self._grid_revisions
+        if not revisions or revisions[-1][0] != observed:
+            revisions.append((observed, payload))
+        while len(revisions) > 1 and revisions[1][0] <= cutoff:
+            revisions.popleft()
+        visible = revisions[0][0] <= cutoff
+        pending = 1 if visible else 0
+        if len(revisions) > pending and key not in self._delayed:
+
+            @callback
+            def publish_grid(_now):
+                self._publish(key)
+
+            remaining = revisions[pending][0] - cutoff
+            self._delayed[key] = async_call_later(self.hass, remaining, publish_grid)
+        return revisions[0][1] if visible else None
+
+    def _access_barrier(self, key, context_token, manager):
+        """Use the same visibility rules for ingestion and dashboard reads."""
+        if self.closed:
+            return "closed", "entry_unloaded"
+        if key not in DATA_PRODUCTS:
+            return "unsupported", "unsupported_dataset"
+        if key not in NON_SPOILER_PRODUCTS and (manager is None or manager.is_active):
+            return "blocked", "no_spoiler"
+        if (
+            key in LIVE_PRODUCTS
+            and context_token[1] is None
+            and getattr(self.data.get("replay_controller"), "replay_active", None)
+            is True
+        ):
+            # A coordinator update cannot assign an unidentified active replay.
+            return "loading", "waiting_for_current_context"
+        if self._waiting_for_observation(key, context_token):
+            return "loading", "waiting_for_current_context"
+        return None
+
+    def _model_for(self, key, coordinator):
+        model = self._models.get(key)
+        if model is None:
+            projector = DATA_PRODUCTS[key][1]
+            model = projector(coordinator, None, self.entry.entry_id, None)
+            model.hass = self.hass
+            self._models[key] = model
+        self._hydrate(key, model)
+        return model
+
+    def teammate_duel_details(self, season, constructor_id, driver_ids, revision):
+        """Read one pair from the loaded season without acquiring or refreshing a source."""
+        manager = self.hass.data.get(DOMAIN, {}).get("no_spoiler_manager")
+        if (
+            "teammate_duels" not in self.allowed
+            or self.closed
+            or manager is None
+            or manager.is_active
+        ):
+            return "blocked", None
+        coordinator = self.data.get("season_results_coordinator")
+        if (
+            not self._listeners.get("teammate_duels")
+            or coordinator is None
+            or coordinator.data is None
+            or not coordinator.last_update_success
+        ):
+            return "unavailable", None
+        model = self._model_for("teammate_duels", coordinator)
+        details = model.pair_details(season, constructor_id, driver_ids)
+        if details is None or details["revision"] != revision:
+            return "changed", None
+        return "ready", details
+
     def _snapshot(self, key: str) -> dict[str, Any]:
         """Retain an owned envelope internally; copy it before calling consumers."""
         context_token = self._check_context()
@@ -301,22 +434,8 @@ class CardDataStore:
         if not is_qualifying or manager is None or manager.is_active:
             qualifying_part = None
         status, reason, payload = "ready", None, None
-        if self.closed:
-            status, reason = "closed", "entry_unloaded"
-        elif key not in DATA_PRODUCTS:
-            status, reason = "unsupported", "unsupported_dataset"
-        elif key not in NON_SPOILER_PRODUCTS and (manager is None or manager.is_active):
-            status, reason = "blocked", "no_spoiler"
-        elif (
-            key in LIVE_PRODUCTS
-            and context_token[1] is None
-            and getattr(self.data.get("replay_controller"), "replay_active", None)
-            is True
-        ):
-            # A coordinator update cannot assign an unidentified active replay.
-            status, reason = "loading", "waiting_for_current_context"
-        elif key in self._waiting_for_source:
-            status, reason = "loading", "waiting_for_current_context"
+        if barrier := self._access_barrier(key, context_token, manager):
+            status, reason = barrier
         elif key == "session_context":
             payload = {
                 "state": context_token[0],
@@ -339,6 +458,8 @@ class CardDataStore:
             coordinator = self.data.get(coordinator_key)
             if coordinator is None:
                 status, reason = "unavailable", "source_not_loaded"
+            elif key == "teammate_duels" and not coordinator.last_update_success:
+                status, reason = "unavailable", "source_update_failed"
             elif coordinator.data is None:
                 status, reason = "loading", "waiting_for_data"
             elif (
@@ -351,12 +472,7 @@ class CardDataStore:
                 if isinstance(projector, type) and issubclass(
                     projector, ProjectionModel
                 ):
-                    model = self._models.get(key)
-                    if model is None:
-                        model = projector(coordinator, None, self.entry.entry_id, None)
-                        model.hass = self.hass
-                        self._models[key] = model
-                    self._hydrate(key, model)
+                    model = self._model_for(key, coordinator)
                     projection = (
                         model._snapshot_for_owner()
                         if key == "driver_positions"
@@ -387,8 +503,24 @@ class CardDataStore:
                     )
                 if key in LIVE_PRODUCTS and not model.available:
                     status, reason, payload = "unavailable", "source_inactive", None
+                elif key == "teammate_duels" and projection.value is None:
+                    status, reason, payload = "unavailable", "waiting_for_data", None
                 elif not getattr(coordinator, "last_update_success", True):
                     status, reason = "stale", "source_update_failed"
+        if key == "starting_grid":
+            if (
+                payload
+                and payload["state"] in {"confirmed", "provisional"}
+                and context_token[0] == "live"
+                and context_token[3] > 0
+            ):
+                payload = self._delayed_grid_payload(
+                    coordinator, payload, context_token[3]
+                )
+                if payload is None:
+                    status, reason = "loading", "waiting_for_current_context"
+            else:
+                self._grid_revisions.clear()
         attributes = payload["attributes"] if payload else {}
         live = key in LIVE_PRODUCTS or key in {"session_context", "replay_status"}
         context = (
@@ -483,6 +615,10 @@ class CardDataStore:
                 callbacks.discard(listener)
                 if not callbacks:
                     self._listeners.pop(key, None)
+                    if key == "starting_grid":
+                        self._grid_revisions.clear()
+                        if cancel := self._delayed.pop(key, None):
+                            cancel()
             self._reconcile_listeners()
             if not self._listeners and self._spoiler_unsub is not None:
                 self._spoiler_unsub()
@@ -518,11 +654,28 @@ class CardDataStore:
         if sources := self.data.get("card_data_sources"):
             sources.mark_updated(name)
         previous = self.generation
-        self._check_context()
+        context = self._check_context()
         self._waiting_for_source.difference_update(
-            key for key, (source, _model) in LIVE_PRODUCTS.items() if source == name
+            key
+            for key, (source, _model) in LIVE_PRODUCTS.items()
+            if source == name
+            and (
+                key not in self._retired_timing_revisions
+                or not self._waiting_for_observation(key, context)
+            )
         )
-        for key in self._wanted():
+        wanted = self._wanted()
+        if name == "race_control_coordinator":
+            # The coordinator delivers one row at a time, including a burst on
+            # seek. Consume every row before publication coalesces notifications.
+            coordinator = self.data[name]
+            manager = self.hass.data.get(DOMAIN, {}).get("no_spoiler_manager")
+            for key in wanted & _RACE_CONTROL_HISTORY:
+                if coordinator.data is not None and not self._access_barrier(
+                    key, context, manager
+                ):
+                    self._model_for(key, coordinator).consume_source()
+        for key in wanted:
             if key in self.allowed and (
                 previous != self.generation or name in self._dependencies(key)
             ):
@@ -559,6 +712,8 @@ class CardDataStore:
         """Retire this generation and release all coordinator ownership."""
         if self.closed:
             return
+        for key in self._delayed.keys() & _RACE_CONTROL_HISTORY:
+            self._snapshot(key)
         self.closed = True
         if self._stop_unsub is not None:
             self._stop_unsub()

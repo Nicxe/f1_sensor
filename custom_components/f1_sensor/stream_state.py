@@ -9,6 +9,26 @@ from .const import (
 )
 
 
+def has_recent_stream_activity(bus) -> bool:
+    """Use the same freshness threshold for live observations and their sources."""
+    with suppress(AttributeError, RuntimeError):
+        age = bus.last_stream_activity_age()
+        return age is not None and age <= 90.0
+    return False
+
+
+def replay_is_active(registry) -> bool:
+    """Return whether playback owns the transport, including a paused replay."""
+    controller = registry.get("replay_controller")
+    if controller is None:
+        return False
+    from .replay_mode import ReplayState
+
+    with suppress(Exception):
+        return controller.state in (ReplayState.PLAYING, ReplayState.PAUSED)
+    return False
+
+
 class StreamStateMixin:
     """Use the same stream guards in runtime models and visible entities."""
 
@@ -58,17 +78,6 @@ class StreamStateMixin:
 
                     # Check if replay mode is active - skip activity check during replay
                     # since activity timestamps are cleared during transport swap
-                    replay_controller = reg.get("replay_controller")
-                    replay_active = False
-                    if replay_controller is not None:
-                        with suppress(Exception):
-                            from .replay_mode import ReplayState
-
-                            replay_active = replay_controller.state in (
-                                ReplayState.PLAYING,
-                                ReplayState.PAUSED,
-                            )
-
                     # If we're in a live window, require actual stream activity.
                     # If we have seen no activity at all, treat as offline.
                     # Skip this check during replay mode since activity timestamps
@@ -76,19 +85,11 @@ class StreamStateMixin:
                     if (
                         operation_mode != OPERATION_MODE_DEVELOPMENT
                         and is_live_window is True
-                        and not replay_active
+                        and not replay_is_active(reg)
                     ):
-                        bus = reg.get("live_bus")
-                        activity_age = None
-                        with suppress(Exception):
-                            if bus is not None:
-                                activity_age = bus.last_stream_activity_age()
-                        if activity_age is None:
-                            return False
-                        # Treat prolonged inactivity as offline/unavailable.
-                        # Heartbeat frames should keep this low during real sessions.
-                        if activity_age > 90.0:
-                            return False
+                        return coord_available and has_recent_stream_activity(
+                            reg.get("live_bus")
+                        )
 
                 return coord_available
         return bool(getattr(self.coordinator, "last_update_success", True))
@@ -100,18 +101,7 @@ class StreamStateMixin:
         live_state = reg.get("live_state")
         if live_state is not None and bool(getattr(live_state, "is_live", False)):
             return True
-        replay_controller = reg.get("replay_controller")
-        if replay_controller is not None:
-            try:
-                from .replay_mode import ReplayState
-
-                return replay_controller.state in (
-                    ReplayState.PLAYING,
-                    ReplayState.PAUSED,
-                )
-            except Exception:
-                return False
-        return False
+        return replay_is_active(reg)
 
     def _clear_state_if_possible(self) -> None:
         clear = getattr(self, "_clear_state", None)

@@ -25,7 +25,8 @@ Candidate incidents are earlier and less certain than confirmed incidents. Use t
 State type: on/off.
 - `on` when at least one `candidate`, `confirmed`, or `updated` incident is active.
 - `off` when no possible or confirmed incident is active.
-- `unavailable` when live or replay data is not available enough to report a reliable state.
+- `unknown` during a confirmed scheduled break.
+- `unavailable` when the expected data source is unreachable.
 
 **Example**
 ```text

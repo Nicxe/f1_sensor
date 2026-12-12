@@ -1,7 +1,7 @@
 ---
 id: events
 title: Events
-description: Use Race Control, incident, and Favorite Driver events in Home Assistant automations.
+description: Use Grand Prix podium, Race Control, incident, and Favorite Driver events in Home Assistant automations.
 ---
 
 :::info[Collection and sensor choices]
@@ -14,6 +14,7 @@ Events are useful when an automation must react to each message or change, inclu
 
 | You need | Use |
 | --- | --- |
+| The winner and podium from a published Grand Prix result | `f1_sensor_race_summary` |
 | Each official Race Control message | `f1_sensor_race_control_event` |
 | An incident’s phase, confidence, or update | `f1_sensor_incident` |
 | The selected driver’s position, pit, or retirement changes | `f1_sensor_favorite_driver_event` |
@@ -23,10 +24,26 @@ Events are useful when an automation must react to each message or change, inclu
 These are event-bus event types, not `event.*` entity IDs. In **Developer Tools > Events**, listen for an event type during a suitable live or replay session to inspect the payload from your installation.
 
 :::info[Timing and repeated events]
-Live events follow the configured [Live Delay](/features/live-delay). Rewinding [Replay Mode](/features/replay-mode) can emit historical events again, so notifications may repeat. For event types with an `entry_id`, filter that field if you run multiple F1 Sensor entries.
+Live events follow the configured [Live Delay](/features/live-delay). Rewinding [Replay Mode](/features/replay-mode) can repeat timing events such as Race Control messages. For event types with an `entry_id`, filter that field if you run multiple F1 Sensor entries.
 :::
 
 ## Event Streams
+
+### Grand Prix podium
+
+Enable [Last Race Results](/entities/last-race-results) to receive `f1_sensor_race_summary` once per Grand Prix for that integration entry. F1 Sensor uses the sensor’s normal updates and waits for Jolpica to publish all three podium places for the current race. [Live Delay](/features/live-delay) starts when F1 Sensor first receives the complete podium. Time spent waiting for an active season calendar to confirm the race counts toward that delay. Jolpica can take longer to publish the result than the delay you set.
+
+If you enable the sensor after a podium has been published, notifications start with the next GP. This also applies when you turn the sensor back on after a break. Refreshes, reconnects and Home Assistant restarts do not repeat a delivered podium. [No Spoiler Mode](/features/no-spoiler-mode) and Replay suppress podium notifications, including any still waiting for Live Delay. A suppressed podium stays silent when you return to live timing. Browsing the historical archive does not trigger a notification.
+
+| Field | Meaning |
+| --- | --- |
+| `entry_id` | F1 Sensor integration entry that published the event |
+| `race_id`, `season`, `round` | Stable race identifier such as `2027-1`, plus the season and round as numbers |
+| `race_name` | Published Grand Prix name |
+| `winner` | The first-place driver |
+| `podium` | Three drivers in finishing order, P1 through P3 |
+
+Each driver has a numeric `position`, a `driver_id` and a `driver_name`. The `driver_code` and `constructor_name` fields can be empty. See [Grand Prix podium notification](/automation#grand-prix-podium-notification) for a working automation.
 
 ### On-track Incident
 

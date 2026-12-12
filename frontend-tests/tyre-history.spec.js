@@ -36,7 +36,7 @@ test('tyre history retains completed stints and separates used tyre age from rac
   const bounds = await bar.evaluate(node => ({ left: parseFloat(node.style.left), width: parseFloat(node.style.width) }));
   expect(bounds.left).toBeCloseTo(20 / 56 * 100);
   expect(bounds.width).toBeCloseTo(14 / 56 * 100);
-  await driver.getByRole('button', { name: 'Show stints for NOR', exact: true }).click();
+  await driver.getByRole('button', { name: /Show stints for NOR/ }).click();
   await expect(driver.locator('.stints tbody tr')).toHaveCount(2);
   await expect(driver.locator('.stints tbody tr').first().getByRole('cell')).toHaveText(['M1 · MediumCompleted', '1–20', '20', '0', '20']);
   await expect(driver.locator('.stints tbody tr').last().getByRole('cell')).toHaveText(['H2 · HardCurrent · Used at fitting', '21–34', '14', '3', '17']);
@@ -80,13 +80,13 @@ test('legend is optional and known history remains usable at narrow widths with 
   await mountHistory(page, { show_legend: false });
   const history = page.locator('f1-tyre-history-view');
   await expect(history.locator('.legend')).toHaveCount(0);
-  await history.getByRole('button', { name: 'Show stints for NOR', exact: true }).press('Enter');
+  await history.getByRole('button', { name: /Show stints for NOR/ }).press('Enter');
   await expect(history.locator('.stints')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.emulateMedia({ forcedColors: 'active' });
   await expect(history.locator('.segment.used')).toContainText('H 14');
   await expect(history.locator('.stints tbody tr')).toHaveCount(2);
-  await history.getByRole('button', { name: 'Hide stints for NOR', exact: true }).press('Enter');
+  await history.getByRole('button', { name: /Hide stints for NOR/ }).press('Enter');
   await expect(history.locator('.driver-detail')).toHaveCount(0);
 });
 

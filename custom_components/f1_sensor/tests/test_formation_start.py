@@ -308,6 +308,26 @@ async def test_late_session_info_does_not_rearm_after_session_goes_live(hass) ->
 
 
 @pytest.mark.asyncio
+async def test_pending_formation_probe_allows_home_assistant_startup(hass) -> None:
+    start = dt_util.utcnow() + timedelta(minutes=13)
+    bus = _CachingBus({"SessionInfo": _session_info_payload(start_utc=start)})
+    http = Mock()
+    tracker = FormationStartTracker(hass, bus=bus, http_session=http)
+    remove_listener = tracker.add_listener(lambda _snapshot: None)
+    probe = tracker._task
+    assert probe is not None
+    try:
+        async with asyncio.timeout(2):
+            await hass.async_start()
+        assert tracker.snapshot()["status"] == "pending"
+        assert not probe.done()
+        http.get.assert_not_called()
+    finally:
+        remove_listener()
+        await asyncio.gather(probe, return_exceptions=True)
+
+
+@pytest.mark.asyncio
 async def test_started_status_cancels_pending_probe(hass) -> None:
     tracker = FormationStartTracker(
         hass,

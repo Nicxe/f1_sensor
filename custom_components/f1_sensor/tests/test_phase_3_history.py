@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import date
 import json
 from pathlib import Path
+from time import monotonic
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
+from custom_components.f1_sensor import history
 from custom_components.f1_sensor.history import HistoryService, LapAnalysisStore
+from custom_components.f1_sensor.jolpica import JolpicaError, JolpicaRateLimitError
 from custom_components.f1_sensor.models.history import (
     LapQuality,
     _as_float,
@@ -17,15 +22,16 @@ from custom_components.f1_sensor.models.history import (
     normalize_lap_record,
 )
 from custom_components.f1_sensor.providers import ProviderRegistry
+from custom_components.f1_sensor.schedule_laps import scheduled_laps_query_url
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def _service(hass) -> HistoryService:
+def _service(hass, *, cache=None) -> HistoryService:
     return HistoryService(
         hass,
         AsyncMock(),
-        cache={},
+        cache={} if cache is None else cache,
         inflight={},
         persisted={},
         persist_save=lambda: None,
@@ -116,7 +122,9 @@ async def test_history_catalog_uses_jolpica_as_only_historical_source(
         "race",
     ]
     assert sessions[-1]["coverage"]["lap_times"] == "available"
-    assert sessions[0]["coverage"]["results"] == "not_available_from_jolpica"
+    assert sessions[0]["coverage"]["results"] == "on_demand"
+    assert sessions[1]["coverage"]["results"] == "on_demand"
+    assert sessions[0]["final"] is False
     assert fetch.await_args.kwargs["params"] == {"limit": 100, "offset": 0}
 
 
@@ -134,6 +142,258 @@ async def test_history_results_explain_unsupported_sessions(hass) -> None:
         "session_results_not_available_from_jolpica"
     )
     assert result["coverage"]["results"] == "not_available"
+
+
+def _alpha_archive_calendar(race_changes=None):
+    race = {
+        "season": "2026",
+        "round": "1",
+        "raceName": "Australian Grand Prix",
+        "Circuit": {"circuitId": "albert_park"},
+        "date": "2026-03-08",
+        "time": "04:00:00Z",
+        "FirstPractice": {"date": "2026-03-06", "time": "01:30:00Z"},
+        "SecondPractice": {"date": "2026-03-06", "time": "05:00:00Z"},
+        "ThirdPractice": {"date": "2026-03-07", "time": "01:30:00Z"},
+        "SprintShootout": {"date": "2026-03-06", "time": "06:30:00Z"},
+        "Sprint": {"date": "2026-03-07", "time": "05:00:00Z"},
+    }
+    race.update(race_changes or {})
+    return {"MRData": {"RaceTable": {"season": "2026", "Races": [race]}}}
+
+
+_FP1 = {
+    "year": 2026,
+    "session_key": "jolpica:2026:1:practice:Practice 1",
+    "round_number": 1,
+    "session_type": "practice",
+}
+
+
+@pytest.fixture
+def alpha_archive_engine(monkeypatch):
+    engine = SimpleNamespace(async_get_results=AsyncMock(return_value={"results": []}))
+    factory = AsyncMock(return_value=engine)
+    monkeypatch.setattr(history, "async_get_alpha_archive", factory)
+    return factory, engine.async_get_results
+
+
+@pytest.mark.parametrize("canonical", [False, True])
+async def test_history_archive_sprint_shootout_alias_preserves_session_identity(
+    hass, monkeypatch, freezer, alpha_archive_engine, canonical
+) -> None:
+    freezer.move_to("2026-03-08T00:00:00Z")
+    canonical_session = {
+        "SprintQualifying": {"date": "2026-03-07", "time": "01:30:00Z"}
+    }
+    fetch = AsyncMock(
+        return_value=_alpha_archive_calendar(canonical_session if canonical else None)
+    )
+    monkeypatch.setattr(history, "fetch_json", fetch)
+    service = _service(hass)
+
+    catalog = await service.async_get_catalog(2026)
+    sprint_qualifying = [
+        session
+        for session in catalog["meetings"][0]["sessions"]
+        if session["kind"] == "sprint_qualifying"
+    ]
+    assert len(sprint_qualifying) == 1
+    selected = sprint_qualifying[0]
+    assert (
+        selected["session_key"] == "jolpica:2026:1:sprint_qualifying:Sprint Qualifying"
+    )
+    assert selected["date"] == ("2026-03-07" if canonical else "2026-03-06")
+    assert selected["coverage"]["results"] == "on_demand"
+    await service.async_get_archive_results(
+        year=2026,
+        session_key=selected["session_key"],
+        round_number=1,
+        session_type="sprint_qualifying",
+    )
+    assert alpha_archive_engine[1].await_args.kwargs["code"] == "SQ"
+
+
+@pytest.mark.parametrize(
+    "request_changes",
+    [
+        {"session_key": 42},
+        {"session_key": "jolpica:2026:1:practice:Practice 4"},
+        {"round_number": 2},
+        {"year": 2025},
+        {"session_type": "sprint_qualifying"},
+        {"session_type": "Practice 1"},
+    ],
+)
+async def test_history_archive_rejects_mismatched_selection_without_network(
+    hass, monkeypatch, alpha_archive_engine, request_changes
+) -> None:
+    fetch = AsyncMock()
+    monkeypatch.setattr(history, "fetch_json", fetch)
+
+    result = await _service(hass).async_get_archive_results(**(_FP1 | request_changes))
+
+    assert result["coverage"]["reason"] == "session_unverified"
+    fetch.assert_not_awaited()
+    alpha_archive_engine[0].assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("race_changes", "duplicate", "reason"),
+    [
+        ({"round": None}, False, "session_unverified"),
+        ({"season": "2025"}, False, "session_unverified"),
+        ({"Circuit": {}}, False, "session_unverified"),
+        ({"FirstPractice": {"date": "2026-03-06"}}, False, "session_unverified"),
+        ({"FirstPractice": None}, False, "session_unverified"),
+        ({}, True, "session_unverified"),
+        ({"is_cancelled": True}, False, "session_cancelled"),
+        (
+            {
+                "FirstPractice": {
+                    "date": "2026-03-06",
+                    "time": "01:30:00Z",
+                    "cancelled": True,
+                }
+            },
+            False,
+            "session_cancelled",
+        ),
+    ],
+)
+async def test_history_archive_requires_verified_scheduled_pass(
+    hass, monkeypatch, alpha_archive_engine, race_changes, duplicate, reason
+) -> None:
+    payload = _alpha_archive_calendar(race_changes)
+    if duplicate:
+        races = payload["MRData"]["RaceTable"]["Races"]
+        races.append(dict(races[0]))
+    monkeypatch.setattr(history, "fetch_json", AsyncMock(return_value=payload))
+
+    result = await _service(hass).async_get_archive_results(**_FP1)
+
+    assert result["coverage"]["reason"] == reason
+    alpha_archive_engine[0].assert_not_awaited()
+
+
+async def test_history_archive_circuit_date_gates_even_for_explicit_refresh(
+    hass, monkeypatch, freezer, alpha_archive_engine
+) -> None:
+    # 23:30 UTC on March 5 is already March 6 in Melbourne.
+    fetch = AsyncMock(
+        return_value=_alpha_archive_calendar(
+            {
+                "FirstPractice": {"date": "2026-03-05", "time": "23:30:00Z"},
+            }
+        )
+    )
+    monkeypatch.setattr(history, "fetch_json", fetch)
+    service = _service(hass)
+    freezer.move_to("2026-03-06T12:59:59Z")
+    result = await service.async_get_archive_results(**_FP1, force_refresh=True)
+    assert result["coverage"]["results"] == "not_yet_available"
+    assert result["retry_at"] == "2026-03-06T13:00:00+00:00"
+    assert fetch.await_args.kwargs["force_refresh"] is False
+    alpha_archive_engine[0].assert_not_awaited()
+
+    freezer.move_to("2026-03-06T13:00:00Z")
+    await service.async_get_archive_results(**_FP1, force_refresh=True)
+    alpha_archive_engine[1].assert_awaited_once_with(
+        **_FP1,
+        code="FP1",
+        session_date=date(2026, 3, 6),
+        round_id=None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "reason", "retry_at"),
+    [
+        (JolpicaError("down"), "catalog_unavailable", "2026-03-08T00:05:00+00:00"),
+        (
+            JolpicaRateLimitError("wait", retry_after=600, source="server"),
+            "rate_limited",
+            "2026-03-08T00:10:00+00:00",
+        ),
+    ],
+)
+async def test_history_archive_catalog_failure_differs_from_empty_provider_results(
+    hass, monkeypatch, freezer, alpha_archive_engine, error, reason, retry_at
+) -> None:
+    freezer.move_to("2026-03-08T00:00:00Z")
+    monkeypatch.setattr(history, "fetch_json", AsyncMock(side_effect=error))
+    result = await _service(hass).async_get_archive_results(**_FP1)
+    assert result["coverage"]["results"] == "provider_unavailable"
+    assert result["coverage"]["reason"] == reason
+    assert result["retry_at"] == retry_at
+    alpha_archive_engine[0].assert_not_awaited()
+
+
+@pytest.mark.parametrize("practice", [1, 2, 3])
+async def test_history_archive_selects_exact_practice_code(
+    hass, monkeypatch, freezer, alpha_archive_engine, practice
+) -> None:
+    freezer.move_to("2026-03-09T00:00:00Z")
+    monkeypatch.setattr(
+        history, "fetch_json", AsyncMock(return_value=_alpha_archive_calendar())
+    )
+    session_key = f"jolpica:2026:1:practice:Practice {practice}"
+    await _service(hass).async_get_archive_results(
+        **(_FP1 | {"session_key": session_key})
+    )
+    assert alpha_archive_engine[1].await_args.kwargs["code"] == f"FP{practice}"
+
+
+@pytest.mark.parametrize(
+    ("racing_page", "sprint_page", "expected"),
+    [
+        ("match", None, "round_AB123"),
+        (None, "match", "round_AB123"),
+        ("match", "match", "round_AB123"),
+        ("match", "different_id", None),
+        ("expired", None, None),
+        ("wrong_day", None, None),
+        ("wrong_round", None, None),
+        ("cancelled", None, None),
+        ("invalid_page", None, None),
+    ],
+)
+async def test_history_archive_reuses_only_verified_existing_alpha_schedule(
+    hass, monkeypatch, freezer, alpha_archive_engine, racing_page, sprint_page, expected
+) -> None:
+    freezer.move_to("2026-03-09T00:00:00Z")
+    monkeypatch.setattr(
+        history, "fetch_json", AsyncMock(return_value=_alpha_archive_calendar())
+    )
+    cache = {}
+    for code, page in (("R", racing_page), ("SR", sprint_page)):
+        if page is None:
+            continue
+        timestamp = "2026-03-08T04:00:00Z" if code == "R" else "2026-03-07T05:00:00Z"
+        if page == "wrong_day":
+            timestamp = "2026-03-07T04:00:00Z"
+        round_number = 2 if page == "wrong_round" else 1
+        round_id = "round_XYZ456" if page == "different_id" else "round_AB123"
+        cache[scheduled_laps_query_url(2026, code)] = (
+            monotonic() + (-1 if page == "expired" else 3600),
+            {
+                "metadata": {"total_pages": 2 if page == "invalid_page" else 1},
+                "data": [
+                    {
+                        "type": code,
+                        "timestamp": timestamp,
+                        "is_cancelled": page == "cancelled",
+                        "round": {
+                            "id": round_id,
+                            "number": round_number,
+                            "is_cancelled": False,
+                        },
+                    }
+                ],
+            },
+        )
+    await _service(hass, cache=cache).async_get_archive_results(**_FP1)
+    assert alpha_archive_engine[1].await_args.kwargs["round_id"] == expected
 
 
 @pytest.mark.asyncio
@@ -208,6 +468,9 @@ async def test_history_results_normalize_jolpica_classification(
         "q1": None,
         "q2": None,
         "q3": None,
+        "fastest_lap_time": None,
+        "fastest_lap_number": None,
+        "fastest_lap_rank": None,
     }
     assert result["coverage"]["provider"] == "jolpica"
     assert result["coverage"]["results"] == "available"

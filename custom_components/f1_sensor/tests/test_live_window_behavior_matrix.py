@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from custom_components.f1_sensor import LiveSessionCoordinator
 from custom_components.f1_sensor.live_window import (
     EventTrackerScheduleSource,
     IndexScheduleSource,
@@ -197,6 +198,203 @@ def test_availability_replay_lock_listener_failures_and_removal() -> None:
     assert tracker.replay_locked is False
     remove()
     remove()
+
+
+def test_scheduled_idle_evidence_notifies_listeners_and_respects_replay() -> None:
+    tracker = LiveAvailabilityTracker()
+    observed = []
+    tracker.add_listener(
+        lambda live, reason: observed.append((live, reason, tracker.is_scheduled_idle))
+    )
+    tracker.set_state(False, "no-session-found", scheduled_idle=True)
+    tracker.set_state(False, "no-session-found", scheduled_idle=True)
+    tracker.set_state(False, "no-session-found")
+    tracker.set_state(False, "replay-preparing")
+    tracker.set_state(False, "waiting-Race", scheduled_idle=True)
+    assert observed == [
+        (False, "init", False),
+        (False, "no-session-found", True),
+        (False, "no-session-found", False),
+        (False, "replay-preparing", False),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "offset", "error", "spoiler", "expected"),
+    [
+        ("index", 3, None, False, True),
+        ("index", -3, None, False, True),
+        ("index", 3, None, True, False),
+        ("index", -3, None, True, False),
+        ("index", None, None, False, False),
+        ("index", 3, "cached after failed refresh", False, False),
+        ("index", -3, "cached after failed refresh", False, False),
+        ("event_tracker", 3, None, False, True),
+        ("event_tracker", -3, None, False, True),
+        ("event_tracker", None, None, False, False),
+        ("event_tracker", -3, "schedule error", False, False),
+    ],
+)
+async def test_supervisor_idle_requires_a_usable_schedule(
+    hass, source, offset, error, spoiler, expected
+) -> None:
+    hass.data.setdefault("f1_sensor", {})["no_spoiler_manager"] = SimpleNamespace(
+        is_active=spoiler
+    )
+    windows = (
+        [_window(now=datetime.now(UTC) + timedelta(days=offset), path="")]
+        if offset is not None
+        else []
+    )
+    result = ScheduleFetchResult(
+        windows, source, 200 if source == "index" else None, error
+    )
+    schedule = SimpleNamespace(async_fetch_windows=AsyncMock(return_value=result))
+    if source == "index":
+        supervisor = _supervisor(hass, index=schedule)
+    else:
+        index = SimpleNamespace(
+            async_fetch_windows=AsyncMock(
+                return_value=ScheduleFetchResult([], "index", 401)
+            )
+        )
+        supervisor = _supervisor(hass, index=index, fallback=schedule)
+    supervisor._discover_live_window = AsyncMock(return_value=None)
+
+    async def stop(_seconds):
+        supervisor._stopped = True
+
+    supervisor._interruptible_sleep = stop
+    await supervisor._runner()
+    assert supervisor.availability.is_scheduled_idle is expected
+    schedule.async_fetch_windows.assert_awaited_once()
+    supervisor._discover_live_window.assert_awaited_once()
+    supervisor._bus.start.assert_not_awaited()
+
+
+async def test_index_source_switches_year_without_reloading(hass, freezer):
+    freezer.move_to("2026-12-31T23:59:00Z")
+    http = _Http(
+        [
+            _response(
+                text='{"Sessions":[{"Name":"Race","StartDate":"2026-12-06T13:00:00Z"}]}'
+            ),
+            _response(404),
+            _response(
+                text='{"Sessions":[{"Name":"Sprint","StartDate":"2027-03-13T12:00:00Z"}]}'
+            ),
+        ]
+    )
+    coord = LiveSessionCoordinator(hass, 2026, session=http)
+    source = IndexScheduleSource(coord)
+    window_options = {"pre_window": timedelta(), "post_window": timedelta()}
+
+    december = await source.async_fetch_windows(**window_options)
+    assert [window.session_name for window in december.windows] == ["Race"]
+    freezer.move_to("2027-01-01T00:01:00Z")
+    missing = await source.async_fetch_windows(**window_options)
+    assert missing.windows == []
+    assert missing.index_http_status == 404
+    recovered = await source.async_fetch_windows(**window_options)
+    assert [window.session_name for window in recovered.windows] == ["Sprint"]
+    assert [url for url, _ in http.calls] == [
+        "https://livetiming.formula1.com/static/2026/Index.json",
+        "https://livetiming.formula1.com/static/2027/Index.json",
+        "https://livetiming.formula1.com/static/2027/Index.json",
+    ]
+
+
+async def test_failed_index_refresh_preserves_schedule_but_cannot_confirm_idle(hass):
+    coord = LiveSessionCoordinator(hass, 2026)
+    coord.last_http_status = 200
+    data = {"Sessions": [{"Name": "Race", "StartDate": "2026-03-08T04:00:00Z"}]}
+    coord._fetch_index = AsyncMock(side_effect=[data, None])
+    source = IndexScheduleSource(coord)
+    for expected in [True, False]:
+        coord.data = await coord._async_update_data()
+        result = await source.async_fetch_windows(
+            pre_window=timedelta(), post_window=timedelta()
+        )
+        assert len(result.windows) == 1
+        assert result.confirms_schedule is expected
+    assert coord._fetch_index.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"Meetings": ["invalid"]},
+        {"Sessions": [None, {"StartDate": "invalid"}]},
+        {"Sessions": [{"StartDate": 123}]},
+        {"Sessions": [{"StartDate": "2026-03-08T04:00:00Z"}, {"StartDate": "invalid"}]},
+    ],
+)
+async def test_malformed_index_cannot_confirm_idle(payload):
+    coord = SimpleNamespace(
+        data=payload,
+        last_http_status=200,
+        last_index_fetch_succeeded=True,
+        async_refresh=AsyncMock(),
+    )
+    result = await IndexScheduleSource(coord).async_fetch_windows(
+        pre_window=timedelta(), post_window=timedelta()
+    )
+    assert not result.confirms_schedule
+
+
+async def test_partial_event_tracker_schedule_cannot_confirm_idle():
+    source = EventTrackerScheduleSource(
+        _Http(), env_source_url="", fallback_enabled=True
+    )
+    source._fetch_tracker_json = AsyncMock(
+        return_value={
+            "event": {
+                "timetables": [
+                    {"description": "Practice", "startTime": "2026-03-06T04:00:00Z"},
+                    {"description": "Race", "startTime": "TBC"},
+                ]
+            }
+        }
+    )
+    result = await source.async_fetch_windows(
+        pre_window=timedelta(), post_window=timedelta()
+    )
+    assert len(result.windows) == 1
+    assert not result.confirms_schedule
+    source._fetch_tracker_json.assert_awaited_once()
+
+
+async def test_monitor_reports_stale_and_recovered_feed_without_entity_payload(hass):
+    supervisor = _supervisor(hass)
+    tracker = supervisor.availability
+    tracker.set_state(True, "live-Race")
+    state_changes = Mock()
+    tracker.add_listener(state_changes)
+    feed_age = 0
+    notifications = []
+    unsubscribe = tracker.add_feed_health_listener(
+        lambda: notifications.append(feed_age)
+    )
+    ages = iter([1, 2, 91, 92, 3])
+
+    async def tick(_seconds):
+        nonlocal feed_age
+        age = next(ages, None)
+        if age is None:
+            supervisor._stopped = True
+        else:
+            feed_age = age
+
+    supervisor._bus.last_stream_activity_age.side_effect = lambda *_: feed_age
+    supervisor._interruptible_sleep = tick
+    await supervisor._monitor_window(_window(), source="index")
+    assert notifications == [1, 91, 3]
+    state_changes.assert_called_once_with(True, "live-Race")
+    unsubscribe()
+    tracker.update_feed_health(False)
+    assert notifications == [1, 91, 3]
+    supervisor._bus.start.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -401,6 +599,7 @@ async def test_supervisor_interrupted_window_preserves_error_and_cleans_up(hass,
     supervisor._bus.async_close.assert_awaited_once()
     supervisor._bus.set_heartbeat_expectation.assert_called_with(False)
     assert supervisor.availability.is_live is False
+    assert supervisor.availability.is_scheduled_idle is False
     assert supervisor.current_window is None
     assert supervisor._current_window_source == "none"
 

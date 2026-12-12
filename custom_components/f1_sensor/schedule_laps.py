@@ -5,6 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 
+def scheduled_laps_query_url(year: int | str, kind: str) -> str:
+    """Return the season-scoped race or sprint session URL."""
+    return (
+        f"https://api.jolpi.ca/f1/alpha/core/sessions/?year={year}&session_type={kind}"
+    )
+
+
 def validate_session_page(payload: Any) -> None:
     """Reject incomplete alpha responses before caching them."""
     if not isinstance(payload, dict):

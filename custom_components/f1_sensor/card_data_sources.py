@@ -137,6 +137,10 @@ class CardDataSources:
             if value is source
         )
 
+    def is_preparing(self, name: str) -> bool:
+        """Return whether acquiring a source has queued or started its normal read."""
+        return name in self._queued or name in self._preparing
+
     async def _async_prepare(self) -> None:
         try:
             while self._queued:

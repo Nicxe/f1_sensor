@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.f1_sensor.card_data import CardDataStore
 from custom_components.f1_sensor.card_data_websocket import (
     _ws_subscribe_card_data,
+    _ws_teammate_duel_details,
     async_register_card_data_websocket,
 )
 from custom_components.f1_sensor.const import DOMAIN
@@ -70,7 +71,10 @@ def test_commands_register_once(hass, monkeypatch):
     )
     async_register_card_data_websocket(hass)
     async_register_card_data_websocket(hass)
-    registered.assert_called_once()
+    assert [call.args[1] for call in registered.call_args_list] == [
+        _ws_subscribe_card_data,
+        _ws_teammate_duel_details,
+    ]
 
 
 async def test_connection_close_keeps_subscription_mapping_owned_by_home_assistant(

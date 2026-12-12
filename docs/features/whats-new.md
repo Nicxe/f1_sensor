@@ -48,9 +48,7 @@ See [Build your F1 Sensor card](/cards/modular) for the full workflow, [focused 
 
 ## Move an existing dashboard
 
-The earlier single-purpose card types are deprecated. Their editors offer **Review conversion**, which builds a new F1 Sensor card configuration, lists transferred and changed settings, keeps unsupported choices visible and stores the exact original for recovery.
-
-Conversion changes only the editor draft until you save in Home Assistant. Follow [Move to the F1 Sensor card](/cards/modular-migration) before replacing an existing dashboard card.
+The single-purpose card types have been removed from the integration. See [Move to the F1 Sensor card](/cards/modular-migration) to replace a tile or find the archived package.
 
 ## Use archive, replay and analysis deliberately
 

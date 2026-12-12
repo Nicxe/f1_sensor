@@ -96,13 +96,6 @@ export const translatePlural = (language, key, count, replacements = {}) => {
   return translate(language, resolvedKey, { count, ...replacements });
 };
 
-const sourceKeyMap = prefix => new Map(
-  Object.entries(LOCALES.en)
-    .filter(([key]) => key.startsWith(prefix))
-    .map(([key, value]) => [value, key]),
-);
-
-const PLATFORM_SOURCE_KEYS = sourceKeyMap('legacy.platform.');
 const MODULAR_SOURCE_KEYS = Object.entries(LOCALES.en)
   .filter(([key]) => key.startsWith('legacy.modular.') || key.startsWith('modular.') || key.startsWith('legacy.platform.'))
   .reduce((keys, [key, value]) => keys.set(value, [...(keys.get(value) ?? []), key]), new Map());
@@ -133,31 +126,4 @@ export const translateSourceText = (language, english) => {
     ?? candidates[0];
   if (key) return translate(language, key);
   return translatePattern(language, english);
-};
-
-// Legacy specialized cards render English text internally. Keep this bridge
-// scoped to those cards until their backwards-compatible lifecycle ends.
-export const translateLegacyText = (language, value) => {
-  const code = supportedLanguage(language);
-  if (code === 'en') return value;
-  const key = PLATFORM_SOURCE_KEYS.get(value);
-  if (key) return translate(language, key);
-  return translatePattern(language, value);
-};
-
-export const cardStrings = language => {
-  return Object.fromEntries(
-    Object.entries(LOCALES.en).filter(([key]) => (
-      key.startsWith('card.')
-      || key.startsWith('a11y.')
-      || key.startsWith('track_map.')
-      || key.startsWith('race_control.')
-    )).map(([key]) => [key, messageFor(language, key)]),
-  );
-};
-
-export const legacyTextTranslations = language => {
-  return Object.fromEntries(
-    [...PLATFORM_SOURCE_KEYS].map(([source, key]) => [source, messageFor(language, key)]),
-  );
 };

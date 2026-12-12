@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import suppress
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
@@ -29,6 +29,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
+from yarl import URL
 
 from . import const
 from .analysis import Phase4AnalysisStore
@@ -186,6 +187,7 @@ from .mode_rules import (
     straight_mode_for_grip,
 )
 from .no_spoiler import NoSpoilerModeManager
+from .podium import RaceSummaryTracker, podium_result_key
 from .providers import ProviderRegistry
 from .push_laps import PushLapTracker, empty_push_lap
 from .qualifying_deltas import empty_push_lap_delta
@@ -212,7 +214,11 @@ from .runtime import (
     entry_value,
     track_sensor_demand,
 )
-from .schedule_laps import add_scheduled_laps, validate_session_page
+from .schedule_laps import (
+    add_scheduled_laps,
+    scheduled_laps_query_url,
+    validate_session_page,
+)
 from .session_rain_risk import SessionRainRiskCoordinator
 from .signalr import (
     AUTH_GATED_LIVE_STREAMS,
@@ -243,8 +249,10 @@ from .track_map_websocket import TRACK_MAP_WS_MARKER, async_register_track_map_w
 from .tyre_history import (
     current_physical_stint,
     current_tyre_counter,
+    is_tyre_continuation,
     lap_count,
     normalize_compound,
+    observe_pit_stint,
     observe_tyre_boundaries,
     restore_tyre_boundaries,
 )
@@ -1607,6 +1615,10 @@ class _SetupTransaction:
 async def _async_close_runtime_mapping(data: dict[str, Any]) -> None:
     """Close every entry-owned runtime object exactly once."""
     seen: set[int] = set()
+    # Cancel any queued automation before awaiting source or platform cleanup.
+    if summary := data.get("race_summary_tracker"):
+        await summary.async_close()
+        seen.add(id(summary))
     if sources := data.get("card_data_sources"):
         await sources.async_close()
         seen.add(id(sources))
@@ -1710,7 +1722,15 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
             unique_id = DOMAIN
             changed = True
 
-    if entry.version < 4 or entry.minor_version < 4:
+    if entry.version < 4 or entry.minor_version < 5:
+        data.pop("install_legacy_cards", None)
+        options.pop("install_legacy_cards", None)
+        changed = True
+    if entry.version < 4 or entry.minor_version < 6:
+        disabled = set(
+            options.get("disabled_sensors", data.get("disabled_sensors")) or []
+        )
+        options["disabled_sensors"] = sorted(disabled | {"teammate_duels"})
         changed = True
     if changed or entry.version != 4:
         hass.config_entries.async_update_entry(
@@ -1719,7 +1739,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool
             options=options,
             unique_id=unique_id,
             version=4,
-            minor_version=max(entry.minor_version, 4) if entry.version == 4 else 4,
+            minor_version=max(entry.minor_version, 6) if entry.version == 4 else 6,
         )
     return True
 
@@ -1844,6 +1864,170 @@ async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
+async def _async_setup_race_summary(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    data: dict[str, Any],
+    sensor_demand: set[str],
+) -> None:
+    """Observe existing Last Race Results reads without acquiring a polling listener."""
+    if (
+        "last_race_results" not in sensor_demand
+        or data["operation_mode"] != OPERATION_MODE_LIVE
+    ):
+        try:
+            await RaceSummaryTracker.async_deactivate(hass, entry.entry_id)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not reset the disabled GP podium event baseline")
+        return
+
+    results = data["last_race_coordinator"]
+    calendar = data.get("race_coordinator")
+    sources = data.get("card_data_sources")
+    last_schedule = getattr(calendar, "data", None)
+    replay = data.get("replay_controller")
+    spoiler = hass.data[DOMAIN].get(_NO_SPOILER_MANAGER_KEY)
+    delay = data.get("live_delay_controller")
+    if delay is None:
+        # A static-only entry has no live controls, but can retain a saved delay.
+        delay = LiveDelayController(hass, entry.entry_id)
+        data["race_summary_delay"] = delay
+
+    def replay_blocks_event() -> bool:
+        return replay is not None and (
+            replay.replay_active
+            or replay.state
+            in {
+                ReplayState.LOADING,
+                ReplayState.SEEKING,
+                ReplayState.PLAYING,
+                ReplayState.PAUSED,
+            }
+        )
+
+    def requested_schedule() -> dict | None:
+        if sources is None:
+            return last_schedule
+        if not sources.is_needed(calendar):
+            return None
+        if last_schedule is not None and (cache := data.get("http_cache")) is not None:
+            # A reopened card can display its expired calendar during a refresh
+            # or after a timeout. The next valid raw response can confirm the GP.
+            url = calendar._request_url
+            fetch = data["http_inflight"].get(url)
+            expires, payload = cache.get(url, (0, None))
+            if (
+                not calendar.last_update_success
+                or sources.is_preparing("race_coordinator")
+                or (fetch is not None and not fetch.done())
+            ) and (expires <= time.monotonic() or payload is not last_schedule):
+                return {}
+        return last_schedule or {}
+
+    tracker = RaceSummaryTracker(
+        hass,
+        entry.entry_id,
+        is_blocked=lambda: bool(spoiler and spoiler.is_active) or replay_blocks_event(),
+        get_delay=lambda: delay.current,
+        get_calendar=requested_schedule,
+    )
+    data["race_summary_tracker"] = tracker
+    try:
+        if "race_summary_delay" in data:
+            await delay.async_load(
+                effective_entry_settings(entry).get("live_delay_seconds", 0)
+            )
+        await tracker.async_start()
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Could not initialize GP podium events")
+        return
+
+    observation_failed = False
+
+    async def observe(
+        schedule: dict | None, result: dict, fetched_at: float | None
+    ) -> None:
+        nonlocal observation_failed
+        try:
+            await tracker.async_observe(schedule, result, result_fetched_at=fetched_at)
+        except Exception:  # noqa: BLE001
+            if not observation_failed:
+                _LOGGER.exception("Could not process GP podium event")
+            observation_failed = True
+        else:
+            if observation_failed:
+                _LOGGER.info("GP podium event processing recovered")
+            observation_failed = False
+
+    cache = data.get("http_persist", {})
+
+    def result_fetched_at(payload: dict | None) -> float | None:
+        # fetch_json shares the same payload object with its persisted record,
+        # including a hit restored into the in-memory cache at startup.
+        record = cache.get(LAST_RACE_RESULTS_URL)
+        if isinstance(record, dict) and record.get("data") is payload:
+            with suppress(TypeError, ValueError, OverflowError):
+                return float(record.get("saved_at"))
+        return None
+
+    last_result = results.data
+    last_result_key = podium_result_key(last_result)
+    last_result_fetched_at = result_fetched_at(last_result)
+
+    async def observe_results(payload: dict) -> None:
+        nonlocal last_result, last_result_key, last_result_fetched_at
+        key = podium_result_key(payload)
+        fetched_at = result_fetched_at(payload)
+        # A late read of the previous GP cannot replace the classification
+        # waiting for its calendar. Same-round corrections and withdrawals can.
+        if key is None or last_result_key is None or key >= last_result_key:
+            last_result = payload
+            last_result_key = key
+            last_result_fetched_at = fetched_at
+        await observe(requested_schedule(), payload, fetched_at)
+
+    results.observe_race_summary = observe_results
+    if calendar is not None:
+
+        async def observe_calendar(payload: dict) -> None:
+            nonlocal last_schedule
+            last_schedule = payload
+            # A coordinator publishes .data after this callback. Pair the latest
+            # successful reads even when both normal refreshes overlap.
+            schedule = requested_schedule()
+            if last_result is not None and schedule is not None:
+                await observe(schedule, last_result, last_result_fetched_at)
+
+        calendar.observe_race_summary = observe_calendar
+
+    def stop_observing() -> None:
+        results.observe_race_summary = None
+        if calendar is not None:
+            calendar.observe_race_summary = None
+
+    data["race_summary_sources_unsub"] = stop_observing
+
+    def context_changed(_value: Any) -> None:
+        tracker.context_changed()
+
+    data["race_summary_delay_unsub"] = delay.add_listener(context_changed)
+    if spoiler is not None:
+        data["race_summary_spoiler_unsub"] = spoiler.add_listener(context_changed)
+    if replay is not None:
+        was_blocked = replay_blocks_event()
+
+        def replay_changed(_snapshot: dict) -> None:
+            nonlocal was_blocked
+            blocked = replay_blocks_event()
+            if blocked != was_blocked:
+                was_blocked = blocked
+                tracker.context_changed()
+
+        data["race_summary_replay_unsub"] = replay.session_manager.add_listener(
+            replay_changed
+        )
+
+
 async def _async_setup_entry(
     hass: HomeAssistant,
     entry: F1ConfigEntry,
@@ -1869,6 +2053,18 @@ async def _async_setup_entry(
             )
             if key in SUPPORTED_SENSOR_KEYS and key not in selected:
                 registry.async_remove(entity.entity_id)
+    elif "teammate_duels" in (entry.options.get("disabled_sensors") or ()):
+        # Entries without an exposure allowlist also need to retire the optional
+        # duel entity after deselection, including a user-renamed entity ID.
+        registry = er.async_get(hass)
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_teammate_duels"
+        )
+        if (
+            entity_id
+            and registry.async_get(entity_id).config_entry_id == entry.entry_id
+        ):
+            registry.async_remove(entity_id)
     # Dev-only: periodically report how many Jolpica requests actually hit the network.
     _ensure_jolpica_stats_reporting(hass)
     settings = effective_entry_settings(entry)
@@ -1901,6 +2097,7 @@ async def _async_setup_entry(
             "driver_points_progression",
             "constructor_points_progression",
             "season_results",
+            "teammate_duels",
             "sprint_results",
             "lap_position_progression",
             "calendar",
@@ -1918,6 +2115,7 @@ async def _async_setup_entry(
         k in enabled
         for k in (
             "season_results",
+            "teammate_duels",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -2441,6 +2639,7 @@ async def _async_setup_entry(
             ),
             legacy=static_entry_data,
         )
+        await _async_setup_race_summary(hass, entry, static_entry_data, sensor_demand)
         card_data_store = CardDataStore(hass, entry, static_entry_data)
         static_entry_data["card_data_store"] = card_data_store
         entry.runtime_data.card_data = card_data_store
@@ -2666,6 +2865,7 @@ async def _async_setup_entry(
         http_session=session,
         archive_client=archive_client,
         availability_guard=_formation_start_stream_active,
+        live_state=live_state,
     )
     transaction.track(formation_tracker)
 
@@ -3226,6 +3426,7 @@ async def _async_setup_entry(
         ),
     )
 
+    await _async_setup_race_summary(hass, entry, entry_data, sensor_demand)
     card_data_store = CardDataStore(hass, entry, entry_data)
     entry_data["card_data_store"] = card_data_store
     entry.runtime_data.card_data = card_data_store
@@ -3521,6 +3722,7 @@ class RaceControlCoordinator(DataUpdateCoordinator):
         self._session_info_unsub: Callable[[], None] | None = None
         self._live_session_key: str | None = None
         self._delivered_session_key: str | None = None
+        self.history_generation = 0
         self._delay_listener: Callable[[], None] | None = None
         self._delay = max(0, int(delay_seconds or 0))
         self._replay_mode = False
@@ -3578,9 +3780,14 @@ class RaceControlCoordinator(DataUpdateCoordinator):
     def _apply_sessioninfo(self, session_key: str, changed: bool) -> None:
         self._delivered_session_key = session_key
         if changed:
-            self._last_message = None
-            self.data_list = []
-            self.async_set_updated_data(None)
+            self.reset_history()
+
+    def reset_history(self) -> None:
+        """Retire the previous session or replay position before rebuilding."""
+        self.history_generation += 1
+        self._last_message = None
+        self.data_list = []
+        self.async_set_updated_data(None)
 
     def _on_sessioninfo(self, payload: dict) -> None:
         session_key = _stream_session_key(payload)
@@ -3974,7 +4181,7 @@ class IncidentCoordinator(DataUpdateCoordinator):
         observed_at: datetime,
         data_quality: str,
     ) -> None:
-        if self._closed or _is_no_spoiler_blocked(self):
+        if self._closed or not self.available or _is_no_spoiler_blocked(self):
             return
         if (
             data_quality == DATA_QUALITY_BOOTSTRAP
@@ -3998,6 +4205,15 @@ class IncidentCoordinator(DataUpdateCoordinator):
                 self._drivers[signal.driver.racing_number] = signal.driver
         changes = self._detector.process_signals(signals)
         if not changes:
+            if (
+                self._state["data_quality"] is None
+                and data_quality == DATA_QUALITY_LIVE
+                and stream
+                in {"TrackStatus", "TimingData", "RaceControlMessages", "CarData.z"}
+            ):
+                # The detector has now observed the current feed with no incidents.
+                self._state = {**self._state, "data_quality": data_quality}
+                self.async_set_updated_data(self._state)
             return
         self._refresh_state(changes[-1])
         if data_quality == DATA_QUALITY_BOOTSTRAP:
@@ -4591,6 +4807,7 @@ class LapCountCoordinator(DataUpdateCoordinator):
         )
         self._session_info_unsub = None
         self._live_session_key = None
+        self.delivery_revision = 0
 
     async def async_close(self, *_):
         self._unsub = _call_unsub(self._unsub)
@@ -4652,6 +4869,7 @@ class LapCountCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         if _LOGGER.isEnabledFor(logging.DEBUG):
             with suppress(Exception):
@@ -7833,6 +8051,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             progressing_stints: set[int] = set()
             for stint_idx, stint_data in stint_items:
                 stored_stints = tyre_history["stints"]
+                first_seen = (
+                    stint_idx >= len(stored_stints)
+                    or stored_stints[stint_idx].get("source_seen") is False
+                )
                 previous_laps = (
                     stored_stints[stint_idx].get("total_laps", 0)
                     if stint_idx < len(stored_stints)
@@ -7840,6 +8062,13 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 )
                 if self._update_stint_history(tyre_history, stint_idx, stint_data):
                     stints_changed = True
+                if payload.get("_f1_snapshot") is not True:
+                    observe_pit_stint(
+                        tyre_history,
+                        stored_stints[stint_idx],
+                        first_seen=first_seen,
+                        compound_updated="Compound" in stint_data,
+                    )
                 if "TotalLaps" in stint_data and (
                     stored_stints[stint_idx].get("total_laps", 0) > previous_laps
                 ):
@@ -7847,11 +8076,6 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
 
             # Statistics and lap-time ownership remain attached to the physical
             # tyre set, while current tyres can follow a later same-set stint.
-            current_stint_index = self._current_valid_stint_index(tyre_history)
-            if tyre_history["current_stint_index"] != current_stint_index:
-                tyre_history["current_stint_index"] = current_stint_index
-                stints_changed = True
-
             if payload.get("_f1_snapshot") is True and tyre_history.pop(
                 "replay_counter_restored", False
             ):
@@ -7859,6 +8083,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             tyre_stint_index = self._current_tyre_stint_index(
                 tyre_history, progressing_stints
             )
+            current_stint_index = self._current_valid_stint_index(tyre_history)
+            if tyre_history["current_stint_index"] != current_stint_index:
+                tyre_history["current_stint_index"] = current_stint_index
+                stints_changed = True
             if tyre_history.get("current_tyres_stint_index") != tyre_stint_index:
                 tyre_history["current_tyres_stint_index"] = tyre_stint_index
                 stints_changed = True
@@ -8213,8 +8441,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             driver_name = identity.get("last_name") or identity.get("name")
             team_color = identity.get("team_color")
 
-            for stint in tyre_history.get("stints", []):
-                if stint.get("tyres_not_changed") is True:
+            stints = tyre_history.get("stints", [])
+            for stint in stints:
+                if is_tyre_continuation(stints, stint):
                     continue
                 compound = self._normalize_compound(stint.get("compound"))
                 if not compound or compound == "UNKNOWN":
@@ -8807,12 +9036,10 @@ def _reset_replay_sensitive_coordinator_state(coordinator: Any) -> None:
         coordinator._deliver_handles.clear()
         coordinator._live_session_key = None
         coordinator._delivered_session_key = None
-        coordinator._last_message = None
-        coordinator.data_list = []
         coordinator._seen_ids_set.clear()
         coordinator._seen_ids_order.clear()
         coordinator._startup_cutoff = None
-        coordinator.async_set_updated_data(None)
+        coordinator.reset_history()
         return
 
     if isinstance(coordinator, IncidentCoordinator):
@@ -8913,6 +9140,8 @@ def _reset_replay_sensitive_coordinator_state(coordinator: Any) -> None:
 class F1DataCoordinator(DataUpdateCoordinator):
     """Handles updates from a given F1 endpoint."""
 
+    observe_race_summary: Callable[[dict[str, Any]], Awaitable[None]] | None = None
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -8944,32 +9173,35 @@ class F1DataCoordinator(DataUpdateCoordinator):
         self._persist = persist_map
         self._persist_save = persist_save
         self._provider_registry = provider_registry
-        self._last_seen_season: str | None = None
+        self._cached_current_seasons: set[str] = set()
+        if self._url == API_URL and isinstance(self._persist, dict):
+            # The schedule may have expired while dependent records survive,
+            # or a previous version may have persisted a mix of two seasons.
+            schedule_keys = {self._request_url, API_URL}
+            for key, record in self._persist.items():
+                if key in schedule_keys or "/ergast/f1/current/" in key:
+                    if isinstance(record, dict) and (
+                        season := self._extract_season(record.get("data"))
+                    ):
+                        self._cached_current_seasons.add(season)
 
-        # Initialize last-seen season from persisted current.json payload if present.
-        # This makes rollover detection work immediately after a restart, even if the
-        # first read is served from cache before the first network MISS.
-        with suppress(Exception):
-            if self._url == API_URL and isinstance(self._persist, dict):
-                rec = self._persist.get(API_URL)
-                payload = rec.get("data") if isinstance(rec, dict) else None
-                season = self._extract_season(payload) if payload else None
-                if season:
-                    self._last_seen_season = season
+    @property
+    def _request_url(self) -> str:
+        return str(URL(self._url).update_query({"limit": "100"}))
 
     def _extract_season(self, payload: Any) -> str | None:
         """Best-effort extraction of season (year) from Ergast/Jolpica payloads."""
         try:
             mr = (payload or {}).get("MRData", {}) if isinstance(payload, dict) else {}
-            rt = mr.get("RaceTable", {}) if isinstance(mr, dict) else {}
-            season = rt.get("season")
+            table = mr.get("RaceTable") or mr.get("StandingsTable", {})
+            season = table.get("season")
             if season is not None:
                 s = str(season).strip()
                 return s if s else None
-            # Fallback: infer from first race if available
-            races = rt.get("Races") if isinstance(rt, dict) else None
-            if isinstance(races, list) and races:
-                season2 = races[0].get("season")
+            # Some responses include the season only on the first row.
+            rows = table.get("Races") or table.get("StandingsLists")
+            if isinstance(rows, list) and rows:
+                season2 = rows[0].get("season")
                 if season2 is not None:
                     s2 = str(season2).strip()
                     return s2 if s2 else None
@@ -8987,33 +9219,30 @@ class F1DataCoordinator(DataUpdateCoordinator):
         season = self._extract_season(payload)
         if not season:
             return
-        if self._last_seen_season is None:
-            self._last_seen_season = season
+        previous_seasons = self._cached_current_seasons - {season}
+        self._cached_current_seasons = {season}
+        if not previous_seasons:
             return
-        if season == self._last_seen_season:
-            return
-
-        prev = self._last_seen_season
-        self._last_seen_season = season
         _LOGGER.info(
             "Detected season rollover %s -> %s; invalidating Jolpica /current cache",
-            prev,
+            ", ".join(sorted(previous_seasons)),
             season,
         )
 
-        # Invalidate in-memory cache entries for /current endpoints
+        # Keep the new schedule as the baseline for the next restart.
+        request_url = self._request_url
         with suppress(Exception):
             if isinstance(self._cache, dict):
                 for k in list(self._cache.keys()):
                     ks = str(k)
-                    if "/ergast/f1/current" in ks:
+                    if ks != request_url and "/ergast/f1/current" in ks:
                         self._cache.pop(k, None)
         # Invalidate persisted cache too, so restarts don't re-seed stale 'current' data
         with suppress(Exception):
             if isinstance(self._persist, dict):
                 for k in list(self._persist.keys()):
                     ks = str(k)
-                    if "/ergast/f1/current" in ks:
+                    if ks != request_url and "/ergast/f1/current" in ks:
                         self._persist.pop(k, None)
                 if callable(self._persist_save):
                     self._persist_save()
@@ -9053,9 +9282,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self):
         """Fetch data from the F1 API."""
         try:
-            from yarl import URL
-
-            request_url = str(URL(self._url).update_query({"limit": "100"}))
+            request_url = self._request_url
 
             def _validate(payload: dict[str, Any]) -> None:
                 if "/driverstandings.json" in request_url:
@@ -9088,6 +9315,8 @@ class F1DataCoordinator(DataUpdateCoordinator):
                 persist_save=self._persist_save,
                 validator=_validate,
             )
+            if self.observe_race_summary is not None:
+                await self.observe_race_summary(data)
             # No-spoiler: keep the cache warm but don't deliver new data to entities.
             if _is_no_spoiler_jolpica_blocked(self):
                 return self.data
@@ -9121,10 +9350,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
         if any(isinstance(race, dict) and race.get("Sprint") for race in races):
             session_types.append("SR")
         for kind in session_types:
-            url = (
-                "https://api.jolpi.ca/f1/alpha/core/sessions/"
-                f"?year={season}&session_type={kind}"
-            )
+            url = scheduled_laps_query_url(season, kind)
             try:
                 page = await fetch_json(
                     self.hass,
@@ -9872,6 +10098,11 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
             return None
         return None
 
+    @property
+    def requested_season(self) -> str | None:
+        """Season selected by the shared calendar when it is available."""
+        return self._extract_season(getattr(self._season_source, "data", None))
+
     def _effective_base_url(self) -> str:
         """Prefer a season-scoped URL (/f1/<year>/...) over /f1/current/... when possible.
 
@@ -9879,12 +10110,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         same URL, but the "meaning" changes.
         """
         base = str(self._base_url)
-        src = (
-            getattr(self._season_source, "data", None)
-            if self._season_source is not None
-            else None
-        )
-        season = self._extract_season(src)
+        season = self.requested_season
         if not season:
             return base
         # Only rewrite known /current/ Ergast paths.
@@ -10969,6 +11195,7 @@ class LiveSessionCoordinator(DataUpdateCoordinator):
         self._archive_client = archive_client
         self.year = year
         self._last_good_index: dict | None = None
+        self.last_index_fetch_succeeded = False
         # Expose last HTTP status so the live window supervisor can distinguish
         # "index not published yet" (403/404) from other failures.
         self.last_http_status: int | None = None
@@ -10997,7 +11224,14 @@ class LiveSessionCoordinator(DataUpdateCoordinator):
         self._archive_client = archive_client
 
     async def _async_update_data(self):
+        year = dt_util.utcnow().year
+        if self.year != year:
+            self.year = year
+            self.data = None
+            self._last_good_index = None
+            self.last_http_status = None
         payload = await self._fetch_index()
+        self.last_index_fetch_succeeded = bool(payload)
         if payload:
             self._last_good_index = payload
             return payload
@@ -11115,6 +11349,7 @@ class TrackStatusCoordinator(DataUpdateCoordinator):
         self._session_coord = session_coord
         self.available = True
         self._last_message = None
+        self.delivery_revision = 0
         self.data_list: list[dict] = []
         self._deliver_handle: asyncio.Handle | None = None
         self._deliver_handles: list[asyncio.Handle] = []
@@ -11262,6 +11497,7 @@ class TrackStatusCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         with suppress(Exception):
             self.hass.data[LATEST_TRACK_STATUS] = msg

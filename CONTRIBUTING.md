@@ -83,13 +83,7 @@ npm run test:docs
 
 For a development preview, run `npm start`. The production documentation check is still required because search indexing and generated routes can behave differently from the development server.
 
-To refresh reproducible card screenshots:
-
-```bash
-npm run capture:docs-cards
-```
-
-Review the resulting images before committing them. Use meaningful alt text and captions, identify demonstration or replay data, and keep the image source/provenance alongside the capture workflow. Do not include credentials or private Home Assistant details.
+Capture updated modular card screenshots in Home Assistant and review the resulting images before committing them. Use meaningful alt text and captions, identify demonstration or replay data, and keep the image source/provenance alongside the capture workflow. Do not include credentials or private Home Assistant details.
 
 Check a representative guide, reference table, and card page at mobile and desktop widths, in light and dark modes. Verify search, keyboard navigation, and the old links affected by the change. The Token Helper pairing page and privacy policy have stable public URLs; preserve query and fragment behavior during site changes.
 
@@ -176,7 +170,7 @@ npm run verify:release -- --target beta
 
 The Node unit suite loads complete delivered card modules and simulates the browser/Lit boundary. Playwright renders the real components in Chromium. Both are included when dashboard behavior changes; passing unit tests alone does not verify layout or accessibility. The current full HA profile uses Python 3.14; the supported minimum profile uses Python 3.12 with `requirements/ha-minimum.txt` in GitHub.
 
-Python line coverage must remain strictly above 95 percent globally. Per-module and branch percentages are review signals, not independent gates. Tests protect user behavior, lifecycle and external boundaries, not specific source spelling. Browser assertions run with zero test retries; rendering auto-wait is still expected. Functional layout, accessibility and shared-resource cleanup remain blocking. Broad pixel diffs are opt-in with `F1_VISUAL_REVIEW=1 npm run test:frontend`; timing benchmarks use `F1_MAINTENANCE=1 npm run test:frontend` and scheduled maintenance.
+Python line coverage must remain strictly above 95 percent globally. Per-module and branch percentages are review signals, not independent gates. Tests protect user behavior, lifecycle and external boundaries, not specific source spelling. Browser assertions run with zero test retries; rendering auto-wait is still expected. Functional layout, accessibility and shared-resource cleanup remain blocking. To capture modular card screenshots for visual review, run `F1_VISUAL_REVIEW=1 npm run test:frontend -- --grep @visual`. Timing benchmarks use `F1_MAINTENANCE=1 npm run test:frontend` and scheduled maintenance.
 
 Weekly maintenance checks latest stable HA compatibility on `dev`, WebKit smoke flows, timing budgets and review dates. Daily security health assesses `dev`, `beta` and `main` with trusted tools without installing or running the scanned branch. Its launcher must exist on `main`; a schedule added only to dev/beta is not active. Review-date checks document overdue manual review, not a remote service's actual security.
 

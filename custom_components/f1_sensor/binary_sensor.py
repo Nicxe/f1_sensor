@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from contextlib import suppress
 import datetime
 import logging
@@ -35,6 +34,7 @@ from .data_helpers import (
 from .entity import (
     F1AuxEntity,
     F1BaseEntity,
+    F1LiveObservationEntity,
     default_object_id,
     entry_runtime_registry,
     is_auth_gated_stream_active,
@@ -270,7 +270,9 @@ class F1RaceWeekSensor(F1BaseEntity, BinarySensorEntity):
         }
 
 
-class F1SafetyCarBinarySensor(F1BaseEntity, RestoreEntity, BinarySensorEntity):
+class F1SafetyCarBinarySensor(
+    F1LiveObservationEntity, F1BaseEntity, RestoreEntity, BinarySensorEntity
+):
     """Binary sensor indicating if the Safety Car or VSC is active."""
 
     _device_category = "session"
@@ -282,7 +284,7 @@ class F1SafetyCarBinarySensor(F1BaseEntity, RestoreEntity, BinarySensorEntity):
         # No device class: BinarySensorDeviceClass.SAFETY maps to "safe/unsafe"
         # semantics (OFF="safe"), which is misleading for "safety car deployed".
         self._attr_device_class = None
-        self._attr_is_on = False
+        self._attr_is_on: bool | None = None
         self._attr_extra_state_attributes = {}
         self._last_ts: datetime.datetime | None = None
         self._session_status_coordinator = None
@@ -304,19 +306,18 @@ class F1SafetyCarBinarySensor(F1BaseEntity, RestoreEntity, BinarySensorEntity):
             self._clear_state()
         elif payload is not None:
             self._update_from_track_status()
+        elif self._is_stream_active() and self._live_feed_health is None:
+            # Preserve replay restoration. A live restart requires session-bound data.
+            last = await self.async_get_last_state()
+            if last and last.state not in (None, "unknown", "unavailable"):
+                self._attr_is_on = last.state in (True, "on", "True", "true")
+                self._attr_extra_state_attributes = {
+                    **(self._attr_extra_state_attributes or {}),
+                    "restored": True,
+                }
+                self._forced_unavailable = False
         else:
-            if self._is_stream_active():
-                # Restore last state
-                last = await self.async_get_last_state()
-                if last and last.state not in (None, "unknown", "unavailable"):
-                    self._attr_is_on = last.state in (True, "on", "True", "true")
-                    self._attr_extra_state_attributes = {
-                        **(self._attr_extra_state_attributes or {}),
-                        "restored": True,
-                    }
-                    self._forced_unavailable = False
-            else:
-                self._clear_state()
+            self._clear_state()
         self._handle_stream_state(updated)
         self.async_write_ha_state()
 
@@ -359,7 +360,7 @@ class F1SafetyCarBinarySensor(F1BaseEntity, RestoreEntity, BinarySensorEntity):
             )
             return
         state = normalize_track_status(payload)
-        is_on = state in {"VSC", "SC"}
+        is_on = state in {"VSC", "SC"} if state is not None else None
         _LOGGER.debug(
             "SafetyCar: Update from TrackStatus at %s -> state=%s, is_on=%s, raw=%s",
             dt_util.utcnow().isoformat(timespec="seconds"),
@@ -387,7 +388,9 @@ class F1SafetyCarBinarySensor(F1BaseEntity, RestoreEntity, BinarySensorEntity):
 
     def _handle_coordinator_update(self) -> None:
         payload, _ = self._extract_payload()
-        if self._session_is_terminal():
+        if self._session_is_terminal() or (
+            payload is None and self._live_feed_health is not None
+        ):
             self._clear_state()
             self.async_write_ha_state()
             return
@@ -403,17 +406,19 @@ class F1SafetyCarBinarySensor(F1BaseEntity, RestoreEntity, BinarySensorEntity):
         self.async_write_ha_state()
 
     @property
-    def is_on(self) -> bool:
-        return self._attr_is_on
+    def is_on(self) -> bool | None:
+        return None if self._scheduled_idle else self._attr_is_on
 
     @property
     def available(self) -> bool:
-        if not super().available:
-            return False
-        return not self._forced_unavailable
+        return super().available and (
+            self._scheduled_idle
+            or not self._forced_unavailable
+            or self._live_feed_healthy
+        )
 
     def _clear_state(self) -> None:
-        self._attr_is_on = False
+        self._attr_is_on = None
         self._attr_extra_state_attributes = {}
         self._last_ts = None
         self._forced_unavailable = True
@@ -436,7 +441,9 @@ _POSSIBLE_INCIDENT_PHASES = frozenset({"candidate", "confirmed", "updated"})
 _CONFIDENCE_RANK = {"low": 0, "medium": 1, "high": 2}
 
 
-class F1OnTrackIncidentBinarySensor(F1AuxEntity, BinarySensorEntity):
+class F1OnTrackIncidentBinarySensor(
+    F1LiveObservationEntity, F1AuxEntity, BinarySensorEntity
+):
     """Binary sensor indicating whether a confirmed on-track incident is active."""
 
     _device_category = "session"
@@ -468,18 +475,26 @@ class F1OnTrackIncidentBinarySensor(F1AuxEntity, BinarySensorEntity):
     @property
     def available(self) -> bool:
         coordinator = self.coordinator
-        if coordinator is None:
+        if coordinator is None or not super().available:
             return False
+        if self._scheduled_idle:
+            return True
         with suppress(Exception):
             return bool(coordinator.available)
         return True
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
+        if self._scheduled_idle or (
+            self._live_feed_healthy and self._data().get("data_quality") is None
+        ):
+            return None
         return self._active_incident_count() > 0
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        if self.is_on is None:
+            return {}
         data = self._data()
         attrs = {key: data.get(key) for key in _ON_TRACK_INCIDENT_ATTR_KEYS}
         active = self._filtered_active_incidents()
@@ -525,7 +540,9 @@ class F1PossibleOnTrackIncidentBinarySensor(F1OnTrackIncidentBinarySensor):
     _active_incident_phases = _POSSIBLE_INCIDENT_PHASES
 
 
-class F1FormationStartBinarySensor(F1AuxEntity, BinarySensorEntity):
+class F1FormationStartBinarySensor(
+    F1LiveObservationEntity, F1AuxEntity, BinarySensorEntity
+):
     """Binary sensor indicating the formation start marker for races/sprints."""
 
     _device_category = "session"
@@ -544,50 +561,35 @@ class F1FormationStartBinarySensor(F1AuxEntity, BinarySensorEntity):
         self._tracker = tracker
         self._is_on = False
         self._attrs: dict[str, Any] = {}
-        self._unsub: Callable[[], None] | None = None
-        self._unsub_live_state: Callable[[], None] | None = None
         self._attr_icon = "mdi:flag-outline"
 
     async def async_added_to_hass(self) -> None:
-        self._unsub = self._tracker.add_listener(self._handle_update)
-        if self.hass is None:
-            return
-        reg = entry_runtime_registry(self.hass, self._entry_id)
-        live_state = reg.get("live_state")
-        if live_state is not None and hasattr(live_state, "add_listener"):
-            try:
-                self._unsub_live_state = live_state.add_listener(
-                    self._handle_live_state
-                )
-                self.async_on_remove(self._unsub_live_state)
-            except Exception:  # noqa: BLE001
-                self._unsub_live_state = None
-
-    async def async_will_remove_from_hass(self) -> None:
-        if self._unsub:
-            with suppress(Exception):
-                self._unsub()
-            self._unsub = None
-        if self._unsub_live_state:
-            with suppress(Exception):
-                self._unsub_live_state()
-            self._unsub_live_state = None
+        await super().async_added_to_hass()
+        self.async_on_remove(self._tracker.add_listener(self._handle_update))
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
+        if self._scheduled_idle:
+            return None
         if self.hass is None:
             return self._is_on
         if not self._is_stream_active():
             return False
+        if self._live_feed_healthy and self._attrs.get("status") not in {
+            "ready",
+            "live",
+            "terminal",
+        }:
+            return None
         return self._is_on
 
     @property
     def available(self) -> bool:
-        return self._is_stream_active()
+        return super().available and (self._scheduled_idle or self._is_stream_active())
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return self._attrs
+        return {} if self._scheduled_idle else self._attrs
 
     def _is_stream_active(self) -> bool:
         hass = getattr(self, "hass", None)
@@ -614,7 +616,7 @@ class F1FormationStartBinarySensor(F1AuxEntity, BinarySensorEntity):
         }
         self._safe_write_ha_state()
 
-    def _handle_live_state(self, is_live: bool, reason: str | None) -> None:
+    def _handle_observation_live_state(self, is_live: bool, reason: str | None) -> None:
         if is_no_spoiler_live_state(reason):
             return
         if not self._is_stream_active():
@@ -738,7 +740,9 @@ class F1LiveTimingOnlineBinarySensor(F1AuxEntity, BinarySensorEntity):
         }
 
 
-class F1OvertakeModeBinarySensor(F1BaseEntity, BinarySensorEntity):
+class F1OvertakeModeBinarySensor(
+    F1LiveObservationEntity, F1BaseEntity, BinarySensorEntity
+):
     """Report the session-wide permission to use Overtake Mode."""
 
     _device_category = "session"
@@ -790,17 +794,15 @@ class F1OvertakeModeBinarySensor(F1BaseEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return self._attr_is_on
+        return None if self._scheduled_idle else self._attr_is_on
 
     @property
     def available(self) -> bool:
-        if not super().available:
-            return False
-        return self._attr_is_on is not None
-
-    @property
-    def extra_state_attributes(self):
-        return self._attr_extra_state_attributes
+        return super().available and (
+            self._scheduled_idle
+            or self._attr_is_on is not None
+            or self._live_feed_healthy
+        )
 
     def _clear_state(self) -> None:
         self._attr_is_on = None

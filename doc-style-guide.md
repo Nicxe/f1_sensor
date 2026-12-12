@@ -108,7 +108,7 @@ Keep product images in `static/img/` and use descriptive filenames, meaningful a
 
 Screenshots must show the real card or Home Assistant UI. State whether they use replay or demonstration data; do not present fixture data as a live session. Remove secrets and personal account information before adding images.
 
-Use `npm run capture:docs-cards` to regenerate the reproducible card images. Review the output and image provenance before replacing existing assets. Prefer SVG/HTML for explanations and screenshots for product UI. Keep long animations optional, respect reduced motion, and provide the same instructions in text.
+Capture modular card images from Home Assistant. Review the output and image provenance before replacing existing assets. Prefer SVG/HTML for explanations and screenshots for product UI. Keep long animations optional, respect reduced motion, and provide the same instructions in text.
 
 ## Code Blocks
 

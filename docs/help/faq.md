@@ -48,7 +48,7 @@ The card's [Pit stops module](/cards/modular#show-pit-stops) shows reported coun
 
 ### Why do live sensors stop between sessions?
 
-Live entities follow active practice, qualifying, sprint or race sessions. Outside the live window they can be inactive, unchanged or unavailable. Schedules and other non-live data continue to serve different purposes.
+Between scheduled sessions, live observations show `unknown` until new data arrives. This is normal in Integration Health. If a live source fails during a session, affected entities show `unavailable`. The [live entity guide](/entities/live-data#availability-model) explains how to use these states in automations.
 
 ### How do I match updates to the TV?
 
@@ -92,7 +92,7 @@ No. On current backends, the modular card gets [data automatically](/features/ca
 
 ### Do I install the cards separately?
 
-No. They are bundled with the integration. Restart Home Assistant after installation and refresh your browser. Follow [Your first dashboard](/getting-started/first-dashboard).
+The modular F1 Sensor card comes with the integration. Restart Home Assistant after installation and refresh your browser, then follow [Your first dashboard](/getting-started/first-dashboard). The retired single-purpose cards are available separately in the [frozen archive](https://github.com/Nicxe/f1-sensor-live-data-card).
 
 ### Why do I still see an old card after updating?
 

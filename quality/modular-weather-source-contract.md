@@ -16,11 +16,11 @@ Den nuvarande sparade läsbilden väljer primärkälla från modulens innehåll.
 
 Källor:
 
-- [Gamla vädervalet och konverteringar](../custom_components/f1_sensor/www/f1-sensor-live-data-card/f1-sensor-live-data-card.js)
+- [Gamla vädervalet och konverteringar](https://github.com/Nicxe/f1_sensor/blob/v6.3.2/custom_components/f1_sensor/www/f1-sensor-live-data-card/f1-sensor-live-data-card.js)
 - [Nya väderadaptern, sessionContext och RetainedSources](../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js)
 - [Fältdefinitioner och innehållsprofiler](../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/catalog.js)
 - [Kortets skyddskontroll och presentation](../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/card.js)
-- [Befintlig migration](../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/migration.js)
+- [Befintlig migration](https://github.com/Nicxe/f1_sensor/blob/v6.3.2/custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/migration.js)
 
 ## Föreslagen användarupplevelse
 

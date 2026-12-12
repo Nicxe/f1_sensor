@@ -7,7 +7,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta, timezone
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aiohttp import ClientSession
 from homeassistant.core import HomeAssistant
@@ -16,6 +16,9 @@ from homeassistant.util import dt as dt_util
 from .archive import F1ArchiveClient
 from .helpers import CARDATA_MAX_LINE_BYTES, parse_cardata_lines
 from .signalr import LiveBus
+
+if TYPE_CHECKING:
+    from .live_window import LiveAvailabilityTracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,6 +134,7 @@ class FormationStartTracker:
         http_session: ClientSession,
         archive_client: F1ArchiveClient | None = None,
         availability_guard: Callable[[], bool] | None = None,
+        live_state: LiveAvailabilityTracker | None = None,
     ) -> None:
         self._hass = hass
         self._bus = bus
@@ -155,6 +159,25 @@ class FormationStartTracker:
         self._live_best_utc: datetime | None = None
         self._live_best_delta: float | None = None
         self._live_max_seen: datetime | None = None
+        self._live_state = live_state
+        self._live_state_unsub = (
+            live_state.add_listener(self._handle_live_state)
+            if live_state is not None
+            else None
+        )
+
+    def _handle_live_state(self, _is_live: bool, _reason: str | None) -> None:
+        """Retire the session marker before future subscribers read the snapshot."""
+        if self._scheduled_idle and (
+            self._session_id is not None or self._status != "idle"
+        ):
+            self.reset()
+
+    @property
+    def _scheduled_idle(self) -> bool:
+        return (
+            self._live_state is not None and self._live_state.is_scheduled_idle is True
+        )
 
     @property
     def formation_start_utc(self) -> datetime | None:
@@ -214,6 +237,9 @@ class FormationStartTracker:
         self._notify_listeners()
 
     async def async_close(self) -> None:
+        if self._live_state_unsub is not None:
+            self._live_state_unsub()
+            self._live_state_unsub = None
         self._detach_bus()
         self._cancel_task()
 
@@ -305,7 +331,7 @@ class FormationStartTracker:
             return False
 
     def _handle_session_info(self, payload: dict) -> None:
-        if not isinstance(payload, dict):
+        if self._scheduled_idle or not isinstance(payload, dict):
             return
         path = payload.get("Path")
         session_id = str(path or payload.get("Key") or "").strip() or None
@@ -337,7 +363,7 @@ class FormationStartTracker:
         self._arm_probe_if_ready()
 
     def _handle_session_status(self, payload: dict) -> None:
-        if not isinstance(payload, dict):
+        if self._scheduled_idle or not isinstance(payload, dict):
             return
         self._apply_session_phase(_normalize_session_phase(payload))
         self._arm_probe_if_ready()
@@ -504,7 +530,9 @@ class FormationStartTracker:
         ).total_seconds()
         delay = max(0.0, delay)
         session_id = self._session_id
-        self._task = self._hass.async_create_task(self._run_probe(delay, session_id))
+        self._task = self._hass.async_create_background_task(
+            self._run_probe(delay, session_id), "F1 formation start probe"
+        )
 
     def _cancel_task(self) -> None:
         if self._task is None:

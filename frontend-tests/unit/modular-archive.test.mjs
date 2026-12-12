@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { normalizeConfig } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/config.js';
 import { archiveModel, archivePlan } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/season-data.js';
 import { HistoryResources, connectionDiagnostics } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/connection.js';
@@ -9,6 +10,53 @@ const module = (options = {}, extra = {}) => normalizeConfig({ modules: [{ type:
 const demo = makeDemo('race'), read = demo.preview.history;
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
+
+test('GP best laps preserve classification order and depend on the published rank', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../custom_components/f1_sensor/tests/fixtures/jolpica_2026_australia_results.json', import.meta.url))).MRData.RaceTable.Races[0];
+  const results = raw.Results.map(row => ({
+    driver_id: row.Driver.driverId, driver_number: row.number, position: row.position,
+    fastest_lap_time: row.FastestLap?.Time?.time, fastest_lap_number: row.FastestLap?.lap, fastest_lap_rank: row.FastestLap?.rank,
+  }));
+  const read = query => ({ status: 'ready', data: { payload: query.type.endsWith('/catalog')
+    ? { year: 2026, meetings: [{ round: 1, sessions: [{ session_key: 'race', kind: 'race', date: raw.date }] }] }
+    : { results } } });
+  const config = module({ year: 2026, round: '1', session_key: 'race', profile: 'custom' }, { fields: ['result_position', 'driver', 'best_lap'] });
+  const model = archiveModel(config, 'one', read);
+  assert.equal(model.rows.length, 22);
+  assert.deepEqual(model.rows.map(row => row.stableId), results.map(row => row.driver_id));
+  assert.equal(model.rows.filter(row => row.best_lap != null).length, 20);
+  const fastest = model.rows.find(row => row.fastest_lap_rank === 1);
+  assert.equal(fastest.stableId, 'max_verstappen');
+  assert.ok(Math.abs(fastest.best_lap - 82.091) < 0.000001);
+  assert.equal(fastest.best_lap_number, 43);
+  assert.equal(fieldDefinition(config, 'best_lap').path, 'results[].fastest_lap_time');
+  assert.equal(fieldDefinition(config, 'best_lap').source, 'history/results');
+  assert.equal(model.requests.length, 2);
+  assert.ok(model.requests.every(query => !query.type.endsWith('/laps')));
+  results[0].fastest_lap_time = '1:00.000';
+  results[0].fastest_lap_rank = undefined;
+  assert.equal(archiveModel(config, 'one', read).rows[0].fastest_lap_rank, null);
+  results.forEach(row => { delete row.fastest_lap_time; delete row.fastest_lap_number; delete row.fastest_lap_rank; });
+  const oldBackend = archiveModel(config, 'one', read);
+  assert.equal(oldBackend.rows.length, 22);
+  assert.ok(oldBackend.rows.every(row => row.best_lap === null));
+});
+
+test('shared-car classifications preserve each car while driver selection and lap joins use the driver identity', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../custom_components/f1_sensor/tests/fixtures/jolpica_1955_argentina_results.json', import.meta.url))).MRData.RaceTable.Races[0];
+  const results = raw.Results.map(row => ({ driver_id: row.Driver.driverId, driver_number: Number(row.number), driver_name: row.Driver.givenName + ' ' + row.Driver.familyName, position: Number(row.position) }));
+  const read = query => ({ status: 'ready', data: { payload: query.type.endsWith('/catalog')
+    ? { year: 1955, meetings: [{ round: 1, sessions: [{ session_key: 'race', kind: 'race', date: raw.date }] }] }
+    : { results } } });
+  const model = archiveModel(module({ year: 1955, round: '1', session_key: 'race', rows: 100 }), 'one', read);
+  assert.equal(model.rows.length, 35);
+  assert.equal(new Set(model.rows.map(row => row.id)).size, 35);
+  assert.ok(model.rows.filter(row => row.stableId === 'farina').every(row => row.sharedCar));
+  assert.deepEqual(model.rows.filter(row => row.stableId === 'farina').map(row => [row.result_position, row.number]), [[2, '12'], [3, '10']]);
+  const filtered = archiveModel(module({ year: 1955, round: '1', session_key: 'race', selected: ['farina'] }), 'one', read);
+  assert.equal(filtered.rows.length, 2);
+  assert.equal(model.allSeries.filter(row => row.id === 'farina').length, 1);
+});
 
 test('archive selection uses past supported sessions and never substitutes an explicitly missing selection', () => {
   const plan = archivePlan(module(), 'one', read, Date.parse('2024-02-13T14:00:00Z'));
@@ -33,6 +81,77 @@ test('pinned archive identity resolves through catalogue keys without parsing di
   assert.equal(missing.meeting, null);
   assert.equal(missing.session, null);
   assert.equal(missing.requests.length, 1);
+});
+
+test('Alpha practice and sprint qualifying require an explicit supported selection and exact response identity', () => {
+  const practice = { session_key: 'fp2', kind: 'practice', coverage: { results: 'on_demand' } };
+  const sprintQualifying = { session_key: 'sq', kind: 'sprint_qualifying', coverage: { results: 'on_demand' } };
+  const race = { session_key: 'race', kind: 'race', start: '2024-02-14T09:00:00Z' };
+  const meeting = { meeting_key: 'grand-prix', round: 1, sessions: [practice, sprintQualifying, race] };
+  const readAlpha = (query, override = {}) => ({ status: 'ready', data: { payload: query.type.endsWith('/catalog')
+    ? { year: 2024, meetings: [meeting] }
+    : { year: 2024, round: 1, session_key: query.session_key, session_type: query.session_type,
+      fetched_at: '2024-02-13T10:01:00Z', retry_at: '2024-02-14T10:01:00Z',
+      coverage: { source: 'jolpica_alpha', results: 'available', stale: true },
+      results: [
+        { driver_id: 'jolpica_alpha:one', position: 1, fastest_lap_time: '1:20.567', q1: '1:21.234', laps: 12 },
+        { driver_id: 'jolpica_alpha:two', position_text: 'NC', is_classified: false, q2: null, laps: 0 },
+      ], ...override } } });
+  assert.equal(archivePlan(module(), 'one', readAlpha, Date.parse('2024-02-15T10:00:00Z')).session.session_key, 'race');
+
+  const pinned = { mode: 'pinned', source: 'archive', season: 2024, meeting_key: 'grand-prix', session_key: 'fp2' };
+  const fp = archiveModel(module({}, { selection: pinned }), 'one', readAlpha);
+  assert.equal(fp.resultQuery.session_key, 'fp2');
+  assert.deepEqual(fp.fields, ['result_position', 'driver', 'best_lap', 'team', 'laps']);
+  assert.equal(fp.resultCoverage.stale, true);
+  assert.equal(fp.alphaFetchedAt, '2024-02-13T10:01:00Z');
+  assert.equal(Math.round(fp.rows[0].best_lap * 1000), 80567);
+  assert.deepEqual({ laps: fp.rows[1].laps, position: fp.rows[1].result_position, positionText: fp.rows[1].position_text, classified: fp.rows[1].is_classified }, { laps: 0, position: null, positionText: 'NC', classified: false });
+
+  const selection = module({ round: '1', session_key: 'sq' });
+  const sq = archiveModel(selection, 'one', readAlpha);
+  assert.deepEqual(sq.fields, ['result_position', 'driver', 'q1_time', 'q2_time', 'q3_time', 'team']);
+  const customFields = ['team', 'q2_time', 'driver'];
+  const custom = module({ round: '1', session_key: 'sq' }, { fields: customFields });
+  assert.deepEqual(archiveModel(custom, 'one', readAlpha).fields, customFields);
+  assert.equal(Math.round(sq.rows[0].q1_time * 1000), 81234);
+  assert.equal(sq.rows[0].q3_time, null);
+  for (const override of [{ year: 2025 }, { round: 2 }, { session_key: 'fp2' }, { session_type: 'qualifying' }, { coverage: { provider: 'jolpica' } }]) {
+    const wrong = archiveModel(selection, 'one', query => readAlpha(query, override));
+    assert.equal(wrong.alphaIdentityConflict, true);
+    assert.deepEqual(wrong.rows, []);
+  }
+  assert.equal(archivePlan(module({ round: '1', session_key: 'sq', content: 'lap_time' }), 'one', readAlpha).resultQuery, null);
+  assert.equal(archivePlan(module({ round: '1', session_key: 'sq' }, { enabled: false }), 'one', readAlpha).resultQuery, null);
+  sprintQualifying.coverage = {};
+  assert.equal(archivePlan(selection, 'one', readAlpha).resultQuery, null);
+});
+
+test('Alpha history recheck is manual, shared and respects the backend retry timestamp', async () => {
+  let attempts = 0, retryAt = '2099-12-11T00:00:00Z';
+  const query = { type: 'f1_sensor/history/results', entry_id: 'one', year: 2024, round: 1, session_type: 'practice', session_key: 'fp2' };
+  const hass = { connection: new EventTarget(), async callWS(request) {
+    attempts++;
+    assert.deepEqual(request, query);
+    return { retry_at: retryAt, coverage: { source: 'jolpica_alpha', results: 'no_data' } };
+  } };
+  const stores = [new HistoryResources(() => {}), new HistoryResources(() => {})];
+  stores.forEach(store => store.sync(hass, [query]));
+  await turn();
+  stores.forEach(store => store.retry([query], { recheck: true }));
+  await turn();
+  assert.equal(attempts, 1);
+  retryAt = '2024-12-11T00:00:00Z';
+  hass.connection.dispatchEvent(new Event('ready'));
+  await turn();
+  assert.equal(attempts, 2);
+  stores.forEach(store => store.retry([query]));
+  await turn();
+  assert.equal(attempts, 2);
+  stores.forEach(store => store.retry([query], { recheck: true }));
+  await turn();
+  assert.equal(attempts, 3);
+  stores.forEach(store => store.close());
 });
 
 test('archive date-only selection waits for the circuit day and preserves manual choices', () => {

@@ -181,6 +181,7 @@ const sidebars = {
         "entities/last-race-results",
         "entities/sprint-results",
         "entities/season-results",
+        "entities/teammate-duels",
         "entities/lap-position-progression",
         "entities/driver-standings",
         "entities/constructor-standings",

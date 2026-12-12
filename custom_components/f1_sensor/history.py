@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 import math
 import re
+from time import monotonic
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from homeassistant.core import HomeAssistant
 
+from .alpha_archive import alpha_results_response, async_get_alpha_archive
 from .data_helpers import _published_date, _published_session_start
 from .helpers import fetch_json, get_circuit_timezone
+from .jolpica import JolpicaError, JolpicaRateLimitError
 from .jolpica_pagination import (
+    JolpicaPaginationError,
     async_paginate_jolpica,
     lap_leaf_keys,
     race_leaf_keys,
@@ -23,9 +29,14 @@ from .jolpica_pagination import (
 )
 from .models import HistoricalLapTiming, LapRecord, normalize_lap_record
 from .providers import ProviderRegistry
+from .schedule_laps import scheduled_laps_query_url, validate_session_page
 
 JOLPICA_BASE_URL = "https://api.jolpi.ca/ergast/f1"
 JOLPICA_ATTRIBUTION = "Data provided by Jolpica (jolpi.ca)"
+_ALPHA_SESSION_CODES = {
+    "practice": {"Practice 1": "FP1", "Practice 2": "FP2", "Practice 3": "FP3"},
+    "sprint_qualifying": {"Sprint Qualifying": "SQ"},
+}
 LAP_ANALYSIS_STREAMS = frozenset(
     {"RaceControlMessages", "SessionInfo", "TimingData", "TrackStatus"}
 )
@@ -213,6 +224,158 @@ class HistoryService:
         )
         return self._normalize_results(payload, source_key)
 
+    async def async_get_archive_results(
+        self,
+        *,
+        year: int,
+        session_key: int | str,
+        round_number: int,
+        session_type: str,
+        force_refresh: bool = False,
+    ) -> dict[str, Any]:
+        """Resolve an explicitly selected Archive classification."""
+        kind = _session_kind(session_type, session_type)
+        if kind not in _ALPHA_SESSION_CODES:
+            return await self.async_get_session_results(
+                year=year,
+                session_key=session_key,
+                round_number=round_number,
+                session_type=session_type,
+                force_refresh=force_refresh,
+            )
+
+        self._result_requests += 1
+
+        def unavailable(
+            state: str, reason: str, retry_at: float | None = None
+        ) -> dict[str, Any]:
+            return alpha_results_response(
+                year=year,
+                round_number=round_number,
+                session_key=session_key,
+                session_type=session_type,
+                state=state,
+                reason=reason,
+                retry_at=retry_at,
+            )
+
+        prefix = f"jolpica:{year}:{round_number}:{kind}:"
+        code = (
+            _ALPHA_SESSION_CODES[kind].get(session_key.removeprefix(prefix))
+            if isinstance(session_key, str)
+            and session_key.startswith(prefix)
+            and session_type == kind
+            else None
+        )
+        if code is None:
+            return unavailable("not_available", "session_unverified")
+
+        try:
+            catalog = await self.async_get_catalog(year)
+        except JolpicaRateLimitError as err:
+            return unavailable(
+                "provider_unavailable",
+                "rate_limited",
+                datetime.now(UTC).timestamp() + max(300, err.retry_after or 0),
+            )
+        except (JolpicaError, JolpicaPaginationError, ValueError):
+            return unavailable(
+                "provider_unavailable",
+                "catalog_unavailable",
+                datetime.now(UTC).timestamp() + 300,
+            )
+
+        meetings = [
+            meeting
+            for meeting in catalog["meetings"]
+            if meeting["round"] == round_number
+        ]
+        if len(meetings) != 1:
+            return unavailable("not_available", "session_unverified")
+        meeting = meetings[0]
+        selected = next(
+            (
+                session
+                for session in meeting["sessions"]
+                if session["session_key"] == session_key
+            ),
+            None,
+        )
+        if selected and selected["cancelled"]:
+            return unavailable("not_available", "session_cancelled")
+        if not selected or selected["coverage"]["results"] != "on_demand":
+            return unavailable("not_available", "session_unverified")
+
+        start = _parse_utc(selected["start"])
+        zone_name = meeting["circuit_timezone"]
+        if start is None or zone_name is None:
+            return unavailable("not_available", "session_unverified")
+        try:
+            zone = ZoneInfo(zone_name)
+        except ZoneInfoNotFoundError:
+            return unavailable("not_available", "session_unverified")
+        session_date = start.astimezone(zone).date()
+        eligible_at = datetime.combine(
+            session_date + timedelta(days=1), time.min, tzinfo=zone
+        ).astimezone(UTC)
+        if datetime.now(UTC) < eligible_at:
+            return unavailable(
+                "not_yet_available", "session_not_eligible", eligible_at.timestamp()
+            )
+
+        engine = await async_get_alpha_archive(self._hass)
+        return await engine.async_get_results(
+            year=year,
+            round_number=round_number,
+            session_key=session_key,
+            session_type=session_type,
+            code=code,
+            session_date=session_date,
+            round_id=self._get_cached_alpha_round_id(year, meeting),
+        )
+
+    def _get_cached_alpha_round_id(
+        self, year: int, meeting: Mapping[str, Any]
+    ) -> str | None:
+        """Reuse a fresh race or sprint schedule entry with the same round and start."""
+        ids = set()
+        now = monotonic()
+        for kind, code in (("race", "R"), ("sprint", "SR")):
+            anchor = next(
+                (session for session in meeting["sessions"] if session["kind"] == kind),
+                None,
+            )
+            if (
+                not anchor
+                or anchor["cancelled"]
+                or not (start := _parse_utc(anchor["start"]))
+            ):
+                continue
+            expires, payload = self._cache.get(
+                scheduled_laps_query_url(year, code), (0, None)
+            )
+            if expires <= now:
+                continue
+            try:
+                validate_session_page(payload)
+            except ValueError:
+                continue
+            for record in _sequence(payload["data"]):
+                round_data = _mapping(record.get("round"))
+                round_id = round_data.get("id")
+                if (
+                    record.get("type") == code
+                    and not record.get("is_cancelled")
+                    and not record.get("missing_time_data")
+                    and not round_data.get("is_cancelled")
+                    and _as_int(round_data.get("number")) == meeting["round"]
+                    and _parse_utc(record.get("timestamp")) == start
+                    and isinstance(round_id, str)
+                    and re.fullmatch(r"round_[A-Za-z0-9]{1,64}", round_id)
+                ):
+                    ids.add(round_id)
+        return ids.pop() if len(ids) == 1 else None
+
     async def async_get_laps(
         self,
         *,
@@ -312,11 +475,24 @@ class HistoryService:
     def _normalize_catalog(self, year: int, payload: Any) -> dict[str, Any]:
         race_table = _mapping(_mapping(payload).get("MRData")).get("RaceTable")
         races = _sequence(_mapping(race_table).get("Races"))
+        round_counts = Counter(_as_int(race.get("round")) for race in races)
         meetings: list[dict[str, Any]] = []
         for race in races:
-            round_number = _as_int(race.get("round")) or len(meetings) + 1
+            published_round = _as_int(race.get("round"))
+            round_number = published_round or len(meetings) + 1
             circuit = _mapping(race.get("Circuit"))
             location = _mapping(circuit.get("Location"))
+            circuit_timezone = get_circuit_timezone(circuit.get("circuitId"))
+            authoritative_round = (
+                published_round is not None
+                and 1 <= published_round <= 99
+                and round_counts[published_round] == 1
+                and _as_int(race.get("season")) == year
+                and _as_int(_mapping(race_table).get("season", year)) == year
+            )
+            round_cancelled = any(
+                race.get(key) is True for key in ("cancelled", "is_cancelled")
+            )
             session_specs = (
                 ("FirstPractice", "Practice 1", "practice"),
                 ("SecondPractice", "Practice 2", "practice"),
@@ -332,18 +508,32 @@ class HistoryService:
             sessions: list[dict[str, Any]] = []
             for key, name, kind in session_specs:
                 value = _mapping(race.get(key))
+                if key == "SprintQualifying" and not value:
+                    value = _mapping(race.get("SprintShootout"))
                 if not value:
                     continue
-                sessions.append(
-                    self._jolpica_session(
-                        year,
-                        round_number,
-                        name,
-                        kind,
-                        value.get("date"),
-                        value.get("time"),
-                    )
+                session = self._jolpica_session(
+                    year,
+                    round_number,
+                    name,
+                    kind,
+                    value.get("date"),
+                    value.get("time"),
                 )
+                if kind in _ALPHA_SESSION_CODES:
+                    session["cancelled"] = round_cancelled or any(
+                        value.get(flag) is True
+                        for flag in ("cancelled", "is_cancelled")
+                    )
+                    if (
+                        authoritative_round
+                        and circuit_timezone
+                        and session["start"]
+                        and not session["cancelled"]
+                    ):
+                        session["coverage"]["results"] = "on_demand"
+                        session["final"] = False
+                sessions.append(session)
             sessions.append(
                 self._jolpica_session(
                     year,
@@ -363,7 +553,7 @@ class HistoryService:
                     "circuit": _text(circuit.get("circuitName")),
                     "country": _text(location.get("country")),
                     "location": _text(location.get("locality")),
-                    "circuit_timezone": get_circuit_timezone(circuit.get("circuitId")),
+                    "circuit_timezone": circuit_timezone,
                     "sessions": sessions,
                 }
             )
@@ -434,6 +624,9 @@ class HistoryService:
         for item in _sequence(_mapping(race).get(source_key)):
             driver = _mapping(item.get("Driver"))
             constructor = _mapping(item.get("Constructor"))
+            fastest_lap = (
+                _mapping(item.get("FastestLap")) if source_key == "Results" else {}
+            )
             status_text = (_text(item.get("status")) or "classified").lower()
             status = (
                 "disqualified"
@@ -472,6 +665,11 @@ class HistoryService:
                     "q1": item.get("Q1"),
                     "q2": item.get("Q2"),
                     "q3": item.get("Q3"),
+                    "fastest_lap_time": _text(
+                        _mapping(fastest_lap.get("Time")).get("time")
+                    ),
+                    "fastest_lap_number": _as_int(fastest_lap.get("lap")),
+                    "fastest_lap_rank": _as_int(fastest_lap.get("rank")),
                 }
             )
         self._registry.normalize(

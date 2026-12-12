@@ -17,7 +17,9 @@ On while the Safety Car or Virtual Safety Car is in effect.
 ## State
 
 State type: on/off.
-- `on` when track status is `SC` or `VSC`; otherwise `off`.
+- `on` when track status is `SC` or `VSC`.
+- `off` when a current track status confirms that neither is active.
+- `unknown` between scheduled sessions.
 
 **Example**
 ```text

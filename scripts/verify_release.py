@@ -16,7 +16,9 @@ REQUIRED = {
     "config_flow.py",
     "const.py",
     "translations/en.json",
-    "www/f1-sensor-live-data-card/f1-sensor-live-data-card.js",
+    "www/f1-sensor-live-data-card/register.js",
+    "www/f1-sensor-live-data-card/modular/card.js",
+    "www/f1-sensor-live-data-card/modular/editor.js",
 }
 
 

@@ -2016,5 +2016,7 @@
   "modular.show_driver_positions_and_status": "Visa förarpositioner och status",
   "modular.map_description_with_labels": "Etiketter identifierar varje förare. En streckad ram visar en inaktuell position.",
   "modular.map_description_without_labels": "Föraretiketter är dolda. En streckad ram visar en inaktuell position.",
-  "modular.map_description_driver_list": "Använd förarlistan nedan för positionsinformation och status."
+  "modular.map_description_driver_list": "Använd förarlistan nedan för positionsinformation och status.",
+  "modular.race_fastest_lap": "Snabbaste varv i loppet",
+  "modular.best_lap_number": "Bästa varvnummer"
 }

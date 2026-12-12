@@ -19,7 +19,8 @@ Use `sensor.f1_straight_mode` to see which active-aero setting is permitted in t
 | `normal_grip` | Normal-grip Straight Mode is permitted in the designated zones. |
 | `low_grip` | Only partial activation is permitted in the designated low-grip zones. |
 | `disabled` | Straight Mode is explicitly disabled or the integration has confirmed that the event has no activation zones. |
-| `unavailable` | The session has ended or the available timing and zone data are insufficient to determine permission. |
+| `unknown` | A scheduled break is confirmed or a healthy live feed has yet to confirm permission. |
+| `unavailable` | The expected live feed is unreachable or replay cannot establish permission. |
 
 An explicit Straight Mode announcement sets the state directly, including in pre-season replays. Otherwise the sensor uses verified zones for that event together with Race Control’s declared grip. Zone coverage is specific to the event and season. With no confirmed grip declaration or suitable map, a dry track alone leaves permission unconfirmed. For the grip declaration itself, see the [Session Status](/entities/session-status) attribute `track_grip`.
 

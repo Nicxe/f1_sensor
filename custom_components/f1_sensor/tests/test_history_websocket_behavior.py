@@ -28,6 +28,7 @@ class _Connection:
 def _runtime(*, lap_analysis=None):
     service = SimpleNamespace(
         async_get_catalog=AsyncMock(return_value={"catalog": True}),
+        async_get_archive_results=AsyncMock(return_value={"results": True}),
         async_get_session_results=AsyncMock(return_value={"results": True}),
         async_get_laps=AsyncMock(return_value={"laps": True}),
     )
@@ -101,7 +102,14 @@ async def test_history_commands_return_catalog_results_and_laps(
     runtime.history.service.async_get_catalog.assert_awaited_once_with(
         2026, force_refresh=True
     )
-    runtime.history.service.async_get_session_results.assert_awaited_once()
+    runtime.history.service.async_get_archive_results.assert_awaited_once_with(
+        year=2026,
+        session_key="race",
+        round_number=1,
+        session_type="Race",
+        force_refresh=False,
+    )
+    runtime.history.service.async_get_session_results.assert_not_awaited()
     runtime.history.service.async_get_laps.assert_awaited_once()
 
 

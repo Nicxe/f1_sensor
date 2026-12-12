@@ -67,6 +67,7 @@ Open an automation’s YAML editor to use the examples below. Replace `notify.mo
 | --- | --- |
 | [Race week reminder](#notify-when-race-week-begins) | Race week turns on |
 | [Session reminder](#reminder-before-a-session-starts) | Calendar event starts in 30 minutes |
+| [Grand Prix podium](#grand-prix-podium-notification) | Jolpica publishes the first three finishers for the current GP |
 | [Session is live](#session-goes-live) | Session status becomes `live` |
 | [Formation start](#race-about-to-start--formation-lap) | Formation start becomes ready |
 | [Safety Car](#safety-car-deployed) | Safety Car or VSC becomes active |
@@ -74,6 +75,25 @@ Open an automation’s YAML editor to use the examples below. Replace `notify.mo
 | [Confirmed incidents](#possible-on-track-incident-notification) | A confirmed incident meets confidence and session filters |
 | [Candidate incidents](#optional-candidate-incident-notification) | An earlier, less certain incident signal arrives |
 | [Incident dashboard indicator](#dashboard-trigger-for-active-incidents) | At least one confirmed incident is active |
+
+### Grand Prix podium notification
+
+Enable [Last Race Results](/entities/last-race-results). This automation sends a phone notification with the three podium finishers. It also works when the same driver wins two races in a row. If you have multiple F1 Sensor entries, add an `event_data` filter for your chosen `entry_id`. See the [podium event fields](/entities/events#grand-prix-podium).
+
+```yaml
+alias: F1 - Grand Prix podium
+triggers:
+  - trigger: event
+    event_type: f1_sensor_race_summary
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "{{ trigger.event.data.race_name }}"
+      message: >-
+        P1 {{ trigger.event.data.winner.driver_name }},
+        P2 {{ trigger.event.data.podium[1].driver_name }},
+        P3 {{ trigger.event.data.podium[2].driver_name }}.
+```
 
 ### Notify when race week begins
 

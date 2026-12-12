@@ -699,7 +699,7 @@ async def test_stream_base_lifecycle_and_driver_positions_restore(hass) -> None:
     hass.data.setdefault(DOMAIN, {})["entry"] = {
         "live_state": SimpleNamespace(is_live=True, reason="live"),
         "session_info_coordinator": _ha_coordinator(
-            hass, {"Type": "Qualifying", "Name": "Qualifying"}
+            hass, {"Key": 77, "Type": "Qualifying", "Name": "Qualifying"}
         ),
         "session_status_coordinator": _ha_coordinator(hass, {"Status": "Started"}),
     }
@@ -733,7 +733,7 @@ async def test_stream_base_lifecycle_and_driver_positions_restore(hass) -> None:
     positions.async_get_last_state = AsyncMock(
         return_value=SimpleNamespace(
             state="12",
-            attributes={"drivers": [{"racing_number": "4"}]},
+            attributes={"session_key": 77, "drivers": [{"racing_number": "4"}]},
         )
     )
     positions.async_write_ha_state = Mock()
@@ -741,7 +741,12 @@ async def test_stream_base_lifecycle_and_driver_positions_restore(hass) -> None:
     assert positions.state == 12
 
     positions.async_get_last_state = AsyncMock(
-        return_value=SimpleNamespace(state="bad", attributes={})
+        return_value=SimpleNamespace(
+            state="bad",
+            attributes={
+                "session_key": 77,
+            },
+        )
     )
     await positions._restore_state()
     assert positions.state is None

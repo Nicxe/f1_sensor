@@ -23,7 +23,8 @@ This entity detects likely stopped cars and on-track incidents from live timing,
 State type: on/off.
 - `on` when at least one confirmed incident is active.
 - `off` when no confirmed incident is active.
-- `unavailable` when live or replay data is not available enough to report a reliable state.
+- `unknown` during a confirmed scheduled break.
+- `unavailable` when the expected data source is unreachable.
 
 **Example**
 ```text
