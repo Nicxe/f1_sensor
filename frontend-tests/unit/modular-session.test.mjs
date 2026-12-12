@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeConfig } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/config.js';
-import { sessionPhase, selectionState } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js';
+import { sessionPhase, selectionState, normalizeEvent } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js';
 import { tyresModel, pitStopsModel, incidentsModel } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/session-data.js';
 import { makeDemo } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/demo.js';
 const module = (type, options = {}, extra = {}) => normalizeConfig({ modules: [{ type, options, ...extra }] }).modules[0];
@@ -131,4 +131,26 @@ test('track-limit summary filters apply to driver records without counting the e
   assert.equal(read({}, { driver: 'NOR' }).rows[0].track_limit_deletions, 1);
   assert.equal(read({ search: 'Norris' }).rows.length, 1);
   assert.equal(read({}, { team: 'Ferrari' }).rows.length, 0);
+});
+
+test('incident UTC fields preserve their instant in a non-UTC browser timezone', t => {
+  const previous = process.env.TZ;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  });
+  process.env.TZ = 'Europe/Stockholm';
+  const d = fixture();
+  const decision = attrs(d, 'investigations').no_further_action[0];
+  const model = module('incidents', { categories: ['no_further_action'] });
+  for (const value of ['2026-03-08T04:17:20', '2026-03-08T04:17:20Z', '2026-03-08T05:17:20+01:00']) {
+    assert.equal(normalizeEvent({ Utc: value, Message: 'TRACK CLEAR' }).utc, '2026-03-08T04:17:20.000Z');
+    decision.nfi_utc = value;
+    assert.equal(incidentsModel(d.hass, d.entry, model).rows[0].event_time, '2026-03-08T04:17:20.000Z');
+  }
+  attrs(d, 'track_limits').by_driver = { STR: { violations: [{ type: 'penalty', utc: '2026-07-05T15:32:20.125' }] } };
+  for (const content of ['track_limits', 'track_limits_summary']) {
+    const rows = incidentsModel(d.hass, d.entry, module('incidents', { content })).rows;
+    assert.equal(rows[0].event_time, '2026-07-05T15:32:20.125Z');
+  }
 });

@@ -876,6 +876,7 @@ def test_build_initial_state_merges_checkpoint_streams_and_first_payloads(
         ReplayFrame(3, "DriverRaceInfo", {"1": {"Position": "1"}}),
         ReplayFrame(4, "DriverList", {"1": {"Line": 1}}),
         ReplayFrame(5, "PitStopSeries", {"PitTimes": {}}),
+        ReplayFrame(99, "SessionInfo", {"Name": "Race"}),
         ReplayFrame(100, "TrackStatus", {"Status": "2"}),
     ]
     state = manager._build_initial_state(frames, 5)
@@ -883,7 +884,11 @@ def test_build_initial_state_merges_checkpoint_streams_and_first_payloads(
     assert state["TimingAppData"]["Lines"]["1"]["GridPos"] == "1"
     assert state["TimingData"]["Lines"]["1"]["NumberOfLaps"] == 1
     assert state["LapHistory"]["1"]["grid_position"] == "1"
-    assert state["TrackStatus"] == {"Status": "2"}
+    # Session metadata can identify the replay early, but a yellow flag
+    # must only appear once playback has reached the message.
+    assert state["SessionInfo"]["Name"] == "Race"
+    assert "TrackStatus" not in state
+    assert manager._build_initial_state(frames, 100)["TrackStatus"] == {"Status": "2"}
     assert "PitStopSeries" not in state
 
 

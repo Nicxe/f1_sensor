@@ -86,6 +86,22 @@ REPLAY_CORE_STREAMS = frozenset(
     }
 )
 
+# Never backfill time-sensitive observations from a later frame. They arrive
+# through normal playback or a checkpoint once the replay reaches them.
+_NO_FUTURE_INITIAL_DATA = frozenset(
+    {
+        "ChampionshipPrediction",
+        "ExtrapolatedClock",
+        "Heartbeat",
+        "LapCount",
+        "PitStopSeries",
+        "RaceControlMessages",
+        "TeamRadio",
+        "TrackStatus",
+        "WeatherData",
+    }
+)
+
 STATIC_BASE = "https://livetiming.formula1.com/static"
 MAX_SESSIONS_TO_SHOW = 150  # ~24 race weekends * 5 sessions + testing
 # The official archive is useful from 2018 onward. Years are discovered only
@@ -97,7 +113,7 @@ INDEX_STATUS_NO_DATA = "no_data"
 INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
-CACHE_VERSION = 20
+CACHE_VERSION = 21
 NORMALIZATION_VERSION = 2
 ARCHIVE_IDENTITY_VERSION = 1
 FORMATION_SEARCH_WINDOW = timedelta(seconds=90)
@@ -1602,7 +1618,11 @@ class ReplaySessionManager:
                         current_qualifying_part = part
 
             for frame in group:
-                first_payloads.setdefault(frame.stream, deepcopy(frame.payload))
+                if (
+                    frame.stream not in _NO_FUTURE_INITIAL_DATA
+                    and frame.stream not in first_payloads
+                ):
+                    first_payloads[frame.stream] = deepcopy(frame.payload)
                 self._accumulate_seek_checkpoint_frame(accumulator, frame)
                 if (
                     frame.stream == "SessionStatus"
@@ -1689,8 +1709,7 @@ class ReplaySessionManager:
         if initial_state is None:
             initial_state = {}
         for stream, payload in first_payloads.items():
-            if stream != "PitStopSeries":
-                initial_state.setdefault(stream, payload)
+            initial_state.setdefault(stream, payload)
         if (
             formation_best_delta is not None
             and formation_best_delta > FORMATION_SEARCH_WINDOW.total_seconds()
@@ -2253,6 +2272,12 @@ class ReplaySessionManager:
                     lap_history_state, last_lap_times, frame.payload
                 )
                 self._merge_timingdata_state(timingdata_state, frame.payload)
+            elif frame.stream == "ChampionshipPrediction" and isinstance(
+                frame.payload, dict
+            ):
+                self._deep_merge_replay_state(
+                    initial_state.setdefault(frame.stream, {}), frame.payload
+                )
             elif frame.stream == "DriverRaceInfo" and isinstance(frame.payload, dict):
                 self._extract_grid_from_driver_race_info(
                     lap_history_state, frame.payload
@@ -2287,7 +2312,7 @@ class ReplaySessionManager:
             initial_state["LapHistory"] = lap_history_state
 
         streams_needing_first = (
-            set(REPLAY_STREAMS) - set(initial_state.keys()) - skip_initial
+            set(REPLAY_STREAMS) - set(initial_state) - _NO_FUTURE_INITIAL_DATA
         )
         if streams_needing_first:
             for frame in frames[session_start_index:]:
@@ -2477,12 +2502,12 @@ class ReplaySessionManager:
             self._merge_race_control_checkpoint_state(state, frame.payload)
         elif frame.stream == "PitStopSeries":
             self._merge_pitstop_checkpoint_state(state, frame.payload)
-        elif frame.stream in {"DriverList", "DriverRaceInfo"}:
+        elif frame.stream in {"DriverList", "DriverRaceInfo", "ChampionshipPrediction"}:
             if frame.stream == "DriverList":
                 self._extract_grid_from_driverlist(
                     accumulator["lap_history_state"], frame.payload
                 )
-            else:
+            elif frame.stream == "DriverRaceInfo":
                 self._extract_grid_from_driver_race_info(
                     accumulator["lap_history_state"], frame.payload
                 )

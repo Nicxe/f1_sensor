@@ -191,13 +191,17 @@ class CardDataStore:
         self._waiting_for_source = set(LIVE_PRODUCTS)
         # These push coordinators also receive frames with no dashboard open.
         # A retained value is current only after an accepted post-reset delivery.
+        # A replay rebuild resets every source. Outside replay, a clock tick
+        # or identity change alone cannot validate a retained live observation.
+        replay = (
+            getattr(self.data.get("replay_controller"), "replay_active", False) is True
+        )
         self._retired_timing_revisions = {
             key: revision
-            for key in ("track_status", "race_lap_count")
-            if isinstance(
-                revision := getattr(
-                    self.data.get(LIVE_PRODUCTS[key][0]), "delivery_revision", None
-                ),
+            for key, (source, _) in LIVE_PRODUCTS.items()
+            if (replay or key in {"track_status", "race_lap_count"})
+            and isinstance(
+                revision := getattr(self.data.get(source), "delivery_revision", None),
                 int,
             )
         }

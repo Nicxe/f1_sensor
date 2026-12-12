@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ source, array, sessionContext, sessionPhase }, { number, positiveInteger, seconds, compoundMeta }, { selectRows }] = await Promise.all([
+const [{ source, array, sessionContext, sessionPhase, utcStamp }, { number, positiveInteger, seconds, compoundMeta }, { selectRows }] = await Promise.all([
   load('./data.js'), load('./semantics.js'), load('./season-data.js'),
 ]);
 const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -134,7 +134,7 @@ export function incidentsModel(hass, entry, module, focus = {}) {
       ...person(people, key(info.racing_number), { tla }), track_limit_deletions: count(info.deletions),
       track_limit_warning: typeof info.warning === 'boolean' ? info.warning : null,
       track_limit_penalty: text(info.penalty), penalty_known: Object.hasOwn(info, 'penalty') && (info.penalty === null || typeof info.penalty === 'string'),
-      event_time: records(info.violations).map(item => stamp(item.utc)).filter(Boolean).sort().at(-1) ?? null,
+      event_time: records(info.violations).map(item => utcStamp(item.utc)).filter(Boolean).sort().at(-1) ?? null,
     }));
     const search = module.options.search.toLocaleLowerCase(), categories = module.options.categories;
     const filtered = allRows.filter(row => (!search || [row.driver, row.number, row.name, row.team, row.track_limit_penalty].some(value => value?.toLocaleLowerCase().includes(search)))
@@ -156,7 +156,7 @@ export function incidentsModel(hass, entry, module, focus = {}) {
   const rows = unique(events.map(item => {
     const numbers = array(item.racing_numbers).map(key).filter(Boolean), codes = array(item.drivers).map(key).filter(Boolean);
     const involved = [...new Set([...numbers.map((rn, index) => person(people, rn, { tla: codes[index] }).driver), ...codes])];
-    const time = stamp(item.nfi_utc ?? item.utc), lap = count(item.lap), location = text(item.location), reason = text(item.reason), penalty = text(item.penalty);
+    const time = utcStamp(item.nfi_utc ?? item.utc), lap = count(item.lap), location = text(item.location), reason = text(item.reason), penalty = text(item.penalty);
     const id = JSON.stringify([item.category, [...numbers].sort(), [...codes].sort(), time, lap, location, reason, penalty]);
     return { id, incident_status: text(item.category), incident_drivers: involved.join(' / ') || null, event_time: time, incident_lap: lap,
       incident_location: location, incident_reason: reason, incident_penalty: penalty, after_race: item.after_race === true,
