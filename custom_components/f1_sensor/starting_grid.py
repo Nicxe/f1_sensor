@@ -4,6 +4,7 @@ import asyncio
 from collections import Counter
 from collections.abc import Callable, Iterable
 from contextlib import suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import json
 import logging
@@ -56,6 +57,111 @@ FINISHED_STATUSES = {"Finished", "Finalised", "Ends"}
 REPLAY_REASONS = {"replay", "replay-mode", "replay-preparing"}
 
 
+def parse_grid_position(value: Any) -> int | None:
+    """Accept an explicit integer slot, including a pit lane start (zero)."""
+    if type(value) is int:
+        return value if value >= 0 else None
+    if isinstance(value, str) and value.isascii() and value.strip().isdigit():
+        with suppress(ValueError):
+            return int(value)
+    return None
+
+
+def resolve_grid_positions(
+    positions: dict[str, tuple[int, int | None]],
+) -> dict[str, int | None]:
+    """Resolve duplicate positive GridPos using only uncontested pre-start lines."""
+    taken = Counter(pos for pos, _ in positions.values())
+    candidates = {
+        rn: line
+        for rn, (pos, line) in positions.items()
+        if pos > 0 and taken[pos] > 1 and line and line > 0 and not taken[line]
+    }
+    claims = Counter(candidates.values())
+    resolved = {rn: pos for rn, (pos, _) in positions.items()}
+    for rn, line in candidates.items():
+        if claims[line] == 1:
+            resolved[rn] = line
+    counts = Counter(resolved.values())
+    return {
+        rn: None if pos and counts[pos] > 1 else pos for rn, pos in resolved.items()
+    }
+
+
+@dataclass
+class GridStream:
+    """Track only pre-start Line deltas, independently of when GridPos arrives."""
+
+    lines: dict[str, int] = field(default_factory=dict)
+    cleared: set[str] = field(default_factory=set)
+    inactive: bool = False
+    started: bool = False
+
+    def observe_status(self, payload: dict) -> None:
+        if self.started or not isinstance(payload, dict):
+            return
+        if not any(key in payload for key in ("Status", "Message", "Started")):
+            return
+        status = str(payload.get("Status") or payload.get("Message") or "").strip()
+        self.started = (
+            payload.get("Started") is True
+            or status in STARTED_STATUSES
+            or status in FINISHED_STATUSES
+        )
+        self.inactive = status == "Inactive" and not self.started
+
+    def merge(
+        self,
+        positions: dict[str, tuple[int, int | None]],
+        rows: dict,
+        *,
+        has_laps: Callable[[str], bool] | None = None,
+        saved_lines: dict | None = None,
+    ) -> bool:
+        """Merge partial rows. Lock a known slot after racing, never a fallback."""
+        changed = False
+        for rn, row in rows.items():
+            if not isinstance(row, dict):
+                continue
+            key = str(rn)
+            if saved_lines is not None:
+                line = parse_grid_position(saved_lines.get(key))
+            elif self.inactive and "Line" in row:
+                line = parse_grid_position(row["Line"])
+            else:
+                line = None
+            if line:
+                self.lines[key] = line
+            if "GridPos" not in row and not line:
+                continue
+            previous = positions.get(key)
+            slot = previous[0] if previous is not None else None
+            if "GridPos" in row:
+                explicit = parse_grid_position(row["GridPos"])
+                if explicit is None:
+                    if key not in self.cleared:
+                        positions.pop(key, None)
+                        self.cleared.add(key)
+                        changed = True
+                    continue
+                self.cleared.discard(key)
+                if (
+                    slot is None
+                    or slot == explicit
+                    or not has_laps
+                    or not has_laps(key)
+                    or resolve_grid_positions(positions).get(key) is None
+                ):
+                    slot = explicit
+            if slot is None:
+                continue
+            value = (slot, self.lines.get(key, previous[1] if previous else None))
+            if value != previous:
+                positions[key] = value
+                changed = True
+        return changed
+
+
 class StartingGridCoordinator(DataUpdateCoordinator):
     """Build the currently relevant starting grid from Live Timing streams."""
 
@@ -101,6 +207,8 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         self._weekend_format = WEEKEND_FORMAT_UNKNOWN
         self._current_session: dict[str, Any] = {}
         self._current_status: str | None = None
+        self._grid_stream = GridStream()
+        self._completed_lap: set[str] = set()
         self._driver_identities: dict[str, dict[str, Any]] = {}
         self._qualifying_entries: dict[str, dict[str, dict[str, Any]]] = {
             CONTEXT_SPRINT: {},
@@ -134,6 +242,8 @@ class StartingGridCoordinator(DataUpdateCoordinator):
 
     def reset_runtime_state(self, reason: str = "runtime_reset") -> None:
         """Clear runtime grid state while preserving the known weekend shell."""
+        self._grid_stream = GridStream()
+        self._completed_lap.clear()
         self._driver_identities.clear()
         self._qualifying_entries = {CONTEXT_SPRINT: {}, CONTEXT_RACE: {}}
         self._confirmed_grid_positions = {CONTEXT_SPRINT: {}, CONTEXT_RACE: {}}
@@ -353,6 +463,8 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         inferred = self._infer_weekend_format_from_session(session_info)
         if inferred != WEEKEND_FORMAT_UNKNOWN:
             self._weekend_format = inferred
+        self._grid_stream = GridStream()
+        self._completed_lap.clear()
         self._driver_identities.clear()
         self._qualifying_entries = {CONTEXT_SPRINT: {}, CONTEXT_RACE: {}}
         self._confirmed_grid_positions = {CONTEXT_SPRINT: {}, CONTEXT_RACE: {}}
@@ -440,14 +552,21 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         ):
             self._weekend_format = inferred
 
+        key = self._session_key(payload)
+        if (key and key != self._current_session.get("key")) or (
+            payload.get("Path") and payload["Path"] != self._current_session.get("path")
+        ):
+            self._grid_stream = GridStream()
+            self._completed_lap.clear()
         self._current_session = {
-            "key": self._session_key(payload),
+            "key": key,
             "name": self._session_name(payload),
             "type": str(payload.get("Type") or ""),
             "path": str(payload.get("Path") or ""),
             "meeting_name": self._meeting_name(payload),
         }
         self._current_status = self._status_from_payload(payload)
+        self._grid_stream.observe_status(payload)
         self._state.update(
             {
                 "weekend_key": self._weekend_key,
@@ -465,6 +584,7 @@ class StartingGridCoordinator(DataUpdateCoordinator):
             return
         if not isinstance(payload, dict):
             return
+        self._grid_stream.observe_status(payload)
         status = self._status_from_payload(payload)
         if not status:
             return
@@ -565,6 +685,17 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         if not isinstance(payload, dict):
             return
         kind = self._current_session_kind()
+        if kind in (SESSION_KIND_RACE, SESSION_KIND_SPRINT):
+            rows = payload.get("Lines")
+            if isinstance(rows, dict):
+                for rn, row in rows.items():
+                    if (
+                        isinstance(row, dict)
+                        and "NumberOfLaps" in row
+                        and (self._parse_int(row["NumberOfLaps"]) or 0) > 0
+                    ):
+                        self._completed_lap.add(str(rn))
+            return
         if kind not in (SESSION_KIND_SPRINT_QUALIFYING, SESSION_KIND_QUALIFYING):
             return
         context = (
@@ -597,37 +728,23 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         if not isinstance(lines, dict):
             return
 
-        changed = False
         positions = self._confirmed_grid_positions[context]
-        for rn, data in lines.items():
-            if not isinstance(data, dict):
-                continue
-            rn_key = str(rn)
-            previous = positions.get(rn_key)
-            # Pre-start Line corrections arrive without GridPos, so keep the
-            # known GridPos and still take the new Line.
-            grid_pos = self._parse_int(data.get("GridPos")) or (
-                previous[0] if previous is not None else None
-            )
-            if grid_pos is None:
-                continue
-            line = previous[1] if previous is not None else None
-            # Line is the running order, so it only reflects the grid before
-            # the session starts; keep the last pre-start value.
-            if self._current_status == "Inactive":
-                line = self._parse_int(data.get("Line")) or line
-            if previous != (grid_pos, line):
-                positions[rn_key] = (grid_pos, line)
-                changed = True
-        if changed:
+        if self._grid_stream.merge(
+            positions, lines, has_laps=self._completed_lap.__contains__
+        ):
             self._observe_grid()
-            self._build_confirmed_grid(context)
+            if positions:
+                self._build_confirmed_grid(context)
+            elif self._state.get("source") == SOURCE_GRIDPOS:
+                self._clear_active_grid(
+                    "grid_cleared", next_status=STATUS_UNAVAILABLE, next_context=context
+                )
         elif (
             self._state.get("status") == STATUS_CONFIRMED
             and positions
             and all(
                 isinstance(row := lines.get(rn), dict)
-                and self._parse_int(row.get("GridPos")) == grid_pos
+                and parse_grid_position(row.get("GridPos")) == grid_pos
                 for rn, (grid_pos, _) in positions.items()
             )
         ):
@@ -744,8 +861,8 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         positions = self._confirmed_grid_positions.get(context, {})
         if not positions:
             return
-        resolved = self._resolved_grid_positions(positions)
-        if len(set(resolved.values())) != len(resolved):
+        resolved = resolve_grid_positions(positions)
+        if None in resolved.values():
             self._state.update(
                 {
                     "status": STATUS_UNAVAILABLE,
@@ -795,25 +912,30 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         )
         self._publish()
 
-    @staticmethod
-    def _resolved_grid_positions(
-        positions: dict[str, tuple[int, int | None]],
+    def matching_grid_lines(
+        self, session_key: str, positions: dict[str, tuple[int, int | None]]
     ) -> dict[str, int]:
-        # The live feed occasionally reports the same GridPos for two cars
-        # (e.g. car 1 sent GridPos 1 while lining up 5th). Fall back to the
-        # car's Line when that slot is otherwise empty.
-        taken = Counter(grid_pos for grid_pos, _line in positions.values())
-        resolved = {}
-        for rn, (grid_pos, line) in positions.items():
-            if (
-                taken[grid_pos] > 1
-                and line is not None
-                and line != grid_pos
-                and not taken[line]
-            ):
-                grid_pos = line
-            resolved[rn] = grid_pos
-        return resolved
+        """Share recovered pre-start evidence only for the same live grid."""
+        if (
+            self._current_session.get("key") != session_key
+            or self._state.get("status") != STATUS_CONFIRMED
+            or self._state.get("source") != SOURCE_GRIDPOS
+            or self._is_replay_active()
+            or self._is_no_spoiler_active()
+        ):
+            return {}
+        known = self._confirmed_grid_positions.get(self._state["grid_context"], {})
+        if any(
+            rn not in known or known[rn][0] != pos
+            for rn, (pos, _) in positions.items()
+            if pos
+        ):
+            return {}
+        return {
+            rn: line
+            for rn, (_, line) in known.items()
+            if rn in positions and line is not None
+        }
 
     def _maybe_schedule_grid_recovery(self, context: str) -> None:
         if self._is_no_spoiler_active() or self._is_replay_active():
@@ -854,8 +976,8 @@ class StartingGridCoordinator(DataUpdateCoordinator):
             historical = archived.get(rn)
             if historical is not None and historical[0] == grid_pos:
                 candidate[rn] = (grid_pos, historical[1])
-        resolved = self._resolved_grid_positions(candidate)
-        if len(set(resolved.values())) != len(resolved):
+        resolved = resolve_grid_positions(candidate)
+        if None in resolved.values():
             return
         self._confirmed_grid_positions[context] = candidate
         self._observe_grid()
@@ -890,8 +1012,12 @@ class StartingGridCoordinator(DataUpdateCoordinator):
                 if not isinstance(data, dict):
                     continue
                 old_grid, old_line = positions.get(str(rn), (None, None))
-                grid_pos = cls._parse_int(data.get("GridPos")) or old_grid
-                line = cls._parse_int(data.get("Line")) or old_line
+                grid_pos = (
+                    parse_grid_position(data["GridPos"])
+                    if "GridPos" in data
+                    else old_grid
+                )
+                line = parse_grid_position(data.get("Line")) or old_line
                 positions[str(rn)] = (grid_pos, line)
         return {
             rn: (grid_pos, line)
@@ -934,9 +1060,7 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         q_entry = qualifying_entry or {}
         identity = self._driver_identities.get(str(rn), {})
         qual_pos = self._parse_int(q_entry.get("qualifying_position"))
-        grid_delta = (
-            grid_position - qual_pos if grid_position is not None and qual_pos else None
-        )
+        grid_delta = grid_position - qual_pos if grid_position and qual_pos else None
         return {
             "grid_position": grid_position,
             "qualifying_position": qual_pos,

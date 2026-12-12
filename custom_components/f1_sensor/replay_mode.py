@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Itera
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from contextlib import suppress
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from functools import partial
@@ -42,7 +42,13 @@ from .lap_history import MAX_TYRE_STINTS_PER_DRIVER, record_lap_time
 from .live_window import race_start_is_stale
 from .replay_start import ReplayStartReferenceController
 from .replay_timestamp import parse_replay_timestamp_ms
+from .sector_bests import SectorBests
 from .signalr import timing_source_payload
+from .starting_grid import (
+    GridStream,
+    parse_grid_position,
+    resolve_grid_positions,
+)
 from .track_map import (
     TRACK_MAP_POSITION_STREAM,
     parse_position_z_line,
@@ -97,10 +103,13 @@ _NO_FUTURE_INITIAL_DATA = frozenset(
         "PitStopSeries",
         "RaceControlMessages",
         "TeamRadio",
+        "TimingData",
         "TrackStatus",
         "WeatherData",
     }
 )
+
+_SECTOR_STREAMS = frozenset({"TimingData", "TrackStatus", "RaceControlMessages"})
 
 STATIC_BASE = "https://livetiming.formula1.com/static"
 MAX_SESSIONS_TO_SHOW = 150  # ~24 race weekends * 5 sessions + testing
@@ -113,7 +122,7 @@ INDEX_STATUS_NO_DATA = "no_data"
 INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
-CACHE_VERSION = 21
+CACHE_VERSION = 24
 NORMALIZATION_VERSION = 2
 ARCHIVE_IDENTITY_VERSION = 1
 FORMATION_SEARCH_WINDOW = timedelta(seconds=90)
@@ -232,6 +241,52 @@ class ReplayFrame:
     timestamp_ms: int  # Milliseconds from file start
     stream: str
     payload: dict
+
+
+def _without_future_grid(payload: dict) -> dict:
+    """Retain the first tyre data but never reveal a future grid correction."""
+    snapshot = deepcopy(payload)
+    rows = snapshot.get("Lines") if isinstance(snapshot, dict) else None
+    if isinstance(rows, dict):
+        for row in rows.values():
+            if isinstance(row, dict):
+                row.pop("GridPos", None)
+                row.pop("Line", None)
+    return snapshot
+
+
+@dataclass
+class _ReplayGrid(GridStream):
+    """Preserve pre-start evidence while building replay checkpoints."""
+
+    positions: dict[str, tuple[int, int | None]] = field(default_factory=dict)
+
+    def observe_timing(self, payload: dict, history: dict) -> None:
+        rows = payload.get("Lines") if isinstance(payload, dict) else None
+        if isinstance(rows, dict):
+            self.merge(
+                self.positions,
+                rows,
+                has_laps=lambda rn: bool(history.get(rn, {}).get("completed_laps")),
+            )
+
+    def export(self, timingapp: dict, history: dict) -> None:
+        """Save the pre-start lines even when the latest Line is running order."""
+        rows = timingapp.get("Lines")
+        if not isinstance(rows, dict):
+            return
+        timingapp["_f1_pre_start_lines"] = self.lines.copy()
+        timingapp["_f1_grid_started"] = self.started
+        for rn, (slot, _) in self.positions.items():
+            if parse_grid_position(rows[rn].get("GridPos")) != slot:
+                rows[rn]["GridPos"] = str(slot)
+        resolved = resolve_grid_positions(self.positions)
+        resolved.update(dict.fromkeys(self.cleared))
+        for rn, position in resolved.items():
+            driver = history.setdefault(
+                rn, {"laps": {}, "last_recorded_lap": 0, "completed_laps": 0}
+            )
+            driver["grid_position"] = str(position) if position is not None else None
 
 
 # Equal-time archive snapshots and deltas must bind identity and context before
@@ -1622,7 +1677,11 @@ class ReplaySessionManager:
                     frame.stream not in _NO_FUTURE_INITIAL_DATA
                     and frame.stream not in first_payloads
                 ):
-                    first_payloads[frame.stream] = deepcopy(frame.payload)
+                    first_payloads[frame.stream] = (
+                        _without_future_grid(frame.payload)
+                        if frame.stream == "TimingAppData"
+                        else deepcopy(frame.payload)
+                    )
                 self._accumulate_seek_checkpoint_frame(accumulator, frame)
                 if (
                     frame.stream == "SessionStatus"
@@ -1945,6 +2004,21 @@ class ReplaySessionManager:
     def _has_timingapp_state(state: dict[str, Any]) -> bool:
         return isinstance(state, dict) and bool(state)
 
+    @staticmethod
+    def _observe_replay_sectors(
+        bests: SectorBests, timing: dict[str, Any], frame: ReplayFrame
+    ) -> None:
+        """Accumulate confirmed splits before the replay merges raw deltas."""
+        previous_part = bests.part
+        interrupted = bests.interrupted
+        bests.observe(frame.stream, frame.payload)
+        new_part = previous_part is not None and bests.part != previous_part
+        if new_part or (interrupted and not bests.interrupted):
+            # Neither a previous qualifying part nor an interrupted lap can
+            # seed the current splits. Confirmed bests are restored separately.
+            for line in timing.get("Lines", {}).values():
+                line.pop("Sectors", None)
+
     def _merge_timingdata_state(self, state: dict[str, Any], payload: dict) -> None:
         """Accumulate TimingData frames into a replay bootstrap snapshot."""
         if not isinstance(payload, dict):
@@ -2002,7 +2076,9 @@ class ReplaySessionManager:
 
     @staticmethod
     def _has_timingdata_state(state: dict[str, Any]) -> bool:
-        return isinstance(state, dict) and bool(state.get("Lines"))
+        return isinstance(state, dict) and (
+            bool(state.get("Lines")) or state.get("SessionPart") is not None
+        )
 
     def _merge_lap_history_state(
         self,
@@ -2236,9 +2312,11 @@ class ReplaySessionManager:
         }
         timingapp_state: dict[str, Any] = {}
         timingdata_state: dict[str, Any] = {}
+        sector_bests = SectorBests()
         lap_history_state: dict[str, Any] = {}
         last_lap_times: dict[str, str] = {}
         tyre_boundary_state: dict[str, Any] = {}
+        grid = _ReplayGrid()
         session_start_index = 0
 
         for frame_index, frame in enumerate(frames):
@@ -2246,6 +2324,8 @@ class ReplaySessionManager:
                 break
             if frame.stream in skip_initial:
                 continue
+            if frame.stream in _SECTOR_STREAMS and isinstance(frame.payload, dict):
+                self._observe_replay_sectors(sector_bests, timingdata_state, frame)
             if frame.stream == "SessionInfo" and isinstance(frame.payload, dict):
                 info, changed = self._merge_replay_session_info(
                     initial_state.get("SessionInfo", {}), frame.payload
@@ -2255,18 +2335,21 @@ class ReplaySessionManager:
                     topthree_state = {"lines": [None, None, None], "withheld": False}
                     timingapp_state.clear()
                     timingdata_state.clear()
+                    sector_bests = SectorBests()
                     lap_history_state.clear()
                     last_lap_times.clear()
                     tyre_boundary_state.clear()
+                    grid = _ReplayGrid()
                     session_start_index = frame_index
                 initial_state["SessionInfo"] = info
             elif frame.stream == "TopThree" and isinstance(frame.payload, dict):
                 self._merge_topthree_state(topthree_state, frame.payload)
             elif frame.stream == "TimingAppData" and isinstance(frame.payload, dict):
+                grid.observe_timing(frame.payload, lap_history_state)
+                self._merge_timingapp_state(timingapp_state, frame.payload)
                 self._merge_timingapp_lap_history_state(
                     lap_history_state, frame.payload
                 )
-                self._merge_timingapp_state(timingapp_state, frame.payload)
             elif frame.stream == "TimingData" and isinstance(frame.payload, dict):
                 self._merge_lap_history_state(
                     lap_history_state, last_lap_times, frame.payload
@@ -2291,6 +2374,8 @@ class ReplaySessionManager:
                     initial_state.setdefault("LapCount", {}).update(frame.payload)
                 else:
                     initial_state[frame.stream] = frame.payload
+            if frame.stream in ("SessionInfo", "SessionStatus"):
+                grid.observe_status(frame.payload)
             accumulate_tyre_boundaries(
                 tyre_boundary_state,
                 frame.stream,
@@ -2306,7 +2391,9 @@ class ReplaySessionManager:
         if self._has_timingapp_state(timingapp_state):
             initial_state["TimingAppData"] = timingapp_state
         if self._has_timingdata_state(timingdata_state):
+            timingdata_state["_f1_sector_bests"] = sector_bests.snapshot()
             initial_state["TimingData"] = timingdata_state
+        grid.export(timingapp_state, lap_history_state)
         export_tyre_boundaries(tyre_boundary_state, lap_history_state)
         if self._has_lap_history_state(lap_history_state):
             initial_state["LapHistory"] = lap_history_state
@@ -2330,7 +2417,9 @@ class ReplaySessionManager:
                     elif frame.stream == "TimingAppData" and isinstance(
                         frame.payload, dict
                     ):
-                        self._merge_timingapp_state(timingapp_state, frame.payload)
+                        self._merge_timingapp_state(
+                            timingapp_state, _without_future_grid(frame.payload)
+                        )
                         if self._has_timingapp_state(timingapp_state):
                             initial_state["TimingAppData"] = timingapp_state
                             streams_needing_first.discard("TimingAppData")
@@ -2365,9 +2454,11 @@ class ReplaySessionManager:
             },
             "timingapp_state": {},
             "timingdata_state": {},
+            "sector_bests": SectorBests(),
             "lap_history_state": {},
             "last_lap_times": {},
             "tyre_boundary_state": {},
+            "grid": _ReplayGrid(),
         }
 
     @staticmethod
@@ -2474,6 +2565,11 @@ class ReplaySessionManager:
         if not isinstance(frame.payload, dict):
             return
 
+        if frame.stream in _SECTOR_STREAMS:
+            self._observe_replay_sectors(
+                accumulator["sector_bests"], accumulator["timingdata_state"], frame
+            )
+
         state: dict[str, Any] = accumulator["state"]
         if frame.stream == "SessionInfo":
             info, changed = self._merge_replay_session_info(
@@ -2487,10 +2583,13 @@ class ReplaySessionManager:
         elif frame.stream == "TopThree":
             self._merge_topthree_state(accumulator["topthree_state"], frame.payload)
         elif frame.stream == "TimingAppData":
+            accumulator["grid"].observe_timing(
+                frame.payload, accumulator["lap_history_state"]
+            )
+            self._merge_timingapp_state(accumulator["timingapp_state"], frame.payload)
             self._merge_timingapp_lap_history_state(
                 accumulator["lap_history_state"], frame.payload
             )
-            self._merge_timingapp_state(accumulator["timingapp_state"], frame.payload)
         elif frame.stream == "TimingData":
             self._merge_lap_history_state(
                 accumulator["lap_history_state"],
@@ -2520,6 +2619,8 @@ class ReplaySessionManager:
             state.setdefault("LapCount", {}).update(frame.payload)
         else:
             state[frame.stream] = deepcopy(frame.payload)
+        if frame.stream in ("SessionInfo", "SessionStatus"):
+            accumulator["grid"].observe_status(frame.payload)
         accumulate_tyre_boundaries(
             accumulator["tyre_boundary_state"],
             frame.stream,
@@ -2545,9 +2646,12 @@ class ReplaySessionManager:
 
         timingdata_state = accumulator["timingdata_state"]
         if self._has_timingdata_state(timingdata_state):
-            state["TimingData"] = deepcopy(timingdata_state)
+            snapshot = deepcopy(timingdata_state)
+            snapshot["_f1_sector_bests"] = accumulator["sector_bests"].snapshot()
+            state["TimingData"] = snapshot
 
         lap_history_state = deepcopy(accumulator["lap_history_state"])
+        accumulator["grid"].export(state.get("TimingAppData", {}), lap_history_state)
         export_tyre_boundaries(accumulator["tyre_boundary_state"], lap_history_state)
         if self._has_lap_history_state(lap_history_state):
             state["LapHistory"] = deepcopy(lap_history_state)

@@ -85,7 +85,7 @@ async def test_only_explicit_gridpos_can_establish_the_modular_reference(runtime
     }
 
 
-async def test_seek_backfill_adds_reference_without_changing_existing_payloads(
+async def test_first_explicit_grid_corrects_late_fallback_in_both_payloads(
     runtime, hass
 ):
     coordinator, store, data = runtime
@@ -95,13 +95,18 @@ async def test_seek_backfill_adds_reference_without_changing_existing_payloads(
     history = deepcopy(coordinator._state["drivers"]["12"]["lap_history"])
     # Seek reconstruction injects completed LapHistory before TimingAppData.
     assert history["completed_laps"] == 12
-    assert coordinator._merge_timingapp({"Lines": {"12": {"GridPos": "4"}}}) is False
-    assert coordinator._state["drivers"]["12"]["lap_history"] == history
-    assert model.snapshot() == before
+    assert coordinator._merge_timingapp({"Lines": {"12": {"GridPos": "4"}}}) is True
+    assert coordinator._state["drivers"]["12"]["lap_history"] == {
+        **history,
+        "grid_position": "4",
+    }
+    expected = deepcopy(before.attributes)
+    expected["drivers"][0]["grid_position"] = "4"
+    assert model.snapshot().attributes == expected
     snapshot = store.snapshot("driver_positions")
     attributes = snapshot["payload"]["attributes"]
     assert attributes.pop("starting_grid_reference")["grid"][0]["grid_position"] == 4
-    assert attributes == before.attributes
+    assert attributes == expected
     assert snapshot["source"] == "replay"
     assert (
         snapshot["context"]["session_id"] == data["replay_controller"].active_session_id
@@ -246,21 +251,115 @@ async def test_real_seek_checkpoint_restores_only_its_explicit_gridpos(runtime, 
         ),
     )
     later = manager._seek_checkpoint_state(accumulator)
-    for checkpoint in [later, early]:
+    # A subsequent grid update cannot change an established start after laps.
+    manager._accumulate_seek_checkpoint_frame(
+        accumulator,
+        ReplayFrame(4000, "TimingAppData", {"Lines": {"12": {"GridPos": "9"}}}),
+    )
+    after_laps = manager._seek_checkpoint_state(accumulator)
+    for checkpoint in [later, after_laps, early]:
         coordinator.reset_for_replay()
         coordinator._on_sessioninfo(checkpoint["SessionInfo"])
         coordinator._on_lap_history(checkpoint.get("LapHistory", {}))
         coordinator._on_driverlist(checkpoint.get("DriverList", {}))
         coordinator._on_timingapp(checkpoint.get("TimingAppData", {}))
         coordinator._on_timingdata(checkpoint.get("TimingData", {}))
-        if checkpoint is later:
+        if checkpoint is not early:
             assert reference(store)["grid"][0]["grid_position"] == 4
             assert (
                 coordinator._state["drivers"]["12"]["lap_history"]["grid_position"]
-                == "8"
+                == "4"
             )
         else:
             assert reference(store) is None
+
+
+async def test_seek_preserves_prestart_correction_after_running_order_changes(
+    runtime, hass
+):
+    """Singapore sprint 2026 sent a revised Line without repeating GridPos."""
+    coordinator, store, _ = runtime
+    manager = ReplaySessionManager(hass, store.entry.entry_id, AsyncMock())
+    frames = [
+        ReplayFrame(0, "SessionInfo", {"Key": 11383, "Type": "Race", "Name": "Sprint"}),
+        ReplayFrame(1, "DriverList", {"1": {"Line": 1}, "3": {"Line": 2}}),
+        ReplayFrame(2, "SessionStatus", {"Status": "Inactive"}),
+        ReplayFrame(3, "TimingAppData", {"Lines": {"1": {"GridPos": "1", "Line": 1}}}),
+        ReplayFrame(
+            4,
+            "TimingAppData",
+            {"Lines": {"1": {"Line": 5}, "3": {"GridPos": "1", "Line": 1}}},
+        ),
+        ReplayFrame(5, "SessionStatus", {"Status": "Started"}),
+        ReplayFrame(6, "TimingAppData", {"Lines": {"1": {"Line": 6}}}),
+        ReplayFrame(
+            30_000,
+            "TimingData",
+            {"Lines": {"1": {"NumberOfLaps": 2}, "3": {"NumberOfLaps": 2}}},
+        ),
+    ]
+    initial = manager._build_initial_state(frames, 5)
+    later = manager._build_seek_state_checkpoints(frames)[0]["state"]
+    assert later["TimingAppData"]["Lines"]["1"] == {"GridPos": "1", "Line": 6}
+    coordinator._handle_live_state(True, "replay")
+    for checkpoint in (initial, later, initial):
+        assert checkpoint["LapHistory"]["1"]["grid_position"] == "5"
+        assert checkpoint["LapHistory"]["3"]["grid_position"] == "1"
+        coordinator.reset_for_replay()
+        coordinator._on_sessioninfo(checkpoint["SessionInfo"])
+        coordinator._on_lap_history(checkpoint["LapHistory"])
+        coordinator._on_timingapp(checkpoint["TimingAppData"])
+        grid = coordinator.modular_starting_grid_reference["grid"]
+        assert {row["racing_number"]: row["grid_position"] for row in grid} == {
+            "1": 5,
+            "3": 1,
+        }
+        assert coordinator._state["drivers"]["1"]["lap_history"]["grid_position"] == "5"
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        {"Status": "Started"},
+        {"Status": "Resumed"},
+        {"Status": "GreenFlag"},
+        {"Status": "Green"},
+        {"Started": True},
+    ],
+)
+async def test_seek_never_resolves_ambiguous_grid_from_later_line(runtime, hass, start):
+    coordinator, store, data = runtime
+    manager = ReplaySessionManager(hass, store.entry.entry_id, AsyncMock())
+    frames = [
+        ReplayFrame(0, "SessionInfo", data["session_info_coordinator"].data),
+        ReplayFrame(1, "SessionStatus", start),
+        ReplayFrame(2, "SessionStatus", {"Status": "Inactive"}),
+        ReplayFrame(
+            3,
+            "TimingAppData",
+            {
+                "Lines": {
+                    "1": {"GridPos": "1", "Line": 6},
+                    "3": {"GridPos": 1, "Line": 1},
+                    "7": {"GridPos": 0, "Line": 20},
+                }
+            },
+        ),
+        ReplayFrame(30_000, "TimingData", {"Lines": {"1": {"Position": "6"}}}),
+    ]
+    checkpoint = manager._build_seek_state_checkpoints(frames)[0]["state"]
+    history = checkpoint["LapHistory"]
+    assert history["1"]["grid_position"] is None
+    assert history["3"]["grid_position"] is None
+    assert history["7"]["grid_position"] == "0"
+    coordinator._handle_live_state(True, "replay")
+    coordinator.reset_for_replay()
+    coordinator._on_sessioninfo(checkpoint["SessionInfo"])
+    coordinator._merge_sessionstatus(checkpoint["SessionStatus"])
+    coordinator._on_lap_history(history)
+    coordinator._on_timingapp(checkpoint["TimingAppData"])
+    coordinator._on_timingapp({"Lines": {"1": {"Line": 7}}})
+    assert coordinator.modular_starting_grid_reference is None
 
 
 @pytest.mark.parametrize("reason", ["window-ended", "no-spoiler", "replay"])
@@ -278,3 +377,33 @@ async def test_blocked_payload_never_exposes_private_grid_evidence(runtime, hass
     assert reference(store) is not None
     await hass.data[DOMAIN]["no_spoiler_manager"].async_set_active(True)
     assert store.snapshot("driver_positions")["payload"] is None
+
+
+def test_grid_is_not_backfilled_from_future_timingapp(hass):
+    manager = ReplaySessionManager(hass, "test", AsyncMock())
+    frames = [
+        ReplayFrame(0, "SessionInfo", {"Key": 11383, "Type": "Race"}),
+        ReplayFrame(1, "SessionStatus", {"Status": "Started"}),
+        ReplayFrame(
+            50100, "TimingAppData", {"Lines": {"1": {"GridPos": 5, "Line": 6}}}
+        ),
+    ]
+    early = manager._build_initial_state(frames, 1)
+    row = early.get("TimingAppData", {}).get("Lines", {}).get("1", {})
+    assert "GridPos" not in row and "Line" not in row
+    assert (
+        manager._build_initial_state(frames, 50100)["LapHistory"]["1"]["grid_position"]
+        == "5"
+    )
+
+
+def test_explicit_clear_blocks_checkpoint_running_order(hass):
+    manager = ReplaySessionManager(hass, "test", AsyncMock())
+    frames = [
+        ReplayFrame(0, "SessionInfo", {"Key": 11383, "Type": "Race"}),
+        ReplayFrame(1, "TimingAppData", {"Lines": {"1": {"GridPos": 5}}}),
+        ReplayFrame(2, "TimingAppData", {"Lines": {"1": {"GridPos": None}}}),
+        ReplayFrame(30000, "TimingData", {"Lines": {"1": {"Position": "6"}}}),
+    ]
+    state = manager._build_seek_state_checkpoints(frames)[0]["state"]
+    assert state["LapHistory"]["1"]["grid_position"] is None
