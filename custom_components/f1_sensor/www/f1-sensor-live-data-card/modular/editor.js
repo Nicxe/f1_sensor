@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, defaultFields, fieldDefinition, moduleFields, timingFields, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, defaultFields, fieldDefinition, moduleFields, timingFields, teammateDuelSources, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./view.js'), load('./connection.js'), load('./visibility.js'),
 ]);
 await load('./arranger.js');
@@ -103,7 +103,9 @@ export class F1SensorCardEditor extends LitElement {
     if (this.isConnected && this.hass?.connection && entry) {
       if (module?.type === 'teammate_duels') {
         wanted.add('session_context');
-        if (spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') wanted.add('teammate_duels');
+        if (module.enabled && spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') {
+          for (const key of teammateDuelSources(module)) wanted.add(key);
+        }
       }
       if (module?.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta') wanted.add('driver_list');
     }

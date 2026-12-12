@@ -26,6 +26,7 @@ from .data_catalog import (
     HISTORY_PRODUCTS,
     LIVE_PRODUCTS,
     NON_SPOILER_PRODUCTS,
+    TEAMMATE_PRODUCTS,
 )
 from .data_helpers import _session_status_mapping_context
 from .static_data_models import (
@@ -458,7 +459,7 @@ class CardDataStore:
             coordinator = self.data.get(coordinator_key)
             if coordinator is None:
                 status, reason = "unavailable", "source_not_loaded"
-            elif key == "teammate_duels" and not coordinator.last_update_success:
+            elif key in TEAMMATE_PRODUCTS and not coordinator.last_update_success:
                 status, reason = "unavailable", "source_update_failed"
             elif coordinator.data is None:
                 status, reason = "loading", "waiting_for_data"
@@ -503,7 +504,7 @@ class CardDataStore:
                     )
                 if key in LIVE_PRODUCTS and not model.available:
                     status, reason, payload = "unavailable", "source_inactive", None
-                elif key == "teammate_duels" and projection.value is None:
+                elif key in TEAMMATE_PRODUCTS and projection.value is None:
                     status, reason, payload = "unavailable", "waiting_for_data", None
                 elif not getattr(coordinator, "last_update_success", True):
                     status, reason = "stale", "source_update_failed"

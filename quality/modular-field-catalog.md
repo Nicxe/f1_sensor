@@ -2,7 +2,7 @@
 
 This catalog is generated from the delivered module registry. It records the source path, data capability, supported modes and sessions, identity boundary, time provenance, freshness rule, unit and presentation for every field in every content-dependent module variant.
 
-Configuration version: 3. Modules: 24. Base field IDs: 158. Resolved sources: 35.
+Configuration version: 3. Modules: 24. Base field IDs: 162. Resolved sources: 38.
 
 A source path describes the contract consumed by the card; it is not a promise that the value is available in every session. `identity` lists the values that must still describe the same observation before fields may be combined. `timestamps` distinguishes source time, receipt time, entity update time and display snapshot time where the source supplies them.
 
@@ -438,12 +438,16 @@ Declared sources: `driver_list`, `team_radio`.
 
 ## Teammate duels (`teammate_duels`)
 
-Declared sources: `teammate_duels`.
+Declared sources: `teammate_duels`, `teammate_gp_stats`, `teammate_qualifying`, `teammate_sprint`.
 
 | Field | Source and path | Coverage | Identity and time | Presentation |
 | --- | --- | --- | --- | --- |
 | `duel_score` — Head-to-head score | `teammate_duels` → `pairs[].wins + pairs[].counted + pairs[].excluded` | Capability: public; modes: results; sessions: all; freshness: source; spoiler-protected | Identity: entry, season, constructor, drivers; generation: season; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: score; summary |
 | `duel_rounds` — Round details | `teammate_duels` → `teammate_duels/details.results[]` | Capability: public; modes: results; sessions: all; freshness: source; spoiler-protected | Identity: entry, season, constructor, drivers, round; generation: season; time: source: not_provided; received: not_provided; updated: entity.last_updated; displayed: snapshot | Type: table; detail |
+| `duel_gp_stats` — GP statistics | `teammate_gp_stats` → `pairs[].stats` | Capability: public; modes: results; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, constructor, drivers; generation: season; time: source: not_provided; received: subscription.received_at; updated: not_provided; displayed: snapshot | Type: table; table |
+| `duel_qualifying` — Qualifying | `teammate_qualifying` → `pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats` | Capability: public; modes: results; sessions: qualifying; freshness: published; spoiler-protected | Identity: entry, season, constructor, drivers; generation: season; time: source: not_provided; received: subscription.received_at; updated: not_provided; displayed: snapshot | Type: table; table |
+| `duel_sprint` — Sprint | `teammate_sprint` → `pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats` | Capability: public; modes: results; sessions: sprint; freshness: published; spoiler-protected | Identity: entry, season, constructor, drivers; generation: season; time: source: not_provided; received: subscription.received_at; updated: not_provided; displayed: snapshot | Type: table; table |
+| `duel_dnf` — DNF and race status | `teammate_gp_stats` → `pairs[].stats.dnf + dns + dsq + unclassified + unknown_status` | Capability: public; modes: results; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, constructor, drivers; generation: season; time: source: not_provided; received: subscription.received_at; updated: not_provided; displayed: snapshot | Type: table; table |
 
 ## Replay telemetry (`telemetry`)
 

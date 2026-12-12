@@ -96,6 +96,7 @@ from .const import (
     OPERATION_MODE_LIVE,
     OPT_IN_SENSOR_KEYS,
     PLATFORMS,
+    QUALIFYING_RESULTS_URL,
     RACE_SWITCH_GRACE,
     RCM_OVERTAKE_DISABLED,
     RCM_OVERTAKE_ENABLED,
@@ -2098,7 +2099,10 @@ async def _async_setup_entry(
             "constructor_points_progression",
             "season_results",
             "teammate_duels",
+            "teammate_gp_stats",
             "sprint_results",
+            "teammate_sprint",
+            "teammate_qualifying",
             "lap_position_progression",
             "calendar",
         )
@@ -2116,6 +2120,7 @@ async def _async_setup_entry(
         for k in (
             "season_results",
             "teammate_duels",
+            "teammate_gp_stats",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -2125,6 +2130,7 @@ async def _async_setup_entry(
         k in enabled
         for k in (
             "sprint_results",
+            "teammate_sprint",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -2368,11 +2374,15 @@ async def _async_setup_entry(
         if need_last_race
         else None
     )
-    season_results_coordinator = (
-        F1SeasonResultsCoordinator(
+
+    def _season_results_source(
+        url: str, name: str, collection: str
+    ) -> F1SeasonResultsCoordinator:
+        return F1SeasonResultsCoordinator(
             hass,
-            SEASON_RESULTS_URL,
-            "F1 Season Results Coordinator",
+            url,
+            name,
+            collection=collection,
             session=http_session,
             user_agent=ua_string,
             cache=http_cache,
@@ -2386,7 +2396,21 @@ async def _async_setup_entry(
             config_entry=entry,
             season_source=race_coordinator,
         )
+
+    season_results_coordinator = (
+        _season_results_source(
+            SEASON_RESULTS_URL, "F1 Season Results Coordinator", "Results"
+        )
         if need_season_results
+        else None
+    )
+    qualifying_results_coordinator = (
+        _season_results_source(
+            QUALIFYING_RESULTS_URL,
+            "F1 Qualifying Results Coordinator",
+            "QualifyingResults",
+        )
+        if "teammate_qualifying" in enabled
         else None
     )
     sprint_results_coordinator = (
@@ -2399,6 +2423,7 @@ async def _async_setup_entry(
             cache=http_cache,
             inflight=http_inflight,
             ttl_seconds=TTL_SPRINT,
+            season_source=race_coordinator,
             persist_map=persisted_map,
             persist_save=persisted.schedule_save,
             config_entry=entry,
@@ -2452,6 +2477,7 @@ async def _async_setup_entry(
         last_race_coordinator,
         season_results_coordinator,
         sprint_results_coordinator,
+        qualifying_results_coordinator,
         lap_position_progression_coordinator,
         fia_documents_coordinator,
     )
@@ -2508,6 +2534,7 @@ async def _async_setup_entry(
         "last_race_coordinator": last_race_coordinator,
         "season_results_coordinator": season_results_coordinator,
         "sprint_results_coordinator": sprint_results_coordinator,
+        "qualifying_results_coordinator": qualifying_results_coordinator,
         "lap_position_progression_coordinator": lap_position_progression_coordinator,
         "fia_documents_coordinator": fia_documents_coordinator,
     }
@@ -2579,6 +2606,7 @@ async def _async_setup_entry(
             "last_race_coordinator": last_race_coordinator,
             "season_results_coordinator": season_results_coordinator,
             "sprint_results_coordinator": sprint_results_coordinator,
+            "qualifying_results_coordinator": qualifying_results_coordinator,
             "lap_position_progression_coordinator": (
                 lap_position_progression_coordinator
             ),
@@ -2664,6 +2692,7 @@ async def _async_setup_entry(
                     last_race_coordinator,
                     season_results_coordinator,
                     sprint_results_coordinator,
+                    qualifying_results_coordinator,
                     lap_position_progression_coordinator,
                     fia_documents_coordinator,
                 )
@@ -3272,6 +3301,7 @@ async def _async_setup_entry(
         "last_race_coordinator": last_race_coordinator,
         "season_results_coordinator": season_results_coordinator,
         "sprint_results_coordinator": sprint_results_coordinator,
+        "qualifying_results_coordinator": qualifying_results_coordinator,
         "lap_position_progression_coordinator": lap_position_progression_coordinator,
         "session_coordinator": session_coordinator,
         "track_status_coordinator": track_status_coordinator,
@@ -3369,6 +3399,7 @@ async def _async_setup_entry(
                     "last_race_coordinator",
                     "season_results_coordinator",
                     "sprint_results_coordinator",
+                    "qualifying_results_coordinator",
                     "lap_position_progression_coordinator",
                     "fia_documents_coordinator",
                 }
@@ -3392,6 +3423,7 @@ async def _async_setup_entry(
                     "last_race_coordinator",
                     "season_results_coordinator",
                     "sprint_results_coordinator",
+                    "qualifying_results_coordinator",
                     "lap_position_progression_coordinator",
                     "fia_documents_coordinator",
                 }
@@ -3459,6 +3491,7 @@ async def _async_setup_entry(
                     last_race_coordinator,
                     season_results_coordinator,
                     sprint_results_coordinator,
+                    qualifying_results_coordinator,
                     lap_position_progression_coordinator,
                     fia_documents_coordinator,
                 )
@@ -9259,6 +9292,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
                 "last_race_coordinator",
                 "season_results_coordinator",
                 "sprint_results_coordinator",
+                "qualifying_results_coordinator",
                 "lap_position_progression_coordinator",
             ):
                 coord = reg.get(name)
@@ -10051,6 +10085,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         persist_save=None,
         config_entry: ConfigEntry | None = None,
         season_source: DataUpdateCoordinator | None = None,
+        collection: str = "Results",
     ):
         super().__init__(
             hass,
@@ -10072,6 +10107,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         self._persist = persist_map
         self._persist_save = persist_save
         self._season_source = season_source
+        self._collection = collection
 
     async def async_close(self, *_):
         return
@@ -10102,6 +10138,12 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
     def requested_season(self) -> str | None:
         """Season selected by the shared calendar when it is available."""
         return self._extract_season(getattr(self._season_source, "data", None))
+
+    @property
+    def needs_season_refresh(self) -> bool:
+        """A card can reacquire cached results after the calendar has rolled over."""
+        season = self.requested_season
+        return season is not None and season != self._extract_season(self.data)
 
     def _effective_base_url(self) -> str:
         """Prefer a season-scoped URL (/f1/<year>/...) over /f1/current/... when possible.
@@ -10182,12 +10224,12 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         try:
             paginated = await async_paginate_jolpica(
                 self._fetch_page,
-                lambda payload: result_leaf_keys(payload, "Results"),
+                lambda payload: result_leaf_keys(payload, self._collection),
                 ttl_stable=self._ttl_stable,
                 ttl_recent=self._ttl_recent,
                 ttl_latest=self._ttl_latest,
             )
-            result = merge_result_pages(paginated, "Results")
+            result = merge_result_pages(paginated, self._collection)
             # No-spoiler: keep cache warm but don't deliver new data to entities.
             if _is_no_spoiler_jolpica_blocked(self):
                 blocked_data = self.data
@@ -10199,7 +10241,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
             return result
         except Exception as err:
             raise UpdateFailed(
-                f"Error fetching season results: {_format_update_error(err)}"
+                f"Error fetching {self._collection}: {_format_update_error(err)}"
             ) from err
 
 
@@ -10219,6 +10261,7 @@ class F1SprintResultsCoordinator(F1SeasonResultsCoordinator):
         persist_map=None,
         persist_save=None,
         config_entry: ConfigEntry | None = None,
+        season_source: DataUpdateCoordinator | None = None,
     ):
         super().__init__(
             hass,
@@ -10235,27 +10278,9 @@ class F1SprintResultsCoordinator(F1SeasonResultsCoordinator):
             persist_map=persist_map,
             persist_save=persist_save,
             config_entry=config_entry,
+            season_source=season_source,
+            collection="SprintResults",
         )
-
-    async def _async_update_data(self):
-        try:
-            paginated = await async_paginate_jolpica(
-                self._fetch_page,
-                lambda payload: result_leaf_keys(payload, "SprintResults"),
-                ttl_stable=self._ttl_stable,
-                ttl_recent=self._ttl_recent,
-                ttl_latest=self._ttl_latest,
-            )
-            data = merge_result_pages(paginated, "SprintResults")
-            if _is_no_spoiler_jolpica_blocked(self):
-                return (
-                    self.data if isinstance(self.data, dict) else self._empty_result()
-                )
-            return data
-        except Exception as err:
-            raise UpdateFailed(
-                f"Error fetching sprint results: {_format_update_error(err)}"
-            ) from err
 
 
 class F1LapPositionProgressionCoordinator(DataUpdateCoordinator):

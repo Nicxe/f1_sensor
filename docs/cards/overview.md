@@ -100,9 +100,42 @@ The focused guides in the finder cover Timing, Minisectors, Team Radio, Pit stop
 
 ### Teammate duels module {/* #teammate-duels-module */}
 
-Add **Teammate duels** in the visual editor. Select a driver pairing to see how many Grands Prix each teammate finished ahead in. Open the round details to see the two classifications and which races counted. When a team changes drivers, each pairing has its own score.
+Add **Teammate duels** in the visual editor and choose a driver pair. Each team and driver combination has its own record. When a team changes drivers, select the new pairing to follow their results together.
 
-The module reads the season's published Grand Prix results when you open it, including when the optional sensor is off. Other cards and sensors share the same results. [Teammate duels sensor and scoring rules](/entities/teammate-duels).
+The default view shows the Grand Prix score and a button to open the round details. Select the module and tick the fields you want. For example, select only **Qualifying** to build a qualifying comparison before the first Grand Prix results arrive.
+
+| Field | What you can compare |
+| --- | --- |
+| Head-to-head score | How often each teammate finished ahead when both had a classified GP result. |
+| Round details | The two GP classifications and the reason a round was excluded. |
+| GP statistics | Points, wins, podiums, points finishes, average grid and finish positions, net position changes and fastest laps. |
+| Qualifying | Qualifying results, average position, first places, recorded Q2 and Q3 times and the median time difference in the last qualifying segment where both set a time. |
+| Sprint | Sprint race results, points, podiums and retirements. Sprint qualifying is separate. |
+| DNF and race status | GP retirements, non-starts, disqualifications, unclassified results and uncertain statuses. |
+
+Qualifying uses published positions before grid penalties. A missing Q1 time or a conflicting position can exclude a comparison. The Q2 and Q3 counts require a recorded time. A driver can reach Q3 without setting a time there.
+
+A driver who retires late can still be classified. That GP can count towards both the head-to-head score and the driver's DNF total. An ambiguous retirement with zero completed laps goes under unknown status because the result alone cannot confirm a start.
+
+The card requests results for the selected fields only. Other cards share those results, even with the [optional GP sensor](/entities/teammate-duels) switched off. Qualifying and sprint scores stay separate from the GP score.
+
+<details>
+  <summary>YAML example with all six fields</summary>
+
+```yaml
+type: custom:f1-sensor-card
+modules:
+  - type: teammate_duels
+    fields:
+      - duel_score
+      - duel_gp_stats
+      - duel_qualifying
+      - duel_sprint
+      - duel_dnf
+      - duel_rounds
+```
+
+</details>
 
 <NativeDetails summary="Read options for planning, results and other modules">
 

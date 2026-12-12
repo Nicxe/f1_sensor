@@ -85,21 +85,21 @@ async def _setup(hass, transport, sensor):
     return entry
 
 
-async def _ready(client, entry):
+async def _ready(client, entry, key=_KEY):
     await client.send_json(
         {
             "id": 1,
             "type": "f1_sensor/data/subscribe",
             "entry_id": entry.entry_id,
             "protocol_version": 1,
-            "data_keys": [_KEY],
+            "data_keys": [key],
         }
     )
     async with asyncio.timeout(5):
         assert (await client.receive_json())["success"]
         while True:
             event = (await client.receive_json())["event"]
-            if event["status"] == "ready":
+            if event["status"] == "ready" and event["dataset"] == key:
                 return event["payload"]
 
 
@@ -345,4 +345,142 @@ async def test_options_toggle_exposure_and_leave_dashboard_available(
         finally:
             await client.close()
     finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def _register_section(transport, route, collection, *, broken=False, year="2026"):
+    """Offer the same pair on a separate season feed, with no GP classification in qualifying."""
+    results = _results(year)
+    race = results["MRData"]["RaceTable"]["Races"][0]
+    rows = race.pop("Results")
+    race[collection] = rows
+    for index, row in enumerate(rows):
+        if collection == "QualifyingResults":
+            del row["positionText"]
+            row["Q1"] = f"1:22.{index}00"
+            row["Q2"] = f"1:21.{index}00"
+            row["Q3"] = f"1:20.{index}00"
+        else:
+            row.update(status="Finished", points=str(8 - index), laps="19")
+    probe = deepcopy(results)
+    probe["MRData"]["limit"] = "1"
+    probe["MRData"]["RaceTable"]["Races"][0][collection].pop()
+    if broken:
+        rows.pop()  # A page with fewer drivers than the probe promised.
+    url = f"https://api.jolpi.ca/ergast/f1/{year}/{route}.json"
+    transport.get(url + "?limit=1&offset=0", json=probe)
+    transport.get(url + "?limit=100&offset=0", json=results)
+
+
+@pytest.mark.parametrize(
+    ("key", "source", "measure", "expected"),
+    [
+        ("teammate_gp_stats", "season_results_coordinator", "victories", [0, 1]),
+        ("teammate_qualifying", "qualifying_results_coordinator", "gap_seconds", 0.1),
+        ("teammate_sprint", "sprint_results_coordinator", "points", [7, 8]),
+    ],
+)
+async def test_independent_section_demand_and_season_guard(
+    hass,
+    enable_custom_integrations,
+    aioclient_mock,
+    hass_ws_client,
+    key,
+    source,
+    measure,
+    expected,
+):
+    _register_section(aioclient_mock, "qualifying", "QualifyingResults")
+    _register_section(aioclient_mock, "sprint", "SprintResults")
+    entry = await _setup(hass, aioclient_mock, False)
+    first, second = await hass_ws_client(hass), await hass_ws_client(hass)
+    try:
+        assert aioclient_mock.call_count == 0
+        store = entry.runtime_data.card_data
+        a, b = await asyncio.gather(
+            _ready(first, entry, key), _ready(second, entry, key)
+        )
+        assert a == b
+        (pair,) = a["attributes"]["pairs"]
+        assert pair["stats"][measure] == expected
+        assert pair["wins"] == [0, 1]
+        assert aioclient_mock.call_count == 3
+        assert (await _settle(hass, entry)).required == {"race_coordinator", source}
+
+        manager = hass.data[DOMAIN]["no_spoiler_manager"]
+        await manager.async_set_active(True)
+        assert store.snapshot(key)["status"] == "blocked"
+        assert store.snapshot(key)["payload"] is None
+        await manager.async_set_active(False)
+        await _settle(hass, entry)
+        assert store.snapshot(key)["status"] == "ready"
+        store.data["race_coordinator"].async_set_updated_data(
+            {"MRData": {"RaceTable": {"season": "2027", "Races": []}}}
+        )
+        assert store.snapshot(key)["payload"] is None
+        await first.close()
+        await second.close()
+        assert not (await _settle(hass, entry)).required
+    finally:
+        await first.close()
+        await second.close()
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_reopening_qualifying_refreshes_after_calendar_rollover(
+    hass, enable_custom_integrations, aioclient_mock
+):
+    """Reuse warm data until the calendar changes while qualifying is idle."""
+    for year in ("2026", "2027"):
+        _register_section(aioclient_mock, "qualifying", "QualifyingResults", year=year)
+    entry = await _setup(hass, aioclient_mock, True)
+    store = entry.runtime_data.card_data
+    key = "teammate_qualifying"
+
+    async def open_qualifying():
+        stop = store.subscribe([key], lambda _event: None)
+        try:
+            await _settle(hass, entry)
+            result = store.snapshot(key)
+            assert result["status"] == "ready"
+            return result["payload"]["attributes"]["season"]
+        finally:
+            stop()
+
+    try:
+        assert await open_qualifying() == 2026
+        assert await open_qualifying() == 2026
+        assert aioclient_mock.call_count == 5
+        store.data["race_coordinator"].async_set_updated_data(
+            {"MRData": {"RaceTable": {"season": "2027", "Races": []}}}
+        )
+        assert aioclient_mock.call_count == 5
+        assert await open_qualifying() == 2027
+        assert aioclient_mock.call_count == 7
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_partial_qualifying_keeps_gp_and_sprint_available(
+    hass,
+    enable_custom_integrations,
+    aioclient_mock,
+):
+    _register_section(aioclient_mock, "qualifying", "QualifyingResults", broken=True)
+    _register_section(aioclient_mock, "sprint", "SprintResults")
+    entry = await _setup(hass, aioclient_mock, True)
+    store = entry.runtime_data.card_data
+    keys = [_KEY, "teammate_gp_stats", "teammate_qualifying", "teammate_sprint"]
+    stop = store.subscribe(keys, lambda _event: None)
+    try:
+        await _settle(hass, entry)
+        for key in (_KEY, "teammate_gp_stats", "teammate_sprint"):
+            assert store.snapshot(key)["status"] == "ready"
+        failed = store.snapshot("teammate_qualifying")
+        assert failed["status"] == "unavailable"
+        assert failed["payload"] is None
+        assert aioclient_mock.call_count == 7
+        assert "stats" not in store.snapshot(_KEY)["payload"]["attributes"]["pairs"][0]
+    finally:
+        stop()
         assert await hass.config_entries.async_unload(entry.entry_id)
