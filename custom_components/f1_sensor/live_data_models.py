@@ -89,7 +89,8 @@ _PENALTY_ISSUED = re.compile(
 _PENALTY_SERVED = re.compile("FIA STEWARDS:\\s*PENALTY SERVED", re.IGNORECASE)
 
 _WILL_BE_INVESTIGATED_AFTER = re.compile(
-    "WILL BE INVESTIGATED AFTER THE (?:RACE|SESSION)", re.IGNORECASE
+    r"WILL BE INVESTIGATED AFTER THE (?:RACE|SESSION|SPRINT)\b(?:\s*-\s*(.+))?",
+    re.IGNORECASE,
 )
 
 _LOCATION_PATTERN = re.compile(
@@ -210,7 +211,7 @@ class LiveProjectionModel(StreamStateMixin, ProjectionModel):
             if name == "_processed_ids":
                 value = set(value or [])
             elif name == "_session_time":
-                value = dt_util.parse_datetime(value) if value else None
+                value = _to_utc(value, None) if isinstance(value, str) else None
             setattr(self, name, value)
 
     context_bindings = {}
@@ -1243,7 +1244,9 @@ class TrackLimitsModel(LiveProjectionModel):
         Returns True if a new violation was detected.
         """
         message_text = msg.get("Message") or ""
-        if "TRACK LIMITS" not in message_text.upper():
+        if "TRACK LIMITS" not in message_text.upper() or _PENALTY_SERVED.search(
+            message_text
+        ):
             return False
         msg_id = self._build_message_id(msg)
         if msg_id in self._processed_ids:
@@ -1513,15 +1516,14 @@ class InvestigationsModel(LiveProjectionModel):
         expired_keys = []
         for key, item in self._nfi.items():
             nfi_utc = item.get("nfi_utc")
-            if nfi_utc:
-                with suppress((ValueError, TypeError)):
-                    nfi_time = dt_util.parse_datetime(nfi_utc)
-                    if (
-                        nfi_time
-                        and (self._session_time - nfi_time).total_seconds()
-                        > self.NFI_EXPIRY_SECONDS
-                    ):
-                        expired_keys.append(key)
+            if isinstance(nfi_utc, str):
+                nfi_time = _to_utc(nfi_utc, None)
+                if (
+                    nfi_time
+                    and (self._session_time - nfi_time).total_seconds()
+                    > self.NFI_EXPIRY_SECONDS
+                ):
+                    expired_keys.append(key)
         for key in expired_keys:
             del self._nfi[key]
         return len(expired_keys) > 0
@@ -1531,6 +1533,14 @@ class InvestigationsModel(LiveProjectionModel):
 
         Returns True if state changed.
         """
+        # Flags and other Race Control updates also advance the replay clock.
+        utc = msg.get("Utc") or msg.get("utc")
+        if isinstance(utc, str):
+            msg_time = _to_utc(utc, None)
+            if msg_time and (
+                self._session_time is None or msg_time > self._session_time
+            ):
+                self._session_time = msg_time
         message_text = msg.get("Message") or ""
         message_upper = message_text.upper()
         if not any(
@@ -1545,28 +1555,13 @@ class InvestigationsModel(LiveProjectionModel):
             ]
         ):
             return False
-        if "TRACK LIMITS" in message_upper:
-            if (
-                "PENALTY" not in message_upper
-                and "INVESTIGATION" not in message_upper
-                and ("NOTED" not in message_upper)
-            ):
-                return False
-            if "DELETED" in message_upper:
-                return False
+        if "TRACK LIMITS" in message_upper and "DELETED" in message_upper:
+            return False
         msg_id = self._build_message_id(msg)
         if msg_id in self._processed_ids:
             return False
         self._processed_ids.add(msg_id)
-        utc = msg.get("Utc") or msg.get("utc")
         lap = msg.get("Lap")
-        if utc:
-            with suppress((ValueError, TypeError)):
-                msg_time = dt_util.parse_datetime(utc)
-                if msg_time and (
-                    self._session_time is None or msg_time > self._session_time
-                ):
-                    self._session_time = msg_time
         drivers = self._extract_drivers(message_text)
         location = self._extract_location(message_text)
         reason = self._extract_reason(message_text)
@@ -1682,8 +1677,9 @@ class InvestigationsModel(LiveProjectionModel):
                     }
                     return True
             return False
-        if _WILL_BE_INVESTIGATED_AFTER.search(message_text):
+        if deferred := _WILL_BE_INVESTIGATED_AFTER.search(message_text):
             if drivers:
+                reason = (deferred.group(1) or "").strip().upper() or None
                 key = self._find_incident_by_drivers(driver_tlas, self._noted)
                 if key:
                     incident = self._noted.pop(key)

@@ -201,8 +201,8 @@ async def test_coordinator_merges_best_lap_times_all_segments(hass) -> None:
 
 
 @pytest.mark.asyncio
-async def test_coordinator_ignores_empty_best_lap_time_value(hass) -> None:
-    """An empty Value string does not overwrite an existing stored time."""
+async def test_new_part_placeholder_preserves_previous_qualifying_time(hass) -> None:
+    """A Q1 placeholder sent at the start of Q2 must not erase the Q1 result."""
     coord = _make_coord(hass)
     coord._merge_timingdata(
         {
@@ -212,7 +212,6 @@ async def test_coordinator_ignores_empty_best_lap_time_value(hass) -> None:
             },
         }
     )
-    # Empty value arrives – stored time must be preserved
     coord._merge_timingdata(
         {
             "SessionPart": 2,
@@ -223,6 +222,65 @@ async def test_coordinator_ignores_empty_best_lap_time_value(hass) -> None:
     )
     q = coord._state["drivers"]["16"]["qualifying"]
     assert q["segments"][1]["best_time"] == "1:22.300"
+
+
+@pytest.mark.parametrize(
+    ("part", "driver", "time"),
+    [(1, "18", "2:09.082"), (3, "6", "1:32.048")],
+    ids=["miami-sq1", "singapore-sq3"],
+)
+async def test_cleared_qualifying_time_removes_rank_until_replacement(
+    hass, part, driver, time
+) -> None:
+    """Apply recorded 2026 sprint qualifying clears, then a slower replacement."""
+    coord = _make_coord(hass)
+    index = str(part - 1)
+    coord._merge_timingdata(
+        {
+            "SessionPart": part,
+            "Lines": {
+                driver: {
+                    "BestLapTimes": {index: {"Value": time}},
+                    "BestLapTime": {"Value": time},
+                },
+                "30": {"BestLapTimes": {index: {"Value": "2:10.000"}}},
+            },
+        }
+    )
+    sensor = _make_sensor(
+        hass, DummyCoordinator(data=coord._state), session_name="Sprint Qualifying"
+    )
+
+    def standings():
+        assert sensor._update_from_coordinator()
+        return {
+            row["racing_number"]: (row[f"q{part}_time"], row[f"q{part}_position"])
+            for row in sensor._attr_extra_state_attributes["drivers"]
+        }
+
+    # A partial correction without a Value leaves the time intact.
+    coord._merge_timingdata({"Lines": {driver: {"BestLapTimes": {index: {"Lap": 3}}}}})
+    assert standings() == {driver: (time, 1), "30": ("2:10.000", 2)}
+
+    # Neither recorded removal repeats SessionPart.
+    coord._merge_timingdata(
+        {
+            "Lines": {
+                driver: {
+                    "BestLapTimes": {index: {"Value": ""}},
+                    "BestLapTime": {"Value": ""},
+                }
+            }
+        }
+    )
+    assert standings() == {driver: (None, None), "30": ("2:10.000", 1)}
+    segment = coord._state["drivers"][driver]["qualifying"]["segments"][part]
+    assert segment["participated"] is True
+
+    coord._merge_timingdata(
+        {"Lines": {driver: {"BestLapTimes": {index: {"Value": "2:11.000"}}}}}
+    )
+    assert standings() == {driver: ("2:11.000", 2), "30": ("2:10.000", 1)}
 
 
 @pytest.mark.asyncio

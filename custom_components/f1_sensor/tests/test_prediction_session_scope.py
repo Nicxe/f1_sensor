@@ -6,7 +6,9 @@ import re
 from types import SimpleNamespace
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -68,6 +70,77 @@ def prediction_states(hass, entry):
         )
         for kind in ("drivers", "teams")
     }
+
+
+@pytest.mark.parametrize("delay", [0.4, 2], ids=["same_second", "later_second"])
+@pytest.mark.parametrize(
+    ("kind", "member", "before", "after"),
+    [
+        ("drivers", "6", (3, 15), (5, 10)),
+        ("teams", "Red Bull Racing Red Bull Ford", (4, 10), (5, 8)),
+    ],
+)
+async def test_prediction_updates_preserve_previous_standings(
+    hass, prediction_entry, freezer, delay, kind, member, before, after
+):
+    """Australia 2026: a non-leader changes position and points between updates."""
+    freezer.move_to("2026-03-08T04:03:53.036Z")
+    entry = prediction_entry
+    bus = entry.runtime_data.live.bus
+    hass.data[DOMAIN][entry.entry_id]["live_state"].set_state(True, "replay-mode")
+    bus._dispatch("SessionInfo", {"Key": 11234, "Type": "Race"})
+    bus._dispatch("DriverList", {"16": {"Tla": "LEC"}})
+    bus._dispatch(
+        "ChampionshipPrediction",
+        {
+            "Drivers": {"16": {"PredictedPosition": 1, "PredictedPoints": 25}},
+            "Teams": {"Ferrari": {"PredictedPosition": 1, "PredictedPoints": 40}},
+        },
+    )
+
+    def update(position, points):
+        bus._dispatch(
+            "ChampionshipPrediction",
+            {
+                kind.title(): {
+                    member: {"PredictedPosition": position, "PredictedPoints": points}
+                }
+            },
+        )
+
+    def standing(state):
+        row = state.attributes[kind][member]
+        return row["PredictedPosition"], row["PredictedPoints"]
+
+    update(*before)
+    await hass.async_block_till_done()
+    previous = prediction_states(hass, entry)[kind]
+    assert standing(previous) == before
+    changes = []
+
+    @callback
+    def capture(event):
+        changes.append(event.data)
+
+    stop = async_track_state_change_event(hass, [previous.entity_id], capture)
+    try:
+        freezer.tick(delay)
+        update(*after)
+        await hass.async_block_till_done()
+        # A retransmission in the same second must not trigger another automation.
+        update(*after)
+        await hass.async_block_till_done()
+    finally:
+        stop()
+
+    current = prediction_states(hass, entry)[kind]
+    assert (
+        current.state == previous.state == ("LEC" if kind == "drivers" else "Ferrari")
+    )
+    assert standing(current) == after
+    assert len(changes) == 1
+    assert standing(previous) == standing(changes[0]["old_state"]) == before
+    assert standing(changes[0]["new_state"]) == after
 
 
 @pytest.mark.parametrize("mode", ["auth_live", "replay"])
