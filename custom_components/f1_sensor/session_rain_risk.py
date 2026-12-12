@@ -106,6 +106,7 @@ class SessionRainRiskCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.available = False
         self.data = empty_session_rain_risk()
+        self.delivery_revision = 0
         self._bus = bus
         self._session_info = session_info
         self._session_status = session_status
@@ -152,6 +153,8 @@ class SessionRainRiskCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _publish(self, value: dict[str, Any]) -> None:
         self.available = bool(getattr(self._live_state, "is_live", False))
         if value != self.data:
+            if value.get("percentage") is not None:
+                self.delivery_revision += 1
             self.async_set_updated_data(value)
 
     def _persist(self, value: dict[str, Any] | None) -> None:

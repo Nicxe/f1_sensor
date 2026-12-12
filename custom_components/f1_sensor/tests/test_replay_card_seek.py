@@ -21,17 +21,37 @@ from custom_components.f1_sensor.card_data_websocket import _ws_subscribe_card_d
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.replay_mode import ReplayIndex, ReplayState
 
+REPLAY_OBSERVATIONS = (
+    "track_weather",
+    "session_rain_risk",
+    "session_time_elapsed",
+    "session_time_remaining",
+    "race_time_to_three_hour_limit",
+    "championship_prediction_drivers",
+    "championship_prediction_teams",
+)
+
 
 @pytest.fixture
 async def replay_entry(
-    hass, enable_custom_integrations, aioclient_mock, monkeypatch, tmp_path
+    hass, enable_custom_integrations, aioclient_mock, monkeypatch, tmp_path, request
 ):
     # Exercise the actual LiveBus with only the local replay transport connected.
     monkeypatch.setattr(
         "custom_components.f1_sensor.signalr.SignalRCoreClient.ensure_connection",
         AsyncMock(side_effect=asyncio.Event().wait),
     )
-    keys = {"track_limits", "investigations", "race_lap_count", "track_status"}
+    keys = {
+        "track_limits",
+        "investigations",
+        "race_lap_count",
+        "track_status",
+        "race_control",
+    }
+    fixture_name = getattr(request, "param", "abu_dhabi_2026_replay_card_seek.json")
+    if fixture_name == "replay_sparse_observations.json":
+        keys.update(REPLAY_OBSERVATIONS)
+        keys.add("championship_prediction")
     aioclient_mock.get(
         re.compile(r"https://.*"),
         json={"Meetings": [], "MRData": {"RaceTable": {"Races": []}}},
@@ -51,10 +71,13 @@ async def replay_entry(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     controller = hass.data[DOMAIN][entry.entry_id]["replay_controller"]
-    fixture = Path(__file__).parent / "fixtures/abu_dhabi_2026_replay_card_seek.json"
+    fixture = Path(__file__).parent / "fixtures" / fixture_name
     frames = json.loads(fixture.read_text())["frames"]
     frames_file = tmp_path / "frames.jsonl"
     frames_file.write_text("".join(json.dumps(frame) + "\n" for frame in frames))
+    scan = await hass.async_add_executor_job(
+        controller.session_manager._scan_merged_frames_sync, frames_file, None
+    )
     controller.session_manager._loaded_index = ReplayIndex(
         session_id="2026_1302_11436",
         total_frames=len(frames),
@@ -63,7 +86,8 @@ async def replay_entry(
         frames_file=frames_file,
         index_file=tmp_path / "index.json",
         formation_started_at_ms=None,
-        initial_state={frame["s"]: frame["p"] for frame in frames if frame["t"] == 0},
+        initial_state=scan["initial_state"],
+        seek_checkpoints=scan["seek_checkpoints"],
         formation_initial_state=None,
     )
     controller.session_manager._state = ReplayState.READY
@@ -145,6 +169,51 @@ async def test_history_from_burst_matches_sensors_over_websocket_and_rewind(
         stop()
 
 
+async def test_race_control_log_follows_rewind_and_repeated_seek(
+    hass, replay_entry, hass_ws_client
+):
+    """The module reads the full event log separately from the latest sensor."""
+    entry, controller = replay_entry
+    client = await hass_ws_client(hass)
+    resets = []
+    unsubscribe = hass.bus.async_listen(
+        "f1_sensor_race_control_log_reset_event", resets.append
+    )
+
+    async def read_at(seconds, request_id):
+        await controller.async_seek_to_position(seconds)
+        await client.send_json(
+            {
+                "id": request_id,
+                "type": "f1_sensor/race_control_log/get",
+                "entry_id": entry.entry_id,
+            }
+        )
+        response = await client.receive_json()
+        assert response["success"]
+        return [row["utc"] for row in response["result"]["items"]]
+
+    try:
+        history = await read_at(748, 1)
+        assert len(history) == 8
+        assert history[0] == "2026-12-06T13:15:57+00:00"
+        resets.clear()
+        assert await read_at(300, 2) == ["2026-12-06T13:07:55+00:00"]
+        assert [event.data["entry_id"] for event in resets] == [entry.entry_id]
+        current = sensor_state(hass, entry, "race_control")
+        assert [row["utc"] for row in current.attributes["history"]] == [
+            "2026-12-06T13:07:55+00:00"
+        ]
+        assert await read_at(60, 3) == []
+        current = sensor_state(hass, entry, "race_control")
+        assert current.state in {"unknown", "unavailable"}
+        assert not current.attributes.get("history")
+        assert await read_at(748, 4) == history
+    finally:
+        unsubscribe()
+        await client.close()
+
+
 async def test_first_subscription_after_seek_uses_only_current_generation(
     hass, replay_entry, hass_ws_client
 ):
@@ -176,6 +245,11 @@ async def test_first_subscription_after_seek_uses_only_current_generation(
             assert set(initial) == set(keys)
             generations.append(initial["track_status"]["generation"])
             if expected_lap is None:
+                for key in keys:
+                    assert sensor_state(hass, entry, key).state in {
+                        "unknown",
+                        "unavailable",
+                    }, key
                 assert all(
                     message["status"] == "loading" for message in initial.values()
                 )
@@ -204,3 +278,54 @@ async def test_seek_does_not_expose_protected_race_data(hass, replay_entry):
     finally:
         stop()
         await manager.async_set_active(False)
+
+
+@pytest.mark.parametrize(
+    "replay_entry", ["replay_sparse_observations.json"], indirect=True
+)
+async def test_late_subscriber_sees_current_observations_and_never_future_ones(
+    hass, replay_entry
+):
+    entry, controller = replay_entry
+    for target, air in ((120, 26.3), (60, 26.2), (2, None), (120, 26.3)):
+        await controller.async_seek_to_position(target)
+        messages, stop = subscribe(hass, entry, REPLAY_OBSERVATIONS)
+        try:
+            latest = {m["dataset"]: m for m in messages}
+            assert latest.keys() == set(REPLAY_OBSERVATIONS)
+            if air is None:
+                for key in REPLAY_OBSERVATIONS:
+                    assert latest[key]["payload"] is None, key
+                    assert sensor_state(hass, entry, key).state in {
+                        "unknown",
+                        "unavailable",
+                    }, key
+                continue
+            states = {
+                key: sensor_state(hass, entry, key).state for key in REPLAY_OBSERVATIONS
+            }
+            assert states["track_weather"] == str(air)
+            assert states["session_rain_risk"] == "0"
+            assert states["championship_prediction_drivers"] == "HAD"
+            assert states["championship_prediction_teams"] == "Team A"
+            for kind in ("drivers", "teams"):
+                key = f"championship_prediction_{kind}"
+                rows = sensor_state(hass, entry, key).attributes[kind]
+                assert len(rows) == 2
+                assert latest[key]["payload"]["attributes"][kind] == rows
+            assert not set(states.values()) & {"unknown", "unavailable"}, states
+            assert {key: m["status"] for key, m in latest.items()} == dict.fromkeys(
+                REPLAY_OBSERVATIONS, "ready"
+            )
+            assert {
+                key: str(m["payload"]["state"]) for key, m in latest.items()
+            } == states
+        finally:
+            stop()
+    await hass.data[DOMAIN]["no_spoiler_manager"].async_set_active(True)
+    messages, stop = subscribe(hass, entry, REPLAY_OBSERVATIONS)
+    try:
+        assert all(m["status"] == "blocked" and m["payload"] is None for m in messages)
+    finally:
+        stop()
+        await hass.data[DOMAIN]["no_spoiler_manager"].async_set_active(False)

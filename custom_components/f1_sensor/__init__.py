@@ -636,6 +636,11 @@ class RaceControlLogStore:
     async def async_clear(self, *, reason: str = "manual") -> None:
         self._clear(reason=reason)
 
+    def reset_for_replay(self) -> None:
+        """Invalidate the module's log before replay restores its message history."""
+        if self._items:
+            self._clear(reason="replay_seek")
+
     def clear_for_source_stop(self, *, reason: str | None = None) -> None:
         """Clear saved history when the active source goes unavailable."""
         clear_reason = _rc_cleanup_string(reason) or "source_unavailable"
@@ -3540,6 +3545,7 @@ class WeatherDataCoordinator(DataUpdateCoordinator):
             delay_controller=delay_controller,
             live_state=live_state,
         )
+        self.delivery_revision = 0
         self._session_info_unsub = None
         self._live_session_key = None
 
@@ -3631,6 +3637,7 @@ class WeatherDataCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         if _LOGGER.isEnabledFor(logging.DEBUG):
             with suppress(Exception):
@@ -6090,6 +6097,7 @@ class ChampionshipPredictionCoordinator(
         self._prediction_meeting_key: str | None = None
         self._prediction_session_info: dict[str, Any] = {}
         self._prediction_session_kind: str | None = None
+        self.delivery_revision = 0
 
         self._deliver_handle: asyncio.Handle | None = None
         self._state: dict[str, Any] = {
@@ -6246,18 +6254,16 @@ class ChampionshipPredictionCoordinator(
         self._deliver()
 
     @staticmethod
-    def _deep_merge(dst: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
-        """Shallow/deep merge dicts: nested dicts are merged recursively."""
-        if not isinstance(dst, dict):
-            dst = {}
-        for k, v in (src or {}).items():
-            if isinstance(v, dict) and isinstance(dst.get(k), dict):
-                dst[k] = ChampionshipPredictionCoordinator._deep_merge(
-                    dst.get(k) or {}, v
+    def _deep_merge(dst: object, src: dict[str, Any]) -> dict[str, Any]:
+        """Copy changed branches so a delta cannot rewrite published HA states."""
+        merged = dst.copy() if isinstance(dst, dict) else {}
+        for key, value in src.items():
+            if isinstance(value, dict):
+                value = ChampionshipPredictionCoordinator._deep_merge(
+                    merged.get(key), value
                 )
-            else:
-                dst[k] = v
-        return dst
+            merged[key] = value
+        return merged
 
     def _ingest_prediction(self, msg: dict) -> None:
         if not isinstance(msg, dict):
@@ -6270,9 +6276,7 @@ class ChampionshipPredictionCoordinator(
                 rn = str(patch.get("RacingNumber") or key).strip()
                 if not rn:
                     continue
-                cur = self._drivers.get(rn) or {}
-                # Ensure RacingNumber is stable
-                cur.setdefault("RacingNumber", rn)
+                cur = self._drivers.get(rn) or {"RacingNumber": rn}
                 self._drivers[rn] = self._deep_merge(cur, patch)
 
         teams = msg.get("Teams")
@@ -6283,8 +6287,7 @@ class ChampionshipPredictionCoordinator(
                 tk = str(team_key).strip()
                 if not tk:
                     continue
-                cur = self._teams.get(tk) or {}
-                cur.setdefault("TeamKey", tk)
+                cur = self._teams.get(tk) or {"TeamKey": tk}
                 self._teams[tk] = self._deep_merge(cur, patch)
 
     def _on_driverlist(self, payload: dict) -> None:
@@ -6426,6 +6429,8 @@ class ChampionshipPredictionCoordinator(
             "session_type": self._prediction_session_kind,
             "prediction_status": self._prediction_status(),
         }
+        if self._state["prediction_status"] == "ready":
+            self.delivery_revision += 1
         self.async_set_updated_data(self._state)
 
     def _on_bus_message(self, msg: dict) -> None:
@@ -7296,9 +7301,18 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 if not seg.get("participated"):
                     seg["participated"] = True
                     changed = True
-                value = str(lap_data.get("Value") or "").strip()
-                if value and seg.get("best_time") != value:
-                    seg["best_time"] = value
+                value = lap_data.get("Value")
+                best_time = str(value or "").strip() or None
+                if best_time is None:
+                    # A deleted time clears the active part only. New parts
+                    # can also carry empty placeholders for earlier results.
+                    part = payload.get(
+                        "SessionPart", self._state.get("session", {}).get("part")
+                    )
+                    if value != "" or self._parse_stream_int(part) != seg_num:
+                        continue
+                if seg.get("best_time") != best_time:
+                    seg["best_time"] = best_time
                     changed = True
             if observe_tyre_boundaries(
                 entry,
@@ -9039,6 +9053,8 @@ def _reset_replay_sensitive_coordinator_state(coordinator: Any) -> None:
         coordinator._seen_ids_set.clear()
         coordinator._seen_ids_order.clear()
         coordinator._startup_cutoff = None
+        if coordinator._replay_mode and coordinator._log_store is not None:
+            coordinator._log_store.reset_for_replay()
         coordinator.reset_history()
         return
 
@@ -12374,6 +12390,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         self._state = self._empty_state()
         self.data_list: list[dict] = [self._state]
         self._live_supervisor = live_supervisor
+        self.delivery_revision = 0
         self._last_published_state: dict[str, Any] | None = None
         self._replay_controller = replay_controller
         self._replay_state_unsub: Callable[[], None] | None = None
@@ -13258,6 +13275,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         self._update_tick()
         if force or self._should_publish_state(self._state):
             self._last_published_state = dict(self._state)
+            if self._state["source_quality"] != "unavailable":
+                self.delivery_revision += 1
             self.async_set_updated_data(self._state)
 
     async def async_config_entry_first_refresh(self):
