@@ -102,6 +102,7 @@ _NO_FUTURE_INITIAL_DATA = frozenset(
         "LapCount",
         "PitStopSeries",
         "RaceControlMessages",
+        "SessionData",
         "TeamRadio",
         "TimingData",
         "TrackStatus",
@@ -992,7 +993,18 @@ class ReplaySessionManager:
                             )
                         )
                     )
-                    if cached_version != CACHE_VERSION or not identity_current:
+                    # Older indexes retained only the last SessionData delta.
+                    # Compatible frames already contain the missing clock evidence.
+                    missing_clock_history = not data.get("session_clock_history") and (
+                        bool(data.get("seek_checkpoints"))
+                        or "SessionData" in (data.get("streams") or ())
+                        or "SessionData" in (data.get("initial_state") or {})
+                    )
+                    if (
+                        cached_version != CACHE_VERSION
+                        or not identity_current
+                        or missing_clock_history
+                    ):
                         scan = await self._hass.async_add_executor_job(
                             self._scan_merged_frames_sync,
                             frames_file,
@@ -1777,6 +1789,7 @@ class ReplaySessionManager:
             formation_initial_state = None
         return {
             "total_frames": total_frames,
+            "session_clock_history": True,
             "duration_ms": duration_ms,
             "session_started_at_ms": session_started_at_ms,
             "formation_started_at_ms": formation_started_at_ms,
@@ -2342,6 +2355,8 @@ class ReplaySessionManager:
                     grid = _ReplayGrid()
                     session_start_index = frame_index
                 initial_state["SessionInfo"] = info
+            elif frame.stream == "SessionData" and isinstance(frame.payload, dict):
+                self._merge_session_data(initial_state, frame.payload)
             elif frame.stream == "TopThree" and isinstance(frame.payload, dict):
                 self._merge_topthree_state(topthree_state, frame.payload)
             elif frame.stream == "TimingAppData" and isinstance(frame.payload, dict):
@@ -2557,6 +2572,24 @@ class ReplaySessionManager:
                     )
                     current_entries[str(item_key)] = deepcopy(item)
 
+    @staticmethod
+    def _merge_session_data(state: dict[str, Any], payload: dict) -> None:
+        """Retain session status events across deltas without copying every lap."""
+        old = state.get("SessionData")
+        previous = old.get("StatusSeries") if isinstance(old, dict) else None
+        current = state["SessionData"] = deepcopy(payload)
+        delta = current.get("StatusSeries", {})
+        if not isinstance(previous, (dict, list)) or not isinstance(delta, dict):
+            return
+        rows = previous.items() if isinstance(previous, dict) else enumerate(previous)
+        events = {
+            str(key): row
+            for key, row in rows
+            if isinstance(row, dict) and row.get("SessionStatus")
+        }
+        if events:
+            current["StatusSeries"] = {**events, **delta}
+
     def _accumulate_seek_checkpoint_frame(
         self,
         accumulator: dict[str, Any],
@@ -2580,6 +2613,8 @@ class ReplaySessionManager:
                 accumulator.update(self._new_seek_checkpoint_accumulator())
                 state = accumulator["state"]
             state["SessionInfo"] = info
+        elif frame.stream == "SessionData":
+            self._merge_session_data(state, frame.payload)
         elif frame.stream == "TopThree":
             self._merge_topthree_state(accumulator["topthree_state"], frame.payload)
         elif frame.stream == "TimingAppData":

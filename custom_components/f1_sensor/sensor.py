@@ -12,7 +12,12 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, Platform, UnitOfTemperature
+from homeassistant.const import (
+    PERCENTAGE,
+    STATE_UNAVAILABLE,
+    Platform,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.event import (
@@ -2875,9 +2880,14 @@ class F1PitStopsSensor(
         self._attr_extra_state_attributes = {"cars": {}, "last_update": None}
         self._attr_state_class = SensorStateClass.TOTAL
         self._last_reset: datetime.datetime | None = None
+        self._replay_seeking = False
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
+        registry = entry_runtime_registry(self.hass, self._entry_id)
+        manager = getattr(registry.get("replay_controller"), "session_manager", None)
+        if manager is not None:
+            self.async_on_remove(manager.add_listener(self._replay_changed))
 
         init = self._extract_current()
         updated = init is not None
@@ -2901,6 +2911,21 @@ class F1PitStopsSensor(
                 self._clear_state()
         self._handle_stream_state(updated)
         self.async_write_ha_state()
+
+    @callback
+    def _replay_changed(self, snapshot: dict) -> None:
+        """Publish the completed reset even when no pit stop follows the seek."""
+        state = snapshot.get("state")
+        was_seeking = self._replay_seeking
+        self._replay_seeking = state == "seeking"
+        if (
+            was_seeking
+            and state in {"paused", "playing"}
+            and self._is_stream_active()
+            and self.available
+            and self.hass.states.is_state(self.entity_id, STATE_UNAVAILABLE)
+        ):
+            self.async_write_ha_state()
 
     def _extract_current(self) -> dict | None:
         return _live_models.PitStopsModel._extract_current(self)
@@ -3148,9 +3173,12 @@ class F1DriverListSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self._attr_icon = "mdi:account-multiple"
         self._attr_native_value = None
         self._attr_extra_state_attributes = {"drivers": []}
+        self._next_write_at = 0.0
+        self._cancel_write = None
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
+        self.async_on_remove(self._cancel_pending_write)
         # Initialize from coordinator (only if it has real driver data) or restore.
         #
         # LiveDriversCoordinator intentionally clears its consolidated state when
@@ -3214,33 +3242,27 @@ class F1DriverListSensor(F1BaseEntity, RestoreEntity, SensorEntity):
                 dt_util.utcnow().isoformat(timespec="seconds"),
                 self._attr_native_value,
             )
-        # Rate limit writes to once per 60s
-        try:
-            import time as _time
+        # Coalesce identity changes into one write per minute.
+        delay = self._next_write_at - self.hass.loop.time()
+        if delay <= 0:
+            self._cancel_pending_write()
+            self._write_driver_list()
+        elif self._cancel_write is None:
+            self._cancel_write = async_call_later(
+                self.hass, delay, self._write_driver_list
+            )
 
-            lw = getattr(self, "_last_write_ts", None)
-            now = _time.time()
-            if lw is None or (now - lw) >= 60.0:
-                self._last_write_ts = now
-                self._safe_write_ha_state()
-            else:
-                # Schedule a delayed write at the 60s boundary if not already pending
-                pending = getattr(self, "_pending_write", False)
-                if not pending:
-                    self._pending_write = True
-                    delay = max(0.0, 60.0 - (now - lw)) if lw is not None else 60.0
-                    from homeassistant.helpers.event import async_call_later as _later
+    @callback
+    def _write_driver_list(self, _now=None) -> None:
+        self._cancel_write = None
+        self._next_write_at = self.hass.loop.time() + 60
+        self._safe_write_ha_state()
 
-                    def _do_write(_):
-                        try:
-                            self._last_write_ts = _time.time()
-                            self._safe_write_ha_state()
-                        finally:
-                            self._pending_write = False
-
-                    _later(self.hass, delay, _do_write)
-        except Exception:
-            self._safe_write_ha_state()
+    @callback
+    def _cancel_pending_write(self) -> None:
+        if self._cancel_write is not None:
+            self._cancel_write()
+            self._cancel_write = None
 
     def _update_from_coordinator(self) -> bool:
         return _live_models.DriverListModel._update_from_coordinator(self)

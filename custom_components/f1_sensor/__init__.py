@@ -134,7 +134,12 @@ from .helpers import (
     normalize_track_status,
     parse_fia_documents,
 )
-from .history import LAP_ANALYSIS_STREAMS, HistoryService, LapAnalysisStore
+from .history import (
+    LAP_ANALYSIS_STREAMS,
+    HistoryService,
+    LapAnalysisStore,
+    merge_analysis_session_info,
+)
 from .history_websocket import HISTORY_WS_MARKER, async_register_history_websocket
 from .incident_detection import (
     CONFIDENCE_ORDER,
@@ -4396,6 +4401,7 @@ class LiveModeCoordinator(DataUpdateCoordinator):
         self.available = False
         self._info = {}
         self._pending = deque(maxlen=128)
+        self.delivery_revision = 0
         self._clear_mode_state()
         if live_state is not None:
             self._unsubs.append(live_state.add_listener(self._handle_live_state))
@@ -4427,7 +4433,11 @@ class LiveModeCoordinator(DataUpdateCoordinator):
             else None
         )
 
-    def _publish_state(self):
+    def _publish_state(self, *, observed=False):
+        # A late card can use this replay's mode even without a listener at
+        # delivery. A reset or availability notification is not new evidence.
+        if observed and self._state["straight_mode"] is not None:
+            self.delivery_revision += 1
         self.async_set_updated_data(
             dict(self._state)
             if any(v is not None for v in self._state.values())
@@ -4592,7 +4602,7 @@ class LiveModeCoordinator(DataUpdateCoordinator):
                 self._apply_item(item)
         if changed or before != (self._state, self._restored):
             self.available = True
-            self._publish_state()
+            self._publish_state(observed=True)
             self._persist()
 
     def _apply_item(self, item):
@@ -4696,7 +4706,7 @@ class LiveModeCoordinator(DataUpdateCoordinator):
             self._apply_item(item)
         if previous != (self._state, self._restored):
             self.available = True
-            self._publish_state()
+            self._publish_state(observed=True)
         self._persist()
 
     @staticmethod
@@ -12461,6 +12471,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         self._segment_terminal_utc: dict[int, datetime] = {}
         self._session_start_utc: datetime | None = None
         self._race_start_utc: datetime | None = None
+        self._scheduled_race_start_utc: datetime | None = None
         self._last_heartbeat_utc: datetime | None = None
         self._last_heartbeat_mono: float | None = None
         self._replay_now_anchor_utc: datetime | None = None
@@ -12534,6 +12545,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
             return
         remaining_s = self._parse_remaining(msg.get("Remaining"))
         anchor_utc = self._parse_utc(msg.get("Utc"))
+        if self._stale_race_time(anchor_utc):
+            return
         if anchor_utc is None and "Extrapolating" in msg:
             anchor_utc = self._server_now_utc()
         force_publish = False
@@ -12603,8 +12616,67 @@ class SessionClockCoordinator(DataUpdateCoordinator):
     def _on_session_info(self, msg: dict) -> None:
         if not isinstance(msg, dict):
             return
-        self._session_info = msg
+        info, changed = merge_analysis_session_info(self._session_info, msg)
+        if changed:
+            self._reset_runtime()
+        for field in ("StartDate", "EndDate", "GmtOffset"):
+            if msg.get(field):
+                info[field] = msg[field]
+        self._session_info = info
+        if self._is_main_race():
+            self._update_race_schedule()
+        else:
+            self._scheduled_race_start_utc = None
         self._schedule_deliver()
+
+    def _stale_race_time(self, utc: datetime | None) -> bool:
+        return (
+            utc is not None
+            and self._scheduled_race_start_utc is not None
+            and race_start_is_stale(utc, self._scheduled_race_start_utc)
+        )
+
+    def _update_race_schedule(self) -> None:
+        """Validate dated starts even when SessionInfo follows SessionData."""
+        start = self._session_info.get("StartDate")
+        offset = self._session_info.get("GmtOffset")
+        if not isinstance(start, str):
+            return
+        try:
+            parsed = datetime.fromisoformat(start)
+        except ValueError:
+            return
+        if parsed.tzinfo is None and not (
+            isinstance(offset, str)
+            and re.fullmatch(r"[+-]?(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?", offset)
+        ):
+            # Circuit-local dates can arrive before their UTC offset.
+            return
+        self._scheduled_race_start_utc = _to_utc(start, offset)
+        if self._stale_race_time(self._clock_anchor_utc):
+            self._clock_anchor_utc = None
+            self._clock_anchor_remaining_s = None
+            self._clock_anchor_extrapolating = False
+            self._clock_anchor_segment_id = None
+            self._clock_totals.clear()
+        if self._stale_race_time(self._race_start_utc):
+            self._race_start_utc = None
+        if self._session_status_events and self._stale_race_time(
+            self._session_status_events[0][0]
+        ):
+            self._session_status_events = [
+                event
+                for event in self._session_status_events
+                if not self._stale_race_time(event[0])
+            ]
+            self._segment_start_utc.pop(0, None)
+            self._segment_terminal_utc.pop(0, None)
+            self._session_start_utc = None
+            for utc, status in self._session_status_events:
+                if status == "Started":
+                    self._record_segment_start(utc)
+                elif status in self._CLOCK_FREEZE_STATES:
+                    self._record_segment_terminal(utc)
 
     def _on_session_data(self, msg: dict) -> None:
         if not isinstance(msg, dict):
@@ -12636,7 +12708,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
             if not status:
                 continue
             utc = self._parse_utc(item.get("Utc"))
-            if utc is None:
+            if utc is None or self._stale_race_time(utc):
                 continue
             key = (utc.isoformat(), status)
             if key in self._session_status_event_keys:
@@ -12729,7 +12801,35 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         ):
             self._deliver(force=True)
 
+    def _race_replay_time_fallback(self) -> datetime | None:
+        """Use recorded race progress when a replay heartbeat is from another day."""
+        controller = self._replay_controller
+        start = self._segment_start(0)
+        if (
+            controller is None
+            or start is None
+            or not self._is_main_race()
+            or self._replay_controller_state()
+            not in (ReplayState.PLAYING, ReplayState.PAUSED)
+        ):
+            return None
+        playback = controller.get_playback_status()
+        position = playback.get("position_ms")
+        session_start = playback.get("session_start_ms")
+        if not isinstance(position, int) or not isinstance(session_start, int):
+            return None
+        # The replay may start at formation. Only the session offset corresponds
+        # to the dated Started event, including after a red flag or a seek.
+        logical = start + timedelta(milliseconds=position - session_start)
+        heartbeat = self._last_heartbeat_utc
+        if heartbeat is None or abs(heartbeat - logical) > timedelta(hours=1):
+            return logical
+        return None
+
     def _server_now_utc(self) -> datetime:
+        fallback = self._race_replay_time_fallback()
+        if fallback is not None:
+            return fallback
         if self._is_replay_temporarily_frozen():
             if isinstance(self._replay_frozen_now_utc, datetime):
                 return self._replay_frozen_now_utc
@@ -13027,6 +13127,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
                 self._race_start_utc = ts
                 return ts
         inferred = self._infer_race_start_from_clock()
+        if self._stale_race_time(inferred):
+            return None
         if isinstance(inferred, datetime):
             self._race_start_utc = inferred
         return inferred

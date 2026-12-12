@@ -47,6 +47,8 @@ async def replay_entry(
         "race_lap_count",
         "track_status",
         "race_control",
+        "driver_list",
+        "pitstops",
     }
     fixture_name = getattr(request, "param", "abu_dhabi_2026_replay_card_seek.json")
     if fixture_name == "replay_sparse_observations.json":
@@ -126,6 +128,67 @@ def sensor_state(hass, entry, key):
     state = hass.states.get(entity_id)
     assert state is not None, key
     return state
+
+
+@pytest.mark.parametrize("resume", [False, True])
+async def test_rewind_before_first_stop_publishes_zero_in_home_assistant(
+    hass, replay_entry, resume
+):
+    """A seek reset may be the only pit update before the next stop."""
+    entry, controller = replay_entry
+    await controller.async_seek_to_position(120)
+    bus = hass.data[DOMAIN][entry.entry_id]["live_bus"]
+    bus.inject_message("TimingData", {"Lines": {"6": {"NumberOfPitStops": 2}}})
+    assert sensor_state(hass, entry, "pitstops").state == "2"
+    if resume:
+        await controller.async_resume()
+    await controller.async_seek_to_position(2)
+    await asyncio.sleep(0)
+    messages, stop = subscribe(hass, entry, ["pitstops"])
+    try:
+        assert messages[-1]["payload"]["state"] == 0
+        state = sensor_state(hass, entry, "pitstops")
+        assert state.state == "0"
+        assert state.attributes["cars"] == {}
+        reported = state.last_reported
+        await controller.async_pause()
+        await controller.async_resume()
+        assert sensor_state(hass, entry, "pitstops").last_reported == reported
+    finally:
+        stop()
+
+
+@pytest.mark.parametrize("remove", [False, True])
+async def test_driver_list_coalesces_identity_changes_only_while_attached(
+    hass, replay_entry, remove
+):
+    """A delayed identity update must not write after entity removal."""
+    entry, controller = replay_entry
+    bus = hass.data[DOMAIN][entry.entry_id]["live_bus"]
+    bus.inject_message("DriverList", {"50": {"RacingNumber": "50", "Tla": "HIR"}})
+    state = sensor_state(hass, entry, "driver_list")
+    assert state.state == "1"
+    entity = hass.data["sensor"].get_entity(state.entity_id)
+    bus.inject_message("DriverList", {"50": {"TeamName": "Haas"}})
+    bus.inject_message("DriverList", {"50": {"TeamName": "Haas F1 Team"}})
+    assert (
+        sensor_state(hass, entry, "driver_list").attributes["drivers"][0]["team"]
+        is None
+    )
+    await controller.async_stop()
+    if remove:
+        await entity.async_remove()
+    with patch.object(
+        entity, "_safe_write_ha_state", wraps=entity._safe_write_ha_state
+    ) as write:
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+        await hass.async_block_till_done()
+        if remove:
+            write.assert_not_called()
+        else:
+            write.assert_called_once()
+            latest = sensor_state(hass, entry, "driver_list")
+            assert latest.attributes["drivers"][0]["team"] == "Haas F1 Team"
 
 
 @pytest.mark.parametrize("key", ["track_limits", "investigations"])
