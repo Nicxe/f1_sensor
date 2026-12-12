@@ -259,7 +259,27 @@ async def test_expired_schedule_error_preserves_result_after_cold_mapping(
     assert provider.await_count == 3
 
 
-@pytest.mark.parametrize("case", ["wrong_date", "hostile_url", "cancelled"])
+@pytest.mark.parametrize("suffix", ["/", ".json"])
+async def test_cold_archive_accepts_v1_result_links(hass, provider, clock, suffix):
+    archive = alpha.AlphaArchive(hass, clock=lambda: clock.value)
+    scheduled = _session("FP1")
+    scheduled["results_url"] = (
+        f"https://api.jolpi.ca/f1/v1/results/{ROUND_ID}/FP1{suffix}"
+    )
+    provider.side_effect = [_schedule(scheduled), _result(_row())]
+
+    result = await _get(archive)
+
+    assert result["coverage"]["results"] == "available"
+    assert provider.await_args_list == [
+        call(f"{BASE_URL}/schedules/{SEASON}/", retry_on_rate_limit=False),
+        call(f"{BASE_URL}/results/{ROUND_ID}/FP1/", retry_on_rate_limit=False),
+    ]
+
+
+@pytest.mark.parametrize(
+    "case", ["wrong_date", "hostile_url", "wrong_result", "cancelled"]
+)
 async def test_bad_schedule_identity_never_requests_result(hass, provider, clock, case):
     archive = alpha.AlphaArchive(hass, clock=lambda: clock.value)
     scheduled = _session("FP1", cancelled=case == "cancelled")
@@ -267,10 +287,14 @@ async def test_bad_schedule_identity_never_requests_result(hass, provider, clock
         scheduled["local_timestamp"] = "2026-03-12T11:30:00"
     if case == "hostile_url":
         scheduled["results_url"] = "https://example.invalid/results/FP1/"
+    if case == "wrong_result":
+        scheduled["results_url"] = (
+            f"https://api.jolpi.ca/f1/v1/results/{ROUND_ID}/FP2.json"
+        )
     provider.return_value = _schedule(scheduled)
     result = await _get(archive)
     assert result["results"] == []
-    if case == "hostile_url":
+    if case in {"hostile_url", "wrong_result"}:
         assert result["coverage"]["results"] == "provider_unavailable"
     else:
         assert result["coverage"]["results"] == "not_available"
