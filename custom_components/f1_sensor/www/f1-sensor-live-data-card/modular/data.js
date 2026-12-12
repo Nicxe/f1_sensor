@@ -1,7 +1,7 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const { seconds, number, positiveInteger, lapChange, positionChange, safeImageUrl, readSectors, publishedDate, publishedStart, eventTimestamp, circuitDay, dateHasPassed } = await import(`./semantics.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 
-const { sessionKind, timingFields, moduleFields, fieldDefinition } = await import(`./catalog.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
+const { sessionKind, timingFields, moduleFields, fieldDefinition, teammateDuelSources } = await import(`./catalog.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 const { segmentStrip } = await import(`./minisector-data.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 
 export const array = value => Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
@@ -944,6 +944,7 @@ function calibrationModel(hass, entry, { online, replay, protection, localSpoile
 // combines a saved primary source with newly received dependency values.
 export function retainedSourceKey(module) {
   const options = module.options;
+  if (module.type === 'teammate_duels') return teammateDuelSources(module)[0] ?? null;
   if (module.type === 'lap_chart' && options.metric === 'cumulative_lap_delta') return null;
   return ({
     timing: 'driver_positions', lap_chart: 'driver_positions',
@@ -953,7 +954,6 @@ export function retainedSourceKey(module) {
     weather: options.content === 'track_conditions' ? 'track_weather' : 'weather',
     calendar: options.range === 'season' ? 'current_season' : 'next_race',
     documents: 'fia_documents',
-    teammate_duels: 'teammate_duels',
     results: ({ latest_race: 'last_race_results', race_results: 'season_results', sprint_results: 'sprint_results', starting_grid: 'starting_grid' })[options.content],
     standings: options.competitors === 'teams' ? 'constructor_standings' : 'driver_standings',
     progression: options.competitors === 'teams' ? 'constructor_points_progression' : 'driver_points_progression',
@@ -1023,11 +1023,15 @@ export class RetainedSources {
     return this.rainRiskBarrier !== null && this.rainRiskBarrier === rainRiskFingerprint(hass, entry);
   }
   select(hass, entry, module, definition, preview = false) {
-    const primary = retainedSourceKey(module), selected = primary && source(hass, entry, primary);
+    // Keep an available secondary section visible if the first one fails.
+    // A retained comparison always comes from one entire saved snapshot.
+    const duelKeys = module.type === 'teammate_duels' ? teammateDuelSources(module) : null;
+    const primary = duelKeys?.find(key => source(hass, entry, key).status === 'available') ?? retainedSourceKey(module);
+    const selected = primary && source(hass, entry, primary);
     const sessionBound = ['timing', 'lap_chart', 'tyres', 'pit_stops', 'incidents'].includes(module.type)
       || primary === 'track_weather' || primary === 'starting_grid'
       || module.type === 'standings' && module.fields.some(id => id.startsWith('predicted_'));
-    const signature = JSON.stringify([module.type, primary, module.options.content, module.options.competitors, module.options.range]);
+    const signature = JSON.stringify([module.type, duelKeys ?? primary, module.options.content, module.options.competitors, module.options.range]);
     let saved = this.snapshots.get(module.id);
     if (saved?.signature !== signature) { this.snapshots.delete(module.id); saved = null; }
     const sensitive = definition?.spoiler || ['timing', 'lap_chart', 'tyres', 'pit_stops', 'incidents'].includes(module.type) || primary === 'track_weather';

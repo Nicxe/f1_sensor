@@ -225,6 +225,16 @@ export const FIELDS = Object.fromEntries([
   basic('lap_series', 'Recorded lap history', 'driver_positions', 'drivers[].laps', 'series', { modes: ['live', 'replay'], spoiler: true, identity: ['entry', 'session', 'driver', 'lap'], presentations: ['chart', 'table'], timestamps: { source: 'not_provided', position: 'lap_number', received: 'not_provided', updated: 'entity.last_updated', displayed: 'snapshot' } }),
   basic('duel_score', 'Head-to-head score', 'teammate_duels', 'pairs[].wins + pairs[].counted + pairs[].excluded', 'score', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'], spoiler: true }),
   basic('duel_rounds', 'Round details', 'teammate_duels', 'teammate_duels/details.results[]', 'table', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers', 'round'], presentations: ['detail'], spoiler: true }),
+  ...[
+    ['duel_gp_stats', 'GP statistics', 'teammate_gp_stats', 'race', 'pairs[].stats'],
+    ['duel_qualifying', 'Qualifying', 'teammate_qualifying', 'qualifying', 'pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats'],
+    ['duel_sprint', 'Sprint', 'teammate_sprint', 'sprint', 'pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats'],
+    ['duel_dnf', 'DNF and race status', 'teammate_gp_stats', 'race', 'pairs[].stats.dnf + dns + dsq + unclassified + unknown_status'],
+  ].map(([id, title, source, session, path]) => basic(id, title, source, path, 'table', {
+    modes: ['results'], sessions: [session], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'],
+    presentations: ['table'], freshness: 'published', spoiler: true,
+    timestamps: { source: 'not_provided', received: 'subscription.received_at', updated: 'not_provided', displayed: 'snapshot' },
+  })),
   basic('progression', 'Progression', 'selected_points_progression', 'rounds + competitors.*', 'series', { modes: ['standings'], spoiler: true, presentations: ['chart', 'table'], identity: ['entry', 'season', 'round', 'competitor'] }),
   basic('document_title', 'Document', 'fia_documents', 'documents[].name', 'link', { spoiler: true }),
   basic('document_time', 'Published', 'fia_documents', 'documents[].published', 'datetime', { spoiler: true }),
@@ -321,11 +331,11 @@ export const MODULES = {
     mark_new_messages: { type: 'boolean', default: true, label: 'Mark new messages' },
     show_transcription_status: { type: 'boolean', default: true, label: 'Show transcription status' },
   }, ['team_radio', 'driver_list'], { spoiler: true, focus: ['driver', 'team'], experimental: true, defaultFields: ['radio_driver', 'radio_team', 'radio_audio', 'radio_transcript', 'radio_time'] }),
-  teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds'], {
+  teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds', 'duel_gp_stats', 'duel_qualifying', 'duel_sprint', 'duel_dnf'], {
     pair: { type: 'source_choice', default: '', label: 'modular.duel_pair' },
     show_selector: { type: 'boolean', default: true, label: 'modular.duel_show_selector' },
     spoiler_placeholder: { type: 'text', default: '', label: 'Spoiler placeholder' },
-  }, ['teammate_duels'], { spoiler: true }),
+  }, ['teammate_duels', 'teammate_gp_stats', 'teammate_qualifying', 'teammate_sprint'], { spoiler: true, defaultFields: ['duel_score', 'duel_rounds'] }),
   results: module('results', 'Results', ['result_position', 'driver', 'team', 'grid_position', 'position_change', 'laps', 'result_time', 'result_status', 'points', 'qualifying_position', 'qualifying_time', 'grid_delta', 'qualifying_segment', 'qualifying_delta'], {
     content: { type: 'enum', values: ['latest_race', 'race_results', 'sprint_results', 'starting_grid'], default: 'latest_race', label: 'Result content' },
     round: { type: 'source_choice', default: '', label: 'Round' },
@@ -596,6 +606,11 @@ export function defaultFields(module) {
   if (module.type === 'archive' && module.options?.content && module.options.content !== 'classification') return ['lap_series'];
   const profiles = module.type === 'incidents' ? INCIDENT_PROFILES : module.type === 'weather' ? WEATHER_PROFILES : module.type === 'results' ? RESULT_PROFILES : module.type === 'tyres' ? TYRE_PROFILES : module.type === 'strategy' ? STRATEGY_PROFILES : module.type === 'battles' ? BATTLE_PROFILES : null;
   return profiles?.[module.options?.content ?? definition?.options?.content?.default] ?? definition?.defaultFields ?? definition?.fields ?? [];
+}
+// Keep source priority independent of the order selected in the editor.
+export function teammateDuelSources(module) {
+  const fields = module.fields ?? MODULES.teammate_duels.defaultFields;
+  return MODULES.teammate_duels.sources.filter(source => fields.some(id => FIELDS[id]?.source === source));
 }
 export function moduleFields(module) {
   if (module.type === 'archive') return module.options?.content === 'classification' ? MODULES.archive.fields.filter(id => id !== 'lap_series') : ['lap_series'];
