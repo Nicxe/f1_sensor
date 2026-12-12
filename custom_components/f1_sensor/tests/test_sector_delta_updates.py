@@ -47,7 +47,9 @@ def _driver_attributes(hass, coord, rn: str) -> dict:
     )
 
 
-def _assert_best(driver: dict, idx: int, time: float, lap: int, part: int) -> None:
+def _assert_best(
+    driver: dict, idx: int, time: float, lap: int, part: int | None
+) -> None:
     name = f"sector_{idx + 1}"
     assert driver[f"best_{name}"] == pytest.approx(time)
     assert driver[f"best_{name}_lap"] == lap
@@ -293,3 +295,379 @@ async def test_resets_do_not_revive_old_sector_from_flag_only_message(
     assert driver["best_sector_3"] is None
     assert driver["sectors"]["personal_best"]["sector_3"]["time"] is None
     assert driver["sector_state"] == "awaiting_s1"
+
+
+@pytest.mark.parametrize("status", ["2", "4", "5", "6", "7"])
+async def test_personal_best_during_interruption_does_not_restore_live_sector(
+    hass, status
+):
+    coord = _make_coord(hass)
+    coord._merge_timingdata({"SessionPart": 2, "Lines": {}})
+    _merge_sector(
+        coord, "1", 0, {"Value": "24.308", "PersonalFastest": True}, NumberOfLaps=13
+    )
+    coord._on_trackstatus({"Status": status})
+    _merge_sector(coord, "1", 0, {"Value": "24.209", "PersonalFastest": True})
+    driver = _driver_attributes(hass, coord, "1")
+    _assert_best(driver, 0, 24.209, 14, 2)
+    assert driver["sector_1"] is None
+    assert driver["sector_state"] == "awaiting_s1"
+    coord._on_trackstatus({"Status": "1"})
+    _merge_sector(coord, "1", 0, {"OverallFastest": True})
+    assert _driver_attributes(hass, coord, "1")["sector_1"] is None
+    await coord.async_close()
+
+
+async def test_interrupted_s3_keeps_inherited_flag_and_completed_lap(hass):
+    coord = _make_coord(hass)
+    _merge_sector(coord, "5", 2, {"Value": "23.342", "PersonalFastest": True})
+    coord._on_trackstatus({"Status": "2"})
+    _merge_sector(
+        coord,
+        "5",
+        2,
+        {"Value": "23.106"},
+        NumberOfLaps=17,
+        LastLapTime={"Value": "1:20.360", "PersonalFastest": True},
+    )
+    driver = _driver_attributes(hass, coord, "5")
+    _assert_best(driver, 2, 23.106, 17, None)
+    assert driver["sector_3"] is None
+    coord._on_trackstatus({"Status": "1"})
+    _merge_sector(coord, "5", 2, {"Value": "23.002", "PersonalFastest": False})
+    assert _driver_attributes(hass, coord, "5")["best_sector_3"] == 23.106
+    await coord.async_close()
+
+
+async def test_inherited_flag_after_yellow_and_new_part_same_frame(hass):
+    coord = _make_coord(hass)
+    coord._merge_timingdata({"SessionPart": 1, "Lines": {}})
+    _merge_sector(
+        coord, "11", 0, {"Value": "32.012", "PersonalFastest": True}, NumberOfLaps=3
+    )
+    coord._on_trackstatus({"Status": "2"})
+    coord._on_trackstatus({"Status": "1"})
+    _merge_sector(coord, "11", 0, {"Value": "31.774"})
+    _assert_best(_driver_attributes(hass, coord, "11"), 0, 31.774, 4, 1)
+    coord._merge_timingdata(
+        {
+            "SessionPart": 2,
+            "Lines": {
+                "11": {"Sectors": {"0": {"Value": "33.005", "PersonalFastest": True}}}
+            },
+        }
+    )
+    _assert_best(_driver_attributes(hass, coord, "11"), 0, 33.005, 4, 2)
+    await coord.async_close()
+
+
+async def test_pit_lap_deletion_uses_driver_lap_and_restores_previous_sector(hass):
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord, "77", 0, {"Value": "39.042", "PersonalFastest": True}, NumberOfLaps=4
+    )
+    coord._on_trackstatus({"Status": "4"})
+    _merge_sector(
+        coord, "77", 0, {"Value": "38.604", "PersonalFastest": True}, NumberOfLaps=5
+    )
+    assert _driver_attributes(hass, coord, "77")["best_sector_1"] == 38.604
+    coord._on_push_lap_race_control(
+        {
+            "Messages": {
+                "119": {
+                    "Lap": 7,
+                    "Message": "CAR 77 (BOT) LAP DELETED - TRACK LIMITS AT TURN 16 LAP 6 17:51:26 (PIT)",
+                }
+            }
+        }
+    )
+    assert _driver_attributes(hass, coord, "77")["best_sector_1"] == 39.042
+    await coord.async_close()
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"Status": 2048},
+        {"Stopped": True},
+        {"Deleted": True},
+        {"Value": ""},
+        {"Value": "nan"},
+        {"Value": "-1"},
+    ],
+)
+async def test_invalid_sector_during_yellow_cannot_be_promoted_later(hass, invalid):
+    coord = _make_coord(hass)
+    coord._on_trackstatus({"Status": "2"})
+    _merge_sector(
+        coord, "5", 2, {"Value": "19.001", "PersonalFastest": True, **invalid}
+    )
+    _merge_sector(coord, "5", 2, {"PersonalFastest": True})
+    assert _driver_attributes(hass, coord, "5")["best_sector_3"] is None
+    await coord.async_close()
+
+
+@pytest.mark.parametrize("target", ["LAP 9", "TIME 1:31.451"])
+async def test_sector_reinstated_after_full_race_control_notice(hass, target):
+    coord = _make_coord(hass)
+    coord._on_trackstatus({"Status": "2"})
+    _merge_sector(coord, "11", 0, {"Value": "29.038"}, NumberOfLaps=8)
+    _merge_sector(coord, "11", 0, {"PersonalFastest": True})
+    coord._merge_timingdata(
+        {"Lines": {"11": {"NumberOfLaps": 9, "LastLapTime": {"Value": "1:31.451"}}}}
+    )
+    coord._merge_timingdata({"Lines": {"11": {"LastLapTime": {"Value": "1:46.929"}}}})
+
+    def notice(text):
+        coord._on_push_lap_race_control(
+            {"Messages": [{"Lap": 10, "Message": f"CAR 11 (PER) {text}"}]}
+        )
+
+    notice("TIME 1:31.451 DELETED - TRACK LIMITS")
+    assert _driver_attributes(hass, coord, "11")["best_sector_1"] is None
+    notice(f"{target} WILL BE REINSTATED")
+    driver = _driver_attributes(hass, coord, "11")
+    _assert_best(driver, 0, 29.038, 9, None)
+    assert driver["sector_1"] is None
+    await coord.async_close()
+
+
+@pytest.mark.parametrize(
+    "lap_time,expected", [("1:18.393", 27.709), ("1:18.392", None)]
+)
+async def test_deleted_best_replaced_only_by_complete_matching_timed_lap(
+    hass, lap_time, expected
+):
+    coord = _make_coord(hass)
+    coord._merge_timingdata({"SessionPart": 2})
+    _merge_sector(
+        coord, "12", 0, {"Value": "27.602", "PersonalFastest": True}, NumberOfLaps=10
+    )
+    coord._merge_timingdata(
+        {
+            "Lines": {
+                "12": {
+                    "NumberOfLaps": 11,
+                    "LastLapTime": {"Value": "1:18.178", "Deleted": True},
+                }
+            }
+        }
+    )
+    _merge_sector(
+        coord, "12", 0, {"Value": "27.709", "PersonalFastest": False}, NumberOfLaps=13
+    )
+    _merge_sector(coord, "12", 1, {"Value": "28.207"})
+    _merge_sector(
+        coord,
+        "12",
+        2,
+        {"Value": "22.477", "PersonalFastest": True},
+        NumberOfLaps=14,
+        LastLapTime={"Value": lap_time, "PersonalFastest": True},
+        BestLapTime={"Value": lap_time},
+    )
+    assert _driver_attributes(hass, coord, "12")["best_sector_1"] == expected
+    await coord.async_close()
+
+
+async def test_old_race_control_batch_cannot_predelete_future_race_laps(hass):
+    """The Mexico race archive repeats the previous day's notices before lap 1."""
+    coord = _make_coord(hass)
+    coord._on_push_lap_race_control(
+        {
+            "Messages": [
+                {
+                    "Message": "CAR 10 (GAS) LAP DELETED - TRACK LIMITS AT TURN 12 LAP 2 11:35:28"
+                },
+                {
+                    "Message": "CAR 10 (GAS) TIME 1:20.820 DELETED - TRACK LIMITS AT TURN 12 LAP 3 11:36:50"
+                },
+            ]
+        }
+    )
+    _merge_sector(
+        coord, "10", 2, {"Value": "21.808", "PersonalFastest": True}, NumberOfLaps=1
+    )
+    _assert_best(_driver_attributes(hass, coord, "10"), 2, 21.808, 1, None)
+    _merge_sector(coord, "10", 0, {"Value": "28.249", "PersonalFastest": True})
+    _assert_best(_driver_attributes(hass, coord, "10"), 0, 28.249, 2, None)
+    await coord.async_close()
+
+
+async def test_pit_exit_without_s1_cannot_reuse_deleted_in_lap(hass):
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord, "87", 1, {"Value": "46.687", "PersonalFastest": True}, NumberOfLaps=1
+    )
+    _merge_sector(coord, "87", 2, {"Value": "31.259"})
+    coord._on_push_lap_race_control(
+        {
+            "Messages": [
+                {
+                    "Message": "CAR 87 (BEA) LAP DELETED - TRACK LIMITS AT TURN 3 LAP 2 16:01:31 (PIT)"
+                }
+            ]
+        }
+    )
+    assert _driver_attributes(hass, coord, "87")["best_sector_2"] is None
+    _merge_sector(
+        coord,
+        "87",
+        1,
+        {"Value": "", "PersonalFastest": False},
+        NumberOfLaps=2,
+        PitOut=True,
+    )
+    _merge_sector(coord, "87", 1, {"Value": "35.669", "PersonalFastest": True})
+    _assert_best(_driver_attributes(hass, coord, "87"), 1, 35.669, 3, None)
+    await coord.async_close()
+
+
+async def test_replacement_sector_confirmed_after_lap_time_delta(hass):
+    """Spain Q1 confirms the replacement S3 and best time in a later frame."""
+    coord = _make_coord(hass)
+    coord._merge_timingdata({"SessionPart": 1})
+    _merge_sector(
+        coord, "12", 1, {"Value": "33.589", "PersonalFastest": True}, NumberOfLaps=5
+    )
+    coord._on_push_lap_race_control(
+        {
+            "Messages": [
+                {
+                    "Message": "CAR 12 (ANT) LAP DELETED - TRACK LIMITS AT TURN 17 LAP 6 16:09:12 (PIT)"
+                }
+            ]
+        }
+    )
+    _merge_sector(
+        coord, "12", 0, {"Value": "28.763", "PersonalFastest": True}, NumberOfLaps=7
+    )
+    _merge_sector(coord, "12", 1, {"Value": "33.595", "PersonalFastest": False})
+    coord._merge_timingdata(
+        {"Lines": {"12": {"NumberOfLaps": 8, "LastLapTime": {"Value": "1:33.267"}}}}
+    )
+    _merge_sector(
+        coord,
+        "12",
+        2,
+        {"Value": "30.909", "PersonalFastest": True},
+        BestLapTime={"Value": "1:33.267"},
+        LastLapTime={"PersonalFastest": True},
+    )
+    _assert_best(_driver_attributes(hass, coord, "12"), 1, 33.595, 8, 1)
+    await coord.async_close()
+
+
+async def test_s3_at_finish_without_lap_time_survives_next_pit_deletion(hass):
+    """Spain FP2 sends the lap 2 finish count before deleting pit lap 3."""
+    coord = _make_coord(hass)
+    _merge_sector(coord, "1", 1, {"Value": "38.241"}, NumberOfLaps=1)
+    _merge_sector(
+        coord, "1", 2, {"Value": "44.431", "PersonalFastest": True}, NumberOfLaps=2
+    )
+    coord._on_push_lap_race_control(
+        {
+            "Messages": [
+                {
+                    "Message": "CAR 1 (NOR) LAP DELETED - TRACK LIMITS AT TURN 1 LAP 3 (PIT)"
+                }
+            ]
+        }
+    )
+    _assert_best(_driver_attributes(hass, coord, "1"), 2, 44.431, 2, None)
+    await coord.async_close()
+
+
+@pytest.mark.parametrize("when", ["early", "late", "replay"])
+async def test_verified_fallback_after_sector_record_is_deleted(hass, when):
+    """Gasly, Australia. The valid next best S2 need not be a best lap."""
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord, "10", 1, {"Value": "17.697", "PersonalFastest": True}, NumberOfLaps=3
+    )
+    _merge_sector(
+        coord, "10", 1, {"Value": "17.647", "PersonalFastest": True}, NumberOfLaps=4
+    )
+    coord._merge_timingdata(
+        {"Lines": {"10": {"NumberOfLaps": 5, "LastLapTime": {"Value": "1:27.040"}}}}
+    )
+
+    def remove():
+        coord._on_push_lap_race_control(
+            {
+                "Messages": [
+                    {
+                        "Message": "CAR 10 (GAS) TIME 1:27.040 DELETED - TRACK LIMITS AT TURN 10 LAP 5 15:10:17"
+                    }
+                ]
+            }
+        )
+
+    if when == "early":
+        remove()
+    _merge_sector(coord, "10", 0, {"Value": "30.052"}, NumberOfLaps=8)
+    _merge_sector(coord, "10", 1, {"Value": "17.651", "PersonalFastest": False})
+    _merge_sector(
+        coord,
+        "10",
+        2,
+        {"Value": "37.738"},
+        NumberOfLaps=9,
+        LastLapTime={"Value": "1:25.441", "PersonalFastest": False},
+    )
+    if when != "early":
+        assert _driver_attributes(hass, coord, "10")["best_sector_2"] == 17.647
+        if when == "replay":
+            coord._sector_bests.restore(coord._sector_bests.snapshot())
+        remove()
+    _assert_best(_driver_attributes(hass, coord, "10"), 1, 17.651, 9, None)
+    coord._on_push_lap_race_control(
+        {"Messages": [{"Message": "CAR 10 (GAS) TIME 1:27.040 WILL BE REINSTATED"}]}
+    )
+    _assert_best(_driver_attributes(hass, coord, "10"), 1, 17.647, 5, None)
+    await coord.async_close()
+
+
+@pytest.mark.parametrize("seek", [True, False])
+async def test_flag_mid_lap_keeps_proof_but_cannot_promote_an_old_sector(hass, seek):
+    """Monaco FP1. The faster replacement S1 was set before the yellow."""
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord, "23", 0, {"Value": "20.096", "PersonalFastest": True}, NumberOfLaps=24
+    )
+    _merge_sector(
+        coord, "23", 0, {"Value": "19.947", "PersonalFastest": True}, NumberOfLaps=28
+    )
+    coord._merge_timingdata(
+        {"Lines": {"23": {"NumberOfLaps": 29, "LastLapTime": {"Value": "1:24.872"}}}}
+    )
+    coord._on_push_lap_race_control(
+        {
+            "Messages": [
+                {
+                    "Message": "CAR 23 (ALB) TIME 1:24.872 DELETED - TRACK LIMITS AT TURN 10 LAP 29 14:23:44"
+                }
+            ]
+        }
+    )
+    _merge_sector(
+        coord, "23", 0, {"Value": "20.076", "PersonalFastest": False}, NumberOfLaps=29
+    )
+    _merge_sector(coord, "23", 1, {"Value": "47.524"})
+    coord._on_trackstatus({"Status": "2"})
+    if seek:
+        coord._sector_bests.restore(coord._sector_bests.snapshot())
+    _merge_sector(coord, "23", 0, {"PersonalFastest": True})
+    assert _driver_attributes(hass, coord, "23")["best_sector_1"] == 20.096
+    _merge_sector(
+        coord,
+        "23",
+        2,
+        {"Value": "22.867"},
+        NumberOfLaps=30,
+        LastLapTime={"Value": "1:30.467"},
+    )
+    driver = _driver_attributes(hass, coord, "23")
+    _assert_best(driver, 0, 20.076, 30, None)
+    assert driver["sector_1"] is None
+    await coord.async_close()
