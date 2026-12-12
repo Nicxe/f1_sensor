@@ -3,11 +3,13 @@
 import asyncio
 from collections import Counter, defaultdict
 from pathlib import Path
+import re
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from .archive import records, sessions as session_folders
+from .sectors import SectorEvidence, sector_check
 
 
 def _qualifying_rows(engine, model, info):
@@ -54,6 +56,7 @@ def _read(folder, stream):
             '"BestLapTime"',
             '"LastLapTime"',
             '"Stopped"',
+            '"Deleted"',
             '"Status":2048',
         )
         if stream == "TimingData"
@@ -140,15 +143,16 @@ def _load(folder, streams, quali):
     if first is None:
         return None, None, None, None, ["SessionInfo"]
     info = first[3]
-    control = []
-    if quali:
-        for _, _, line_num, payload in _read(folder, "RaceControlMessages"):
-            for _, msg in _pairs(payload.get("Messages")):
-                if "DELETED" in str(msg.get("Message")):
-                    control.append((line_num, msg.get("Message")))
     frames = sorted(
         (frame for s in streams for frame in _read(folder, s)), key=lambda v: v[0]
     )
+    control = [
+        (line, msg["Message"])
+        for _, name, line, payload in frames
+        if quali and name == "RaceControlMessages"
+        for _, msg in _pairs(payload.get("Messages"))
+        if "DELETED" in str(msg.get("Message"))
+    ]
     return info, control, frames, _stats(folder), None
 
 
@@ -160,6 +164,7 @@ async def _scan(root, folders, engine, hass):
     affected = defaultdict(set)
 
     per_session = {}
+    sector_evidence = []
 
     async def scan_session(folder):
         def issue(key, **data):
@@ -170,7 +175,7 @@ async def _scan(root, folders, engine, hass):
 
         race = folder.name.endswith(("_Race", "_Sprint"))
         quali = folder.name.endswith("_Qualifying")
-        streams = ["TrackStatus", "TimingData", "TimingAppData"]
+        streams = ["TrackStatus", "TimingData", "RaceControlMessages", "TimingAppData"]
         if race:
             streams.extend(["LapCount", "PitStopSeries"])
         info, control, frames, stats, missing = await asyncio.to_thread(
@@ -194,7 +199,7 @@ async def _scan(root, folders, engine, hass):
         model._publish_push_laps = _noop
         pit._maybe_update_pit_delta = _noop
         try:
-            _inspect(
+            proofs = _inspect(
                 model,
                 pit,
                 engine,
@@ -207,6 +212,10 @@ async def _scan(root, folders, engine, hass):
                 counts,
                 issue,
             )
+            if proofs:
+                sector_evidence.append(
+                    {"session": str(folder.relative_to(root)), "sectors": proofs}
+                )
         finally:
             await model.async_close()
             await pit.async_close()
@@ -222,12 +231,13 @@ async def _scan(root, folders, engine, hass):
             "deviations": dict(anomalies - prior),
         }
     return {
-        "scope": "Offline coordinator reductions and driver projections on timed, relevant deltas. Equal timestamps use TrackStatus, TimingData, TimingAppData, LapCount, PitStopSeries order. Isolated Home Assistant with no network. No entity setup, publication, live transport, rendering, pit deltas, tyre statistics, push laps or minisectors.",
+        "scope": "Offline coordinator reductions and driver projections on timed, relevant deltas. Equal timestamps use TrackStatus, TimingData, RaceControlMessages, TimingAppData, LapCount, PitStopSeries order. Isolated Home Assistant with no network. No entity setup, publication, live transport, rendering, pit deltas, tyre statistics, push laps or minisectors.",
         "counts": dict(counts),
         "deviations": dict(anomalies),
         "affected_sessions": {k: len(v) for k, v in affected.items()},
         "examples": dict(samples),
         "per_session": per_session,
+        "sector_evidence": sector_evidence,
         "interpretation": "TimingStats and stop-count differences are leads, not verdicts. Excluded track status windows, corrections, absent data and different source semantics can explain a discrepancy.",
     }
 
@@ -249,7 +259,8 @@ def _inspect(
     lap = None
     active_bests = {}
     stale = {}
-    sector_source = {}
+    evidence = defaultdict(SectorEvidence)
+    proofs = []
     split_flags = {}
 
     def finish_segment(part):
@@ -327,6 +338,19 @@ def _inspect(
                             counts["identical_repeated_pit_events"] += 1
                         pit_ref[d].setdefault(key, {}).update(event["PitStop"])
             continue
+        if s == "RaceControlMessages":
+            for _, item in _pairs(p.get("Messages")):
+                message = str(item.get("Message", "")).upper()
+                if not quali and (
+                    match := re.match(
+                        r"CAR (\d+) (?:\([A-Z]+\) )?(?:LAP(?: \d+)?|TIME \d+:\d{2}\.\d{3}) "
+                        r"(?:WILL BE )?(?:DELETED|REINSTATED)\b",
+                        message,
+                    )
+                ):
+                    evidence[match[1]].notice(message, lineno)
+            model._on_push_lap_race_control(p)
+            continue
         if s == "TrackStatus":
             track = str(p.get("Status", "1"))
             if track != "1":
@@ -339,6 +363,9 @@ def _inspect(
                 if previous != p["SessionPart"]:
                     finish_segment(previous)
                     split_flags.clear()
+            if not quali:
+                for driver, raw in p.get("Lines", {}).items():
+                    evidence[driver].timing(raw, lineno, track)
             model._merge_timingdata(p)
         elif s == "TimingAppData":
             model._merge_timingapp(p)
@@ -376,8 +403,6 @@ def _inspect(
                     state["pit"] = line["InPit"]
                 for idx, sector in _pairs(line.get("Sectors")):
                     value = sector.get("Value")
-                    if value:
-                        sector_source[d, idx, value] = (track, lineno)
                     if (
                         sector.get("Stopped")
                         or sector.get("Status") == 2048
@@ -512,21 +537,23 @@ def _inspect(
                 if value:
                     counts["best_sector_comparisons"] += 1
                     pb = row["sectors"]["personal_best"][idx]
-                    if value != pb.get("value"):
-                        status, source_line = sector_source.get(
-                            (d, idx, value), (None, None)
-                        )
-                        counts[f"sector_disagreement_track_{status}"] += 1
-                        issue(
-                            "sector_vs_stats",
+                    reported = pb.get("value")
+                    problem, proof = sector_check(evidence[d], idx, value, reported)
+                    if value != reported or problem:
+                        if value != reported:
+                            counts["sector_stats_differences"] += 1
+                        counts[f"sector_{proof['reason']}"] += 1
+                        record = dict(
                             driver=d,
                             sector=idx + 1,
                             stats=value,
-                            status=status,
-                            line=source_line,
-                            reported=pb.get("value"),
+                            reported=reported,
                             lap=pb.get("lap"),
+                            **proof,
                         )
+                        proofs.append({**record, "finding": problem})
+                        if problem:
+                            issue(problem, **record)
         if not race:
             continue
         actual_stops = pit._by_car.get(d, [])
@@ -579,3 +606,5 @@ def _inspect(
                     counts["bounded_stints"] += 1
                     if first > last:
                         issue("inverted_lap_range", driver=d, stints=a)
+
+    return proofs

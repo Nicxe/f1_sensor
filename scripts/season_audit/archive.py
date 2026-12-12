@@ -1,6 +1,7 @@
 """Read the text dumps directly, independently of the replay decoder."""
 
 from collections import Counter
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -93,3 +94,31 @@ def records(folder, feed, fields=()):
                 )
             except ValueError as exc:
                 raise ValueError(f"{path}:{index}: {exc}") from exc
+
+
+def race_start_ms(folder, scheduled):
+    """Distinguish a previous day's start from the race and later restarts."""
+    starts = [
+        ms
+        for ms, _, _, row in records(folder, "SessionStatus")
+        if row.get("Status") == "Started"
+    ]
+    if not starts:
+        raise ValueError(f"No race start in {folder.name}")
+    if len(starts) == 1:
+        return starts[0]
+    for ms, _, _, data in records(folder, "SessionData"):
+        if ms not in starts:
+            continue
+        rows = data.get("StatusSeries") or []
+        if isinstance(rows, dict):
+            rows = rows.values()
+        if any(
+            row.get("SessionStatus") == "Started"
+            and row.get("Utc")
+            and datetime.fromisoformat(row["Utc"]).astimezone(scheduled.tzinfo).date()
+            == scheduled.date()
+            for row in rows
+        ):
+            return ms
+    raise ValueError(f"No dated race start in {folder.name}")

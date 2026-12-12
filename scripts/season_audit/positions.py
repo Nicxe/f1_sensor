@@ -8,17 +8,6 @@ import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from homeassistant.const import __version__ as ha_version
-from homeassistant.core import HomeAssistant
-
-from custom_components import f1_sensor as f1
-from custom_components.f1_sensor.sensor import (
-    F1ChampionshipPredictionDriversSensor,
-    F1ChampionshipPredictionTeamsSensor,
-    F1DriverPositionsSensor,
-)
-from custom_components.f1_sensor.starting_grid import StartingGridCoordinator
-
 from .archive import records, sessions as session_folders
 
 
@@ -58,8 +47,158 @@ def _read(folder):
     return sorted(events), skipped
 
 
+def _resolve_grid(slots, lines):
+    """Match duplicate claimants to vacant slots without consulting the component."""
+    owners = defaultdict(set)
+    for driver, slot in slots.items():
+        if slot:  # Pit lane starts (zero) can be shared.
+            owners[slot].add(driver)
+    claims = defaultdict(list)
+    for driver, slot in slots.items():
+        line = lines.get(driver)
+        if slot and len(owners[slot]) > 1 and line and line not in owners:
+            claims[line].append(driver)
+    expected = slots.copy()
+    for line, drivers in claims.items():
+        if len(drivers) == 1:
+            driver = drivers[0]
+            owners[slots[driver]].remove(driver)
+            expected[driver] = line
+    for drivers in owners.values():
+        if len(drivers) > 1:
+            for driver in drivers:
+                expected[driver] = None
+    return expected
+
+
+def _number(value):
+    text = str(value).strip()
+    return int(text) if text.isdecimal() else None
+
+
+def _grid_evidence(raw):
+    """Read pre-start lines, explicit corrections and clears in stream order."""
+    slots, lines, sources = {}, {}, {}
+    completed = set()
+    inactive = started = False
+    for _, _, line, key, stamp, msg in raw:
+        if key == "SessionStatus":
+            status = msg.get("Status") or msg.get("Message")
+            started |= msg.get("Started") is True or status in {
+                "Started",
+                "Green",
+                "GreenFlag",
+                "Resumed",
+                "Finished",
+                "Finalised",
+                "Ends",
+            }
+            inactive = status == "Inactive" and not started
+        elif key == "TimingData":
+            for rn, row in msg["Lines"].items():
+                if _number(row.get("NumberOfLaps")):
+                    completed.add(rn)
+        elif key == "TimingAppData":
+            for rn, row in msg["Lines"].items():
+                if inactive and not completed and (slot := _number(row.get("Line"))):
+                    lines[rn] = slot
+                    if rn in slots:
+                        sources[rn] = stamp, line
+                if "GridPos" not in row:
+                    continue
+                if row["GridPos"] is None:
+                    slots.pop(rn, None)
+                elif (pos := _number(row["GridPos"])) is not None:
+                    # After a lap, accept a first or corrective slot but not a
+                    # retransmission that would move an already known starter.
+                    if (
+                        rn in completed
+                        and _resolve_grid(slots, lines).get(rn) is not None
+                    ):
+                        continue
+                    slots[rn] = pos
+                else:
+                    continue
+                sources[rn] = stamp, line
+    return slots, lines, sources
+
+
+def _check_grid(raw, output, modular, live_grid, stats, deviation):
+    """Compare final sensor and card data with the reconstructed starting order."""
+    slots, lines, sources = _grid_evidence(raw)
+    expected = _resolve_grid(slots, lines)
+    stamp, line = max(sources.values(), key=lambda item: item[1], default=(None, None))
+    source = {"stream": "TimingAppData", "time": stamp, "line": line}
+    unresolved = None in expected.values()
+    corrected = sum(
+        pos is not None and pos != slots[rn] for rn, pos in expected.items()
+    )
+    if corrected or unresolved:
+        stats["duplicate_grid_source_sessions"] += 1
+        stats[
+            "unresolved_duplicate_grid_sessions"
+            if unresolved
+            else "resolved_duplicate_grid_sessions"
+        ] += 1
+        stats["corrected_grid_entries"] += corrected
+    if unresolved:
+        if modular:
+            deviation("ambiguous_modular_grid_not_withheld", **source)
+        if live_grid:
+            deviation("ambiguous_confirmed_grid_not_withheld", **source)
+    elif slots:
+        stats["explicit_modular_grid_sessions"] += 1
+        if (
+            not modular
+            or {p["racing_number"]: p["grid_position"] for p in modular["grid"]}
+            != expected
+        ):
+            deviation("modular_grid_reference_mismatch", **source)
+    else:
+        deviation("missing_grid_source", **source)
+    stats["grid_entries"] += len(slots)
+    for rn, (stamp, line) in sources.items():
+        pos = expected.get(rn)
+        actual = output.get(rn, {}).get("grid_position")
+        evidence = {
+            "driver": rn,
+            "time": stamp,
+            "line": line,
+            "stream": "TimingAppData",
+            "feed": slots.get(rn),
+            "prestart_Line": lines.get(rn),
+            "expected": pos,
+        }
+        if str(actual) != str(pos):
+            deviation("sensor_vs_explicit_grid", **evidence, sensor=actual)
+        if rn in live_grid:
+            stats["confirmed_grid_entries"] += 1
+            if str(actual) != str(live_grid[rn]):
+                deviation(
+                    "driver_position_vs_confirmed_grid",
+                    **evidence,
+                    sensor=actual,
+                    confirmed=live_grid[rn],
+                )
+        if not unresolved and live_grid.get(rn) != pos:
+            deviation(
+                "confirmed_vs_unambiguous_grid", **evidence, confirmed=live_grid.get(rn)
+            )
+
+
 def audit(root: Path, component: Path) -> dict:
     """Run in the project CI Python in an isolated process, outside an event loop."""
+    from homeassistant.const import __version__ as ha_version
+    from homeassistant.core import HomeAssistant
+
+    from custom_components import f1_sensor as f1
+    from custom_components.f1_sensor.sensor import (
+        F1ChampionshipPredictionDriversSensor,
+        F1ChampionshipPredictionTeamsSensor,
+        F1DriverPositionsSensor,
+    )
+    from custom_components.f1_sensor.starting_grid import StartingGridCoordinator
+
     component = Path(component).resolve()
     if Path(f1.__file__).resolve().parent != component:
         raise RuntimeError(
@@ -128,11 +267,8 @@ def audit(root: Path, component: Path) -> dict:
         reference = {"Drivers": {}, "Teams": {}}
         previous = {}
         roster = {}
-        gridraw = {}
         live_grid = {}
         last_pos = {}
-        before_start = {}
-        first_grid_time = {}
         final = False
         last_pos_source = {}
         base = datetime(int(label[:4]), 1, 1, tzinfo=UTC)
@@ -154,12 +290,6 @@ def audit(root: Path, component: Path) -> dict:
                 grid._on_driver_list(msg)
                 championship._on_driverlist(msg)
             elif key == "TimingAppData":
-                for rn, row in msg["Lines"].items():
-                    if str(row.get("GridPos", "")).isdigit():
-                        gridraw[rn] = int(row["GridPos"])
-                        first_grid_time.setdefault(rn, [stamp, line])
-                    if grid._current_status == "Inactive" and "Line" in row:
-                        before_start[rn] = row["Line"]
                 grid._on_timing_app_data(msg)
                 drivers._on_timingapp(msg)
                 if grid.data and grid.data.get("status") == "confirmed":
@@ -167,7 +297,10 @@ def audit(root: Path, component: Path) -> dict:
                         v["racing_number"]: v["grid_position"]
                         for v in grid.data["grid"]
                     }
+                elif grid.data and grid.data.get("status") == "unavailable":
+                    live_grid = {}
             elif key == "TimingData":
+                grid._on_timing_data(msg)
                 drivers._on_timingdata(msg)
                 if final:
                     continue
@@ -291,6 +424,7 @@ def audit(root: Path, component: Path) -> dict:
                             first_difference=changed[0],
                         )
                     previous[group] = state, stamp, line
+        output = {}
         if drivers.data:
             positions._update_from_coordinator(initial=True)
             output = {
@@ -309,53 +443,8 @@ def audit(root: Path, component: Path) -> dict:
                         expected=pos,
                         actual=actual,
                     )
-            modular = drivers.modular_starting_grid_reference
-            positive = [p for p in gridraw.values() if p > 0]
-            collision = len(positive) != len(set(positive))
-            if collision:
-                stats["duplicate_grid_source_sessions"] += 1
-                if modular:
-                    deviation("ambiguous_modular_grid_not_withheld")
-            elif gridraw:
-                stats["explicit_modular_grid_sessions"] += 1
-                if (
-                    not modular
-                    or {p["racing_number"]: p["grid_position"] for p in modular["grid"]}
-                    != gridraw
-                ):
-                    deviation("modular_grid_reference_mismatch")
-            for rn, explicit in gridraw.items():
-                stats["grid_entries"] += 1
-                stamp, line = first_grid_time[rn]
-                key = "TimingAppData"
-                driver_position = output.get(rn, {}).get("grid_position")
-                if str(driver_position) != str(explicit):
-                    deviation(
-                        "sensor_vs_explicit_grid",
-                        driver=rn,
-                        sensor=driver_position,
-                        feed=explicit,
-                    )
-                if rn in live_grid and str(driver_position) != str(live_grid[rn]):
-                    deviation(
-                        "driver_position_vs_confirmed_grid",
-                        driver=rn,
-                        sensor=driver_position,
-                        confirmed=live_grid[rn],
-                        raw_GridPos=explicit,
-                        prestart_Line=before_start.get(rn),
-                    )
-                if not collision and live_grid.get(rn) != explicit:
-                    deviation(
-                        "confirmed_vs_unambiguous_grid",
-                        driver=rn,
-                        confirmed=live_grid.get(rn),
-                        explicit=explicit,
-                    )
-                if rn in live_grid:
-                    stats["confirmed_grid_entries"] += 1
-            if not gridraw:
-                deviation("missing_grid_source")
+        modular = drivers.modular_starting_grid_reference
+        _check_grid(raw, output, modular, live_grid, stats, deviation)
         await drivers.async_close()
         await championship.async_close()
         await grid.async_close()
@@ -374,5 +463,5 @@ def audit(root: Path, component: Path) -> dict:
         "affected_sessions": {k: len(v) for k, v in affected.items()},
         "examples": dict(cases),
         "per_session": per_session,
-        "scope": "Race and sprint archive. Ordered callbacks with SessionInfo, SessionStatus, DriverList, TimingAppData (Line/GridPos), TimingData (Position/NumberOfLaps), ChampionshipPrediction. Grid is last confirmed before clearing. Predictions compare cumulative position/points, sensor projections and isolated Home Assistant state machine writes on nonempty group patches. An aligned source clock models possible suppressed notifications. A previous State changing after publication does not depend on clock alignment. No network, full entity setup, WebSocket, dashboard or live delivery.",
+        "scope": "Race and sprint archive. Ordered callbacks with SessionInfo, SessionStatus, DriverList, TimingAppData (Line/GridPos), TimingData (Position/NumberOfLaps), ChampionshipPrediction. Grid is compared before session teardown. Only uncontested pre-start lines can correct a duplicate GridPos. Predictions compare cumulative position/points, sensor projections and isolated Home Assistant state machine writes on nonempty group patches. An aligned source clock models possible suppressed notifications. A previous State changing after publication does not depend on clock alignment. No network, full entity setup, WebSocket, dashboard or live delivery.",
     }

@@ -17,6 +17,23 @@ Read `test-results/season-audit-2026.json` before the next run replaces it. Chec
 
 For a change, isolate the first wrong output, check the same input on a second weekend and put a small regression test in the normal suite. Before beta and stable, repeat the archive check on the candidate and compare with the last published version. After a race weekend, inventory the new recordings and add its race. Keep the full archive out of PR jobs. Record confirmed causes, dismissed signals, run time and defects reported after publication.
 
+## Cross-checks after the first audit
+
+Use the same runner files on both revisions. The recorded revision and dirty flag refer to the checkout being evaluated. When testing an earlier component, export it intact with its test setup and add only the audit scripts. Record the runner revision or patch separately. Run the small controls without an archive with `python3 -m unittest discover -s ci_tests -p 'test_season*.py'`.
+
+For the 2026 follow-up include Britain, Japan and the Netherlands alongside the default Singapore and Abu Dhabi races. The first is a control with a recorded pit stop. Japan exercises a clock correction and the Dutch race includes a red flag.
+
+```sh
+npm run verify:season -- --year 2026 --root "/path/to/2026/import_requests/Streams" \
+  --add-race 2026-07-05_Race --add-race 2026-03-29_Race --add-race 2026-08-23_Race
+```
+
+- **Grids.** Reconstruct the expected slots from the archive before comparing the driver sensor, confirmed grid and modular reference. A unique pre-start line can resolve a duplicated positive slot. An occupied or contested line leaves a conflict open. Multiple pit lane starts can share zero. The Singapore sprint must give Norris P5 and Verstappen P1. A running position after the start cannot resolve an ambiguous grid.
+- **Sectors.** Replay Race Control between TimingData and TimingAppData on tied timestamps. Outside qualifying, inspect `checks.tyres.sector_evidence` for the driver, sector, source row and disposition. Require a unique matching split. Match a deletion to the driver’s own lap and exact sum of three splits, a unique lap duration, or an explicitly numbered lap with pit entry evidence. Respect reinstatements. Keep missing evidence, unsupported replacements and faster complete alternatives visible. Check for retained deleted sectors even when TimingStats agrees. In qualifying, compare the ideal time with a completed lap in the same part separately.
+- **Replay.** Each race uses three isolated Home Assistant entries. The continuous run delivers recorded frames in order with wall-clock waits skipped. It samples at 60, 120 and 748 seconds after the start. When several starts are present, match the first dated race start to the scheduled local day and verify the production index uses the same point. Use the latest recorded heartbeat without adding host processing time. Retain the precise heartbeat and start anchor alongside the displayed clock values. The other two runs seek to 120, then 748, then back to 60 seconds. One client stays subscribed and the other joins after each seek. Compare the same timestamps across runs, including availability, weather attributes, grid slots, best sectors and the three-hour clock anchors. See `checks.replay.sessions` for the actual sensor and card values. An unavailable sensor and a zero count are distinct.
+
+The following evidence describes the **original** run, before these additional checks or subsequent fixes. Do not compare raw difference totals across runner versions.
+
 ## Evidence on 12 December 2026
 
 The primary run on `6c3d10a` used Home Assistant Core 2026.9.0. It took about 72 seconds locally. It covered 23 GP weekends, 57 practices, 23 qualifying sessions, 6 sprint qualifying sessions, 6 sprints and 23 races. The runner reads relevant deltas across all 115 sessions. It uses isolated models, coordinators and state writes. Only the replay sample sets up full configuration entries. Additional focused probes below used selected streams, isolated HA entities or the modular card model.

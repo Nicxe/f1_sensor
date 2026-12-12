@@ -1,6 +1,7 @@
 """Opt-in replay probes executed by the audit in a fresh HA pytest process."""
 
 import asyncio
+from collections import Counter
 from datetime import datetime, timedelta
 from heapq import merge
 import json
@@ -25,7 +26,10 @@ from custom_components.f1_sensor.replay_mode import (
     ReplayState,
 )
 from custom_components.f1_sensor.tests.test_replay_card_seek import subscribe
-from scripts.season_audit.archive import records
+from scripts.season_audit import OBSERVED_ATTRIBUTES, REPLAY_MODES
+from scripts.season_audit.archive import race_start_ms, records
+
+SEEK_SECONDS = (120, 748, 60)
 
 
 def _frames(folder, stream, end):
@@ -41,6 +45,7 @@ def _index(folder, manager, tmp_path):
     offset = info["GmtOffset"]
     if not offset.startswith(("+", "-")):
         offset = "+" + offset
+    scheduled = datetime.fromisoformat(info["StartDate"] + offset)
     session = ReplaySession(
         year=int(folder.name[:4]),
         meeting_key=info["Meeting"]["Key"],
@@ -49,28 +54,54 @@ def _index(folder, manager, tmp_path):
         session_name=info["Name"],
         session_type=info["Type"],
         path=info["Path"],
-        start_utc=datetime.fromisoformat(info["StartDate"] + offset).astimezone(
-            dt_util.UTC
-        ),
+        start_utc=scheduled.astimezone(dt_util.UTC),
         end_utc=None,
     )
-    start = next(
-        ms
-        for ms, _, _, obj in records(folder, "SessionStatus")
-        if obj.get("Status") == "Started"
-    )
+    start = race_start_ms(folder, scheduled)
     streams = [
         _frames(folder, stream, start + 780000)
         for stream in REPLAY_STREAMS
         if stream != "Position.z" and (folder / f"{stream}.txt").is_file()
     ]
     frames = tmp_path / "frames.jsonl"
+    stamps = Counter()
     with frames.open("w", encoding="utf-8") as out:
         for frame in merge(*streams, key=lambda row: row["t"]):
             out.write(json.dumps(frame) + "\n")
+            stamps[frame["t"]] += 1
     data = manager._scan_merged_frames_sync(frames, None, session)
     assert data["session_started_at_ms"] == start
-    return manager._index_from_cache(session, data, frames, tmp_path / "index.json")
+    index = manager._index_from_cache(session, data, frames, tmp_path / "index.json")
+    assert index.duration_ms > start + max(SEEK_SECONDS) * 1000, "Replay ends too early"
+    return index, stamps
+
+
+async def _play_until(controller, stamps, target_ms):
+    """Pause the real transport after all frames at the last eligible timestamp."""
+    transport = controller.transport
+    last = max(stamp for stamp in stamps if stamp <= target_ms)
+    if transport.get_playback_position_ms() == last:
+        return
+    remaining = stamps[last]
+    reached = asyncio.Event()
+
+    def observe(state):
+        nonlocal remaining
+        if not state["paused"] and state["position_ms"] == last:
+            remaining -= 1
+            if not remaining:
+                # The transport still delivers this frame before waiting again.
+                transport.pause()
+                reached.set()
+
+    remove = transport.add_listener(observe)
+    try:
+        await controller.async_resume()
+        await asyncio.wait_for(reached.wait(), timeout=120)
+        await controller.async_pause()
+        assert transport.get_playback_position_ms() == last
+    finally:
+        remove()
 
 
 def _compare(hass, entry, messages):
@@ -88,18 +119,34 @@ def _compare(hass, entry, messages):
             "card": str(payload.get("state")),
             "sensor": sensor.state if sensor else None,
         }
-        if key == "track_weather" and sensor:
-            for field in ("air_temperature", "track_temperature"):
-                rows[key][field] = [
-                    sensor.attributes.get(field),
-                    payload.get("attributes", {}).get(field),
-                ]
+        attributes = (
+            sensor.attributes if sensor else {},
+            payload.get("attributes") or {},
+        )
+        for field in OBSERVED_ATTRIBUTES.get(key, ()):
+            rows[key][field] = [attrs.get(field) for attrs in attributes]
+        if key == "driver_positions":
+            grids, sectors = [], []
+            for attrs in attributes:
+                drivers = attrs.get("drivers") or []
+                grids.append(
+                    {str(d["racing_number"]): d.get("grid_position") for d in drivers}
+                )
+                sectors.append(
+                    {
+                        str(d["racing_number"]): [
+                            d.get(f"best_sector_{n}") for n in (1, 2, 3)
+                        ]
+                        for d in drivers
+                    }
+                )
+            rows[key].update(grid_position=grids, best_sectors=sectors)
     return rows
 
 
-@pytest.mark.parametrize("connected", [False, True])
+@pytest.mark.parametrize("mode", REPLAY_MODES)
 async def test_archive_replay(
-    hass, enable_custom_integrations, aioclient_mock, monkeypatch, tmp_path, connected
+    hass, enable_custom_integrations, aioclient_mock, monkeypatch, tmp_path, mode
 ):
     """Use separate config entries so early subscribers cannot prime late probes."""
     folder = Path(os.environ["F1_AUDIT_RACE"])
@@ -129,26 +176,60 @@ async def test_archive_replay(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     controller = hass.data[DOMAIN][entry.entry_id]["replay_controller"]
-    manager = controller.session_manager
-    manager._loaded_index = await hass.async_add_executor_job(
-        _index, folder, manager, tmp_path
+    # A busy test host must not advance the replay clock between a recorded
+    # heartbeat and the pause. Keep the actual start, reset and freeze logic.
+    clock = hass.data[DOMAIN][entry.entry_id]["session_clock_coordinator"]
+    read_time = clock._replay_now_utc
+    monkeypatch.setattr(
+        clock, "_replay_now_utc", lambda: clock._last_heartbeat_utc or read_time()
     )
-    manager._state = ReplayState.READY
+    manager = controller.session_manager
     result = {}
     stop = None
     try:
+        index, stamps = await hass.async_add_executor_job(
+            _index, folder, manager, tmp_path
+        )
+        manager._loaded_index = index
+        manager._state = ReplayState.READY
         await controller.async_play()
         await controller.async_pause()
-        if connected:
+        assert (
+            controller.transport.get_playback_start_offset_ms()
+            == index.session_started_at_ms
+        )
+        if mode != "late":
             messages, stop = subscribe(hass, entry, keys)
-        for seconds in (120, 748, 60):
-            await controller.async_seek_to_position(seconds)
-            if not connected:
+        targets = SEEK_SECONDS
+        if mode == "continuous":
+            # Skip wall-clock delays only. Keep the replay reader, bus and listeners.
+            monkeypatch.setattr(
+                controller.transport,
+                "_get_elapsed_playback_time",
+                lambda: index.duration_ms / 1000,
+            )
+            targets = sorted(SEEK_SECONDS)
+        for seconds in targets:
+            if mode == "continuous":
+                await _play_until(
+                    controller, stamps, index.session_started_at_ms + seconds * 1000
+                )
+            else:
+                await controller.async_seek_to_position(seconds)
+            if mode == "late":
                 messages, stop = subscribe(hass, entry, keys)
             async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
             await asyncio.sleep(0)
             result[seconds] = _compare(hass, entry, messages)
-            if not connected:
+            # Public times are truncated to seconds. Retain the full timestamps
+            # to distinguish an incorrect race start from a rounding boundary.
+            limit = result[seconds]["race_time_to_three_hour_limit"]
+            for field, stamp in (
+                ("heartbeat", clock._last_heartbeat_utc),
+                ("start_anchor", clock._race_start_utc),
+            ):
+                limit[field] = stamp.isoformat() if stamp else None
+            if mode == "late":
                 stop()
                 stop = None
     finally:
@@ -156,7 +237,5 @@ async def test_archive_replay(
             stop()
         await controller.async_stop()
         assert await hass.config_entries.async_unload(entry.entry_id)
-    path = Path(os.environ["F1_AUDIT_OUTPUT"]) / (
-        "connected.json" if connected else "late.json"
-    )
+    path = Path(os.environ["F1_AUDIT_OUTPUT"]) / f"{mode}.json"
     await hass.async_add_executor_job(path.write_text, json.dumps(result))

@@ -10,6 +10,7 @@ import sys
 import tempfile
 from time import monotonic
 
+from . import OBSERVED_ATTRIBUTES, REPLAY_MODES
 from .archive import inventory, sessions
 
 REPO = Path(__file__).resolve().parents[2]
@@ -30,35 +31,51 @@ def _replay(folder):
         )
         return {
             key: json.loads((Path(output) / f"{key}.json").read_text())
-            for key in ("connected", "late")
+            for key in REPLAY_MODES
         }
 
 
 def compare_replay(data):
-    """Report unequal availability separately from a missing projection."""
+    """Check each subscription against HA, then compare the same point across paths."""
     issues = Counter()
     compared = Counter()
-    for seconds, before in data["connected"].items():
-        after = data["late"][seconds]
-        for key, row in before.items():
-            late = after[key]
-            usable = []
-            for mode, value in (("connected", row), ("late", late)):
-                if value["sensor"] in {None, "unknown", "unavailable"}:
+    fields = {
+        **OBSERVED_ATTRIBUTES,
+        "driver_positions": ("grid_position", "best_sectors"),
+    }
+    connected = data["connected"]
+    for mode in REPLAY_MODES:
+        if data[mode].keys() != connected.keys():
+            raise ValueError(f"Different replay checkpoints for {mode}")
+    for seconds, products in connected.items():
+        snapshots = {mode: data[mode][seconds] for mode in REPLAY_MODES}
+        if any(rows.keys() != products.keys() for rows in snapshots.values()):
+            raise ValueError(f"Different replay products at {seconds}s")
+        for key in products:
+            sensors = {}
+            for mode, rows in snapshots.items():
+                row = rows[key]
+                if row["sensor"] in {None, "unknown", "unavailable"}:
                     continue
-                usable.append(mode)
                 compared[mode] += 1
-                if value["status"] != "ready" or value["card"] != value["sensor"]:
+                sensors[mode] = {key: row["sensor"]}
+                if row["status"] != "ready" or row["card"] != row["sensor"]:
                     issues[f"{mode}_vs_sensor.{key}"] += 1
-                elif key == "track_weather":
-                    for field in ("air_temperature", "track_temperature"):
-                        sensor, card = value[field]
-                        if sensor != card:
-                            issues[f"{mode}_vs_sensor.{field}"] += 1
-            if len(usable) == 1:
-                issues[f"availability_changed.{key}"] += 1
-            elif len(usable) == 2 and row["sensor"] != late["sensor"]:
-                issues[f"sensor_changed_between_runs.{key}"] += 1
+                for field in fields.get(key, ()):
+                    sensor, card = row[field]
+                    sensors[mode][field] = sensor
+                    if row["status"] == "ready" and sensor != card:
+                        issues[f"{mode}_vs_sensor.{field}"] += 1
+            for mode, availability, mismatch in (
+                ("late", "availability_changed", "sensor_changed_between_runs"),
+                ("continuous", "continuous_vs_seek_availability", "continuous_vs_seek"),
+            ):
+                if ("connected" in sensors) != (mode in sensors):
+                    issues[f"{availability}.{key}"] += 1
+                elif mode in sensors:
+                    for field, value in sensors[mode].items():
+                        if value != sensors["connected"][field]:
+                            issues[f"{mismatch}.{field}"] += 1
     if not compared:
         raise ValueError("No comparable replay sensor values")
     return issues, compared
