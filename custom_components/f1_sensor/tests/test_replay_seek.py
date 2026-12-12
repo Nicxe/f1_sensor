@@ -685,7 +685,7 @@ async def test_replay_absolute_forward_seek_uses_state_checkpoint(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cache_version", [11, 15, 16, 17, 19])
+@pytest.mark.parametrize("cache_version", [11, 15, 16, 17, 19, 21])
 async def test_replay_cached_index_upgrades_seek_checkpoints(
     hass, tmp_path: Path, cache_version: int
 ) -> None:
@@ -709,6 +709,8 @@ async def test_replay_cached_index_upgrades_seek_checkpoints(
         session_dir,
         [
             (0, "SessionInfo", {"Type": "Race", "Name": "Race"}),
+            (1000, "DriverList", {"4": {"Line": 8}}),
+            (2000, "TimingAppData", {"Lines": {"4": {"GridPos": "4"}}}),
             (
                 10_000,
                 "TimingData",
@@ -742,7 +744,7 @@ async def test_replay_cached_index_upgrades_seek_checkpoints(
                     "status": "missing",
                     "session_id": session.unique_id,
                 },
-                "total_frames": 4,
+                "total_frames": 6,
                 "duration_ms": 30_000,
                 "session_started_at_ms": 0,
                 "initial_state": {"SessionInfo": {"Type": "Race", "Name": "Race"}},
@@ -760,6 +762,7 @@ async def test_replay_cached_index_upgrades_seek_checkpoints(
     assert upgraded["cache_version"] == CACHE_VERSION
     assert upgraded["seek_checkpoints"][0]["state"]["TrackStatus"] == {"Status": "1"}
     history = upgraded["seek_checkpoints"][0]["state"]["LapHistory"]["4"]
+    assert history["grid_position"] == "4"
     assert history["laps"] == {"2": "1:30.000", "3": "1:30.000"}
     assert history["lap_metadata"] == {
         "2": {"association": "confirmed", "reason": None},

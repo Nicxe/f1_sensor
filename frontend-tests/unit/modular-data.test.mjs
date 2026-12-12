@@ -178,6 +178,39 @@ test('qualifying times cannot leak into race rows and theoretical laps require c
   assert.equal(rows[0].theoretical_lap, null); assert.equal(rows[0].qualifying_gap, null);
 });
 
+test('theoretical laps use only the current qualifying part as the validity check', () => {
+  // China Q2, Norris. The first sector on the old projection missed his improvement under yellow.
+  const driver = { racing_number: '1', q1_time: '1:32.800', q2_time: '1:32.910',
+    best_lap_time: '1:32.800', best_lap_time_source: 'official',
+    best_sector_1: 24.308, best_sector_2: 27.900, best_sector_3: 40.789,
+    best_sector_1_session_part: 2, best_sector_2_session_part: 2, best_sector_3_session_part: 2 };
+  const hass = { states: { 'sensor.positions': state({ current_qualifying_part: 2, drivers: [driver] }) } };
+  const row = name => timingRows(hass, entry, { key: 'q2', name }, new SectorStore(), timingModule()).rows[0];
+  assert.equal(row('Qualifying').theoretical_lap, null);
+  assert.equal(row('Sprint Qualifying').theoretical_lap, null);
+  assert.equal(row('Qualifying').best_sector_1.time, 24.308);
+  driver.best_sector_1 = 24.209;
+  assert.equal(Math.round(row('Qualifying').theoretical_lap * 1000), 92898);
+  driver.q2_time = null;
+  assert.equal(Math.round(row('Sprint Qualifying').theoretical_lap * 1000), 92898);
+});
+
+test('a slower theoretical lap is withheld against an official best at millisecond precision', () => {
+  // Hungary FP1, Bortoleto. The official lap was updated before the last personal best sector.
+  const driver = { racing_number: '5', best_lap_time: '1:20.360', best_lap_time_source: 'official',
+    best_sector_1: 28.104, best_sector_2: 29.150, best_sector_3: 23.342 };
+  const hass = { states: { 'sensor.positions': state({ drivers: [driver] }) } };
+  const read = name => timingRows(hass, entry, { key: 'session', name }, new SectorStore(), timingModule()).rows[0].theoretical_lap;
+  assert.equal(read('Practice 1'), null);
+  assert.equal(read('Race'), null);
+  driver.best_sector_3 = 23.106;
+  assert.equal(Math.round(read('Practice 1') * 1000), 80360);
+  driver.best_sector_3 = 23.107;
+  assert.equal(read('Practice 1'), null);
+  driver.best_lap_time_source = 'observed';
+  assert.equal(Math.round(read('Practice 1') * 1000), 80361);
+});
+
 test('unavailable roster and tyres cannot relabel current timing using retained attributes', async () => {
   const { makeDemo } = await import('../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/demo.js');
   const demo = makeDemo(), target = demo.preview.entries[0];

@@ -534,6 +534,11 @@ export function timingRows(hass, entry, context, sectors, module, focus = {}, mi
     }], [`q${n}_position`, qualifying ? positiveInteger(driver[`q${n}_position`]) : null],
     [`q${n}_gap`, qualifying && qualifyingBest[n] !== null && seconds(driver[`q${n}_time`]) !== null
       ? Math.round((seconds(driver[`q${n}_time`]) - qualifyingBest[n]) * 1000) / 1000 : null]]));
+    // The timing feed can update a valid lap before its best sectors. Compare at the displayed precision.
+    const referenceTime = qualifying ? qualifyingTimes[`q${part}_time`]?.time ?? null : officialBest;
+    const sectorSum = comparable ? bestSectors.reduce((sum, item) => sum + item.time, 0) : null;
+    const theoreticalLap = sectorSum !== null && referenceTime !== null && Math.round(sectorSum * 1000) > Math.round(referenceTime * 1000)
+      ? null : sectorSum;
     return {
       id, driver: person.tla ?? driver.tla ?? id, name: person.full_name ?? person.name ?? driver.full_name ?? driver.name ?? driver.tla ?? id,
       team: person.team ?? driver.team ?? tyre.team ?? null, team_color: person.team_color ?? driver.team_color ?? tyre.team_color ?? null,
@@ -551,7 +556,7 @@ export function timingRows(hass, entry, context, sectors, module, focus = {}, mi
       sector_2_with_minisectors: { time: selectedSectors[1], segments: strips[1] },
       sector_3_with_minisectors: { time: selectedSectors[2], segments: strips[2] },
       best_sector_1: bestSectors[0], best_sector_2: bestSectors[1], best_sector_3: bestSectors[2],
-      theoretical_lap: comparable ? bestSectors.reduce((sum, item) => sum + item.time, 0) : null, ...qualifyingTimes,
+      theoretical_lap: theoreticalLap, ...qualifyingTimes,
       laps: number(driver.completed_laps), history: historyDepth ? laps.slice(-historyDepth).reverse() : [],
       tyre: nonempty(tyre.compound_short ?? tyre.compound), tyre_age: number(tyre.stint_laps),
       status: driver.retired === true ? 'retired' : driver.in_pit === true ? 'in_pit' : driver.pit_out === true ? 'pit_out' : driver.stopped === true ? 'stopped' : nonempty(driver.status),

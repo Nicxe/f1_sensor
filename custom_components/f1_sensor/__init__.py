@@ -219,6 +219,7 @@ from .schedule_laps import (
     scheduled_laps_query_url,
     validate_session_page,
 )
+from .sector_bests import INTERRUPTED, SectorBests
 from .session_rain_risk import SessionRainRiskCoordinator
 from .signalr import (
     AUTH_GATED_LIVE_STREAMS,
@@ -227,7 +228,12 @@ from .signalr import (
     LiveBus,
     build_live_subscribe_streams,
 )
-from .starting_grid import StartingGridCoordinator
+from .starting_grid import (
+    GridStream,
+    StartingGridCoordinator,
+    parse_grid_position,
+    resolve_grid_positions,
+)
 from .storage import async_remove_entry_storage
 from .team_radio_common import resolve_team_radio_source_url
 from .team_radio_media import async_register_team_radio_media_view
@@ -3147,6 +3153,7 @@ async def _async_setup_entry(
             config_entry=entry,
             delay_controller=delay_controller,
             live_state=live_state,
+            starting_grid=starting_grid_coordinator,
         )
         transaction.track(drivers_coordinator)
         await drivers_coordinator.async_config_entry_first_refresh()
@@ -6529,6 +6536,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         config_entry: ConfigEntry | None = None,
         delay_controller: LiveDelayController | None = None,
         live_state: LiveAvailabilityTracker | None = None,
+        starting_grid: StartingGridCoordinator | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -6547,15 +6555,18 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         self._session_unsub: Callable[[], None] | None = None
         self._session_fingerprint: str | None = None
         self._live_session_key: str | None = None
-        # Only the modular card uses this explicit feed reference. Keep it
-        # separate from legacy lap-history positions, which also have fallbacks.
-        self._modular_grid_positions: dict[str, int] = {}
-        self._modular_grid_session_key: str | None = None
+        # Keep explicit evidence separate from lap-history fallbacks. A Line
+        # delta can resolve a duplicate GridPos for a different driver.
+        self._starting_grid = starting_grid
+        self._grid_evidence: dict[str, tuple[int, int | None]] = {}
+        self._grid_positions: dict[str, int | None] = {}
+        self._grid_stream = GridStream()
         _init_delayed_ingest_state(self)
         self._delay = max(0, int(delay_seconds or 0))
         self._replay_mode = False
         entry_id = config_entry.entry_id if config_entry is not None else None
         self._minisectors = MiniSectorStateStore(entry_id=entry_id)
+        self._sector_bests = SectorBests()
         self._push_laps = PushLapTracker()
         self._push_lap_publication_keys: dict[str, tuple] = {}
         if delay_controller is not None:
@@ -6580,6 +6591,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         self._live_state_unsub: Callable[[], None] | None = None
         if live_state is not None:
             self._live_state_unsub = live_state.add_listener(self._handle_live_state)
+
+        if starting_grid is not None:
+            self._unsubs.append(starting_grid.async_add_listener(self._grid_updated))
 
     async def async_close(self, *_):
         for u in list(self._unsubs):
@@ -6652,6 +6666,8 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             self._live_session_key = session_key
             if changed:
                 self._reset_session_state("session_change")
+        if "Status" in payload or "Started" in payload:
+            self._grid_stream.observe_status(payload)
         changed = False
         if "Type" in payload:
             raw_type = payload["Type"]
@@ -6667,7 +6683,8 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
 
     def _reset_session_state(self, reason: str) -> None:
         """Clear previous-session timing without dropping queued current-session frames."""
-        self._clear_modular_grid_reference()
+        self._clear_grid_reference()
+        self._grid_stream = GridStream()
         if self._deliver_handle is not None:
             self._deliver_handle.cancel()
             self._deliver_handle = None
@@ -6676,6 +6693,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             source="replay" if self._replay_mode else "live",
         )
         self._push_laps.reset()
+        self._sector_bests = SectorBests()
         self._state = {
             "drivers": {},
             "lap_history_session_type": None,
@@ -6691,56 +6709,85 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         }
         self.async_set_updated_data(self._state)
 
-    def _clear_modular_grid_reference(self) -> None:
-        self._modular_grid_positions.clear()
-        self._modular_grid_session_key = None
+    def _clear_grid_reference(self) -> None:
+        self._grid_stream.lines.clear()
+        self._grid_stream.cleared.clear()
+        self._grid_evidence.clear()
+        self._grid_positions.clear()
 
     @property
     def modular_starting_grid_reference(self) -> dict[str, Any] | None:
-        """Return confirmed GridPos evidence without altering shared projections."""
-        if (
-            not self._modular_grid_positions
-            or not self._live_session_key
-            or self._modular_grid_session_key != self._live_session_key
-        ):
-            return None
-        positions = [
-            value for value in self._modular_grid_positions.values() if value > 0
-        ]
-        if len(positions) != len(set(positions)):
+        """Share the driver's resolved grid, never an inferred running order."""
+        if not self._grid_positions or None in self._grid_positions.values():
             return None
         return {
             "source": "TimingAppData.GridPos",
-            "session_key": self._modular_grid_session_key,
+            "session_key": self._live_session_key,
             "grid": [
                 {"racing_number": rn, "grid_position": position}
                 for rn, position in sorted(
-                    self._modular_grid_positions.items(),
-                    key=lambda item: (item[1], item[0]),
+                    self._grid_positions.items(), key=lambda item: (item[1], item[0])
                 )
             ],
         }
 
-    def _capture_modular_grid_positions(self, lines: dict) -> None:
-        """Capture only explicit integer GridPos after delayed stream delivery."""
+    def _can_infer_grid(self, rn: str, history: dict) -> bool:
+        """A missing grid may be inferred only until the feed supplies a verdict."""
+        return (
+            history.get("grid_position") is None
+            and rn not in self._grid_evidence
+            and rn not in self._grid_stream.cleared
+        )
+
+    def _grid_updated(self) -> None:
+        """Retry an ambiguous live grid after the existing archive fetch."""
+        if None in self._grid_positions.values() and self._apply_grid():
+            self._schedule_deliver()
+
+    def _apply_grid(self) -> bool:
+        resolved = resolve_grid_positions(self._grid_evidence)
+        if (
+            None in resolved.values()
+            and self._starting_grid is not None
+            and self._live_session_key
+            and self._grid_stream.started
+            and not self._replay_mode
+        ):
+            lines = self._starting_grid.matching_grid_lines(
+                self._live_session_key, self._grid_evidence
+            )
+            if lines:
+                self._grid_stream.lines.update(lines)
+                for rn, line in lines.items():
+                    self._grid_evidence[rn] = (self._grid_evidence[rn][0], line)
+                resolved = resolve_grid_positions(self._grid_evidence)
+        changed = resolved != self._grid_positions
+        for rn in self._grid_stream.cleared:
+            history = self._state["drivers"].get(rn, {}).get("lap_history")
+            if history and history.get("grid_position") is not None:
+                history["grid_position"] = None
+                changed = True
+        self._grid_positions = resolved
+        for rn, position in resolved.items():
+            history = self._state["drivers"][rn]["lap_history"]
+            history["grid_position"] = str(position) if position is not None else None
+        return changed
+
+    def _capture_grid_evidence(self, payload: dict, lines: dict) -> bool:
         if not self._live_session_key:
-            return
-        for rn, app in lines.items():
-            if not isinstance(app, dict) or "GridPos" not in app:
-                continue
-            value = app["GridPos"]
-            position = None
-            if type(value) is int:
-                position = value
-            elif isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
-                with suppress(ValueError):
-                    position = int(value)
-            key = str(rn)
-            if position is None or position < 0:
-                self._modular_grid_positions.pop(key, None)
-            else:
-                self._modular_grid_positions[key] = position
-                self._modular_grid_session_key = self._live_session_key
+            return False
+        saved = payload.get("_f1_pre_start_lines") if self._replay_mode else None
+        if isinstance(saved, dict) and payload.get("_f1_grid_started") is True:
+            self._grid_stream.observe_status({"Started": True})
+        drivers = self._state["drivers"]
+        return self._grid_stream.merge(
+            self._grid_evidence,
+            lines,
+            has_laps=lambda rn: bool(
+                drivers.get(rn, {}).get("lap_history", {}).get("completed_laps")
+            ),
+            saved_lines=saved if isinstance(saved, dict) else None,
+        )
 
     def _publish_push_laps(self, *, update_stream_time: bool = True) -> bool:
         """Update the bounded effort projection alongside existing driver timing."""
@@ -6795,7 +6842,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
     def _on_push_lap_race_control(self, payload: dict) -> None:
         """Apply delayed lap invalidations to active qualifying comparisons."""
         self._push_laps.update("RaceControlMessages", payload)
-        if self._publish_push_laps(update_stream_time=False):
+        changed = False
+        for rn in self._sector_bests.observe("RaceControlMessages", payload):
+            sectors = self._state["drivers"].get(rn, {}).get("sectors")
+            if sectors and self._project_sector_bests(rn, sectors):
+                changed = True
+        if self._publish_push_laps(update_stream_time=False) or changed:
             self._schedule_deliver()
 
     def _merge_driverlist(self, payload: dict) -> bool:
@@ -6891,7 +6943,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                     )
                     lap_history = ident["lap_history"]
                     if (
-                        lap_history.get("grid_position") is None
+                        self._can_infer_grid(rn_key, lap_history)
                         and (lap_history.get("completed_laps") or 0) == 0
                     ):
                         lap_history["grid_position"] = line_pos
@@ -7116,6 +7168,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             self._official_best_lap_reference() if has_best_lap_update else None
         )
         changed = False
+        # A part transition and the first split may arrive in the same frame.
+        if self._sector_bests.set_part(payload.get("SessionPart")):
+            session = self._state.setdefault("session", {})
+            if session.get("part") is not None:
+                for driver in drivers.values():
+                    if sectors := driver.get("sectors"):
+                        self._reset_sector_state(sectors, reset_best=True)
+            session["part"] = self._sector_bests.part
+            changed = True
         position_changed = False
         # 1) Apply incremental updates to stored driver timing
         for rn, td in lines.items():
@@ -7173,7 +7234,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                     position_changed = True
                 if (
                     pos_value
-                    and lap_history.get("grid_position") is None
+                    and self._can_infer_grid(rn, lap_history)
                     and (lap_history.get("completed_laps") or 0) == 0
                 ):
                     lap_history["grid_position"] = pos_value
@@ -7270,10 +7331,14 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 if timing.get("status_code") != status:
                     timing["status_code"] = status
                     changed = True
+            if self._sector_bests.observe_lap(rn, td):
+                changed = self._project_sector_bests(rn, entry["sectors"]) or changed
             sectors_raw = td.get("Sectors")
             if sectors_raw is not None:
                 if self._merge_sectors(rn, entry, sectors_raw):
                     changed = True
+            if self._sector_bests.confirm_replacement(rn, td):
+                changed = self._project_sector_bests(rn, entry["sectors"]) or changed
             # Qualifying segment data: BestLapTimes per segment + KnockedOut flag
             q_state = entry.setdefault(
                 "qualifying",
@@ -7334,21 +7399,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 if timing.get("practice_gap_to_fastest") is not None:
                     timing["practice_gap_to_fastest"] = None
                     changed = True
-        # SessionPart (for Q1/Q2/Q3 detection)
-        with suppress(Exception):
-            part = payload.get("SessionPart")
-            if part is not None:
-                self._state.setdefault("session", {})
-                old_part = self._state["session"].get("part")
-                if old_part != part:
-                    self._state["session"]["part"] = part
-                    changed = True
-                    # New qualifying segment: reset all sector bests for all drivers
-                    if old_part is not None:
-                        for drv_entry in self._state["drivers"].values():
-                            s = drv_entry.get("sectors")
-                            if s:
-                                self._reset_sector_state(s, reset_best=True)
+        snapshot = payload.get("_f1_sector_bests")
+        if self._replay_mode and isinstance(snapshot, dict):
+            # A merged TimingData frame describes only the latest sector values.
+            self._sector_bests.restore(snapshot)
+            for rn, driver in drivers.items():
+                if sectors := driver.get("sectors"):
+                    changed = (
+                        self._project_sector_bests(rn, sectors, restore=True) or changed
+                    )
         if position_changed:
             self._recompute_leader_from_state()
         return self._publish_push_laps() or changed
@@ -7566,6 +7625,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 parsed_pending = None
             if parsed_pending is not None and parsed_pending > 0:
                 return parsed_pending
+        completed_laps = self._driver_completed_laps(entry)
         if idx in (1, 2):
             current_lap = sectors.get("current_lap")
             try:
@@ -7573,101 +7633,49 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             except (TypeError, ValueError):
                 parsed = None
             if parsed is not None and parsed > 0:
+                # Leaving the pits can advance the count without an S1.
+                if idx == 1 and completed_laps is not None:
+                    return max(parsed, completed_laps + 1)
                 return parsed
-        completed_laps = self._driver_completed_laps(entry)
         return completed_laps + 1 if completed_laps is not None else None
 
-    def _merge_sectors(self, rn: str, entry: dict, sectors_raw: object) -> bool:
-        """Merge sector timing data for a driver from a TimingData delta.
-
-        Handles the three sectors (indexed 0-2). When sector 0 (S1) arrives,
-        sectors 1 and 2 from the previous lap are cleared unless they are also
-        updated in the same message. When S3 arrives on its own, S1/S2 are
-        cleared so the card shows the lap-complete transition instead of stale
-        earlier sectors. Updates are skipped during SC/VSC periods; those are
-        cleared when track status transitions into a yellow/SC/VSC state.
-        """
-        _SC_VSC = {"2", "3", "4", "5", "6", "7"}
-        if self._state.get("track_status") in _SC_VSC:
-            return False
-
-        sectors = self._ensure_sector_state(entry)
-        current = sectors["current"]
-        best = sectors["best"]
-        personal_best = sectors["personal_best"]
-
-        # Normalise to list of (idx, sector_dict) — stream sends list or dict delta
-        if isinstance(sectors_raw, list):
-            items: list[tuple[int, object]] = list(enumerate(sectors_raw))
-        elif isinstance(sectors_raw, dict):
-            items = [
-                (int(k), v)
-                for k, v in sectors_raw.items()
-                if str(k).isdigit() and int(k) in (0, 1, 2)
-            ]
-        else:
-            return False
-
-        # Feed flags are deltas too, independent of the displayed lap progress.
-        # Keep their last value and timing candidate even when current S1/S2
-        # are cleared after S3, so late flags cannot revive those sectors.
-        raw = sectors.setdefault("raw", {})
-        updates: dict[int, dict] = {}
-        flag_updates: dict[int, dict] = {}
-        for idx, sd in items:
-            if not isinstance(sd, dict) or idx not in (0, 1, 2):
+    def _project_sector_bests(
+        self, rn: str, sectors: dict, *, restore: bool = False
+    ) -> bool:
+        """Publish only valid records, independently of visible lap progress."""
+        sectors["raw"] = self._sector_bests.raw.get(rn, {})
+        changed = False
+        for idx in range(3):
+            if not restore and idx not in self._sector_bests.records.get(rn, {}):
                 continue
-            stored = raw.setdefault(
-                idx, {"overall_fastest": False, "personal_fastest": False}
+            record = self._sector_bests.best(rn, idx)
+            best = (
+                {
+                    **record,
+                    "personal_fastest": True,
+                    "session_part": self._sector_bests.part,
+                    "source": "personal_best",
+                }
+                if record
+                else self._empty_personal_best_sector()
             )
-            has_flags = False
-            for source_key, target_key in (
-                ("OverallFastest", "overall_fastest"),
-                ("PersonalFastest", "personal_fastest"),
-            ):
-                if source_key in sd:
-                    stored[target_key] = bool(sd[source_key])
-                    has_flags = True
+            if sectors["personal_best"][idx] != best:
+                sectors["personal_best"][idx] = best
+                sectors["best"][idx] = best["time"]
+                changed = True
+        return changed
 
-            # Status is absent in many real/replay messages when a sector is
-            # completed — treat absent Status as "valid" when Value is present.
-            # An explicit reset invalidates the candidate, but its flags still
-            # carry forward to a later Value unless the feed changes them.
-            if sd.get("Stopped") or sd.get("Status") == 2048:
-                stored.pop("candidate", None)
-                continue
-            if "Value" not in sd:
-                candidate = stored.get("candidate")
-                if has_flags and isinstance(candidate, dict):
-                    data = {
-                        **candidate,
-                        "overall_fastest": stored["overall_fastest"],
-                        "personal_fastest": stored["personal_fastest"],
-                    }
-                    stored["candidate"] = data
-                    flag_updates[idx] = data
-                continue
-
-            value_str = (sd.get("Value") or "").strip()
-            time_secs = self._parse_laptime_secs(value_str)
-            if time_secs is None:
-                stored.pop("candidate", None)
-                continue
-            sector_lap = self._current_sector_lap(entry, sectors, idx)
-            data = {
-                "time": time_secs,
-                "value": value_str,
-                "lap": sector_lap,
-                "overall_fastest": stored["overall_fastest"],
-                "personal_fastest": stored["personal_fastest"],
-                "source": "current",
-            }
-            stored["candidate"] = data
-            updates[idx] = data
-
+    def _merge_sectors(self, rn: str, entry: dict, sectors_raw: object) -> bool:
+        """Keep feed-confirmed best splits while hiding interrupted lap progress."""
+        sectors = self._ensure_sector_state(entry)
+        updates, flag_updates = self._sector_bests.merge(
+            rn, sectors_raw, lambda idx: self._current_sector_lap(entry, sectors, idx)
+        )
         if not updates and not flag_updates:
             return False
-
+        if self._state.get("track_status") in INTERRUPTED:
+            return self._project_sector_bests(rn, sectors)
+        current = sectors["current"]
         changed = False
         full_lap_update = set(updates) == {0, 1, 2}
         pending_completed_lap = sectors.get("pending_completed_lap")
@@ -7734,22 +7742,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 sectors["last_completed_sector"] = {"number": idx + 1, **data}
                 changed = True
 
-        for idx, data in (updates | flag_updates).items():
-            if data["personal_fastest"] and (
-                best[idx] is None or data["time"] < best[idx]
-            ):
-                best[idx] = data["time"]
-                session = self._state.get("session")
-                session_part = (
-                    session.get("part") if isinstance(session, dict) else None
-                )
-                personal_best[idx] = {
-                    **data,
-                    "session_part": session_part,
-                    "source": "personal_best",
-                }
-                changed = True
-
+        changed = self._project_sector_bests(rn, sectors) or changed
         state = self._derive_sector_progress_state(sectors)
         if sectors.get("state") != state:
             sectors["state"] = state
@@ -7764,7 +7757,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         into a safety-car or VSC period so that invalid SC-lap sectors are not
         shown on the dashboard. Best sector times are not affected.
         """
-        _SC_VSC = {"2", "3", "4", "5", "6", "7"}
+        self._sector_bests.observe("TrackStatus", payload)
         status = str((payload or {}).get("Status", "1"))
         prev = self._state.get("track_status")
         self._state["track_status"] = status
@@ -7772,7 +7765,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         push_changed = self._publish_push_laps()
 
         # Only clear on transition INTO an SC/VSC period
-        if status in _SC_VSC and prev not in _SC_VSC:
+        if status in INTERRUPTED and prev not in INTERRUPTED:
             self._minisectors.reset("track_status_disruption", new_generation=False)
             for drv_entry in self._state["drivers"].values():
                 s = drv_entry.get("sectors")
@@ -7785,7 +7778,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
     def set_delay(self, seconds: int) -> None:
         new_delay = max(0, int(seconds or 0))
         if new_delay != self._delay:
-            self._clear_modular_grid_reference()
+            self._clear_grid_reference()
             self._state["race_trace_observation"] = pending_observation("delay_changed")
             for driver in self._state.get("drivers", {}).values():
                 history = driver.get("lap_history", {})
@@ -7802,14 +7795,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             return
         replay_mode = _is_replay_delay_reason(reason)
         if replay_mode != self._replay_mode:
-            self._clear_modular_grid_reference()
+            self._grid_stream = GridStream()
+            self._clear_grid_reference()
             self._minisectors.set_source("replay" if replay_mode else "live")
             self._push_laps.reset()
         self._replay_mode = replay_mode
         if self._replay_mode:
             _clear_delayed_ingest_state(self)
         if _is_no_spoiler_live_state(reason):
-            self._clear_modular_grid_reference()
+            self._clear_grid_reference()
             _clear_delayed_ingest_state(self)
             self._minisectors.reset("spoiler_protected")
             self._state["race_trace_observation"] = pending_observation(
@@ -7822,11 +7816,13 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         self._tyre_first_compound_logged = False
         self._tyre_missing_warning_logged = False
         if not is_live:
-            self._clear_modular_grid_reference()
+            self._grid_stream = GridStream()
+            self._clear_grid_reference()
             # Clear consolidated state so a future session window does not briefly
             # show stale driver/timing information before the first live frames.
             _clear_delayed_ingest_state(self)
             self._minisectors.reset("source_unavailable")
+            self._sector_bests = SectorBests()
             self._push_laps.reset()
             with suppress(Exception):
                 self._state = {
@@ -8017,15 +8013,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         lines = (payload or {}).get("Lines", {})
         if not isinstance(lines, dict):
             return False
-        self._capture_modular_grid_positions(lines)
+        grid_changed = self._capture_grid_evidence(payload, lines)
         drivers = self._state["drivers"]
         changed = False
         stints_changed = False
         for rn, app in lines.items():
             if not isinstance(app, dict):
                 continue
-            grid_position = self._parse_stream_int(app.get("GridPos"))
-            has_grid_position = grid_position is not None and grid_position >= 0
+            grid_position = parse_grid_position(app.get("GridPos"))
+            has_grid_position = grid_position is not None
             stints = app.get("Stints")
             stint_items = self._extract_stint_items(stints)
             if not has_grid_position and not stint_items:
@@ -8049,7 +8045,11 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 },
             )
             lap_history = entry["lap_history"]
-            if has_grid_position and (lap_history.get("completed_laps") or 0) == 0:
+            if (
+                has_grid_position
+                and not self._live_session_key
+                and not lap_history.get("completed_laps")
+            ):
                 grid_position_text = str(grid_position)
                 if lap_history.get("grid_position") != grid_position_text:
                     lap_history["grid_position"] = grid_position_text
@@ -8138,6 +8138,8 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                     ):
                         changed = True
 
+        if grid_changed and self._apply_grid():
+            changed = True
         if stints_changed:
             self._recompute_tyre_statistics()
             self._recompute_leader_from_state()
@@ -8290,7 +8292,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         )
 
         # Capture grid position on first lap if not already set
-        if use_lap_num == 1 and lap_history.get("grid_position") is None:
+        if use_lap_num == 1 and self._can_infer_grid(rn, lap_history):
             lap_history["grid_position"] = current_position
 
         if changed:
@@ -8616,12 +8618,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         Only captures once per session (when grid_position is still None).
         """
         drivers = self._state.get("drivers", {})
-        for _rn, entry in drivers.items():
+        for rn, entry in drivers.items():
             lap_history = entry.get("lap_history")
             if not lap_history:
                 continue
             # Only capture if not already set
-            if lap_history.get("grid_position") is None:
+            if self._can_infer_grid(rn, lap_history):
                 current_pos = entry.get("timing", {}).get("position")
                 if current_pos:
                     lap_history["grid_position"] = current_pos
@@ -8645,6 +8647,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         was_terminal = self._session_status_is_terminal(previous)
         self._state["session_status"] = payload
         is_running = self._session_status_is_running(payload)
+        if isinstance(payload, dict):
+            self._grid_stream.observe_status(payload)
+        if self._grid_stream.started:
+            self._grid_updated()
         if is_running and was_terminal:
             self._minisectors.reset("session_change")
         if is_running and not was_running and not self._replay_mode:
@@ -8819,7 +8825,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             lap_history = entry["lap_history"]
             # Set grid_position only if not already set and no laps completed
             if (
-                lap_history.get("grid_position") is None
+                self._can_infer_grid(rn, lap_history)
                 and (lap_history.get("completed_laps") or 0) == 0
             ):
                 lap_history["grid_position"] = grid_pos
