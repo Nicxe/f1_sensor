@@ -53,7 +53,7 @@ Use **Add module** to add content, then select the module to edit it. Select fie
 | --- | --- |
 | Planning | Overview, Schedule and Weather. |
 | Session | [Timing](/cards/timing), [Minisectors](/cards/minisectors), Race Control, [Team Radio (experimental)](/cards/team-radio), Tyres, [Pit stops](/cards/pit-stops) and Incidents. |
-| Results | Results, Teammate duels, Championship, Season progression and Historical archive. |
+| Results | Results, [Teammate duels](/cards/cards-overview#teammate-duels-module), Championship, Season progression and Historical archive. |
 | Analysis | Lap history chart, Session timeline, Strategy analysis, Battles and position changes, and Track map. |
 | Watching later | Replay and Replay telemetry. |
 | Officials | FIA documents. |
@@ -61,6 +61,12 @@ Use **Add module** to add content, then select the module to edit it. Select fie
 Data availability depends on the source and session. Adding a module does not create missing observations, enable integration features or guarantee access to every live stream. See [F1TV access and data coverage](/features/f1tv-auth), [historical results](/features/historical-results) and [weekend analysis](/features/weekend-analysis).
 
 Use the focused module guides below for options, examples, waiting states and data interpretation. Shared card settings have their own [configuration reference](/cards/shared-options).
+
+### Compare teammates
+
+Add **Teammate duels** and open **Module options**. Set **View** to **Comparison** or **Table**. Under **Open with**, choose **Last selected pair** or **Preset driver pair**. For a preset, choose the team and drivers under **Driver pair**.
+
+On the dashboard, select the team name to switch pairs in either view. Your selected fields and view stay the same.
 
 ### Hide session details and explanations
 

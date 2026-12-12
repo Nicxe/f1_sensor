@@ -223,8 +223,8 @@ export const FIELDS = Object.fromEntries([
   ...[['replay_selection', 'Replay selection'], ['replay_transport', 'Playback controls'], ['replay_progress', 'Playback progress']].map(([id, sourceText]) => basic(id, sourceText, 'replay_player', 'selected_session + playback_position_s + playback_total_s', 'replay_control', { modes: ['replay'], identity: ['entry', 'replay_session'], timestamps: { source: 'not_provided', updated_position: 'media_position_updated_at', received: 'not_provided', updated: 'entity.last_updated', displayed: 'snapshot' } })),
   ...[['speed', 'Speed', 'km/h'], ['throttle', 'Throttle', '%'], ['brake', 'Brake signal', null], ['gear', 'Gear', null], ['drs', 'DRS code', null], ['rpm', 'Engine speed', 'rpm'], ['delta_s', 'Estimated time delta', 's']].map(([id, sourceText, unit]) => basic(`telemetry_${id}`, sourceText, 'analysis/telemetry_compare', `series[].samples[].${id}`, 'series', { unit, modes: ['replay'], spoiler: true, capability: 'replay_telemetry', estimated: id === 'delta_s', identity: ['entry', 'replay_session', 'driver', 'lap', 'sample'], timestamps: { source: 'not_provided', position: 'time_s', received: 'request.received_at', displayed: 'snapshot' }, presentations: ['chart', 'table'] })),
   basic('lap_series', 'Recorded lap history', 'driver_positions', 'drivers[].laps', 'series', { modes: ['live', 'replay'], spoiler: true, identity: ['entry', 'session', 'driver', 'lap'], presentations: ['chart', 'table'], timestamps: { source: 'not_provided', position: 'lap_number', received: 'not_provided', updated: 'entity.last_updated', displayed: 'snapshot' } }),
-  basic('duel_score', 'Head-to-head score', 'teammate_duels', 'pairs[].wins + pairs[].counted + pairs[].excluded', 'score', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'], spoiler: true }),
-  basic('duel_rounds', 'Round details', 'teammate_duels', 'teammate_duels/details.results[]', 'table', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers', 'round'], presentations: ['detail'], spoiler: true }),
+  basic('duel_score', 'Head-to-head score', 'teammate_duels', 'pairs[].wins + pairs[].counted + pairs[].excluded', 'score', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'], presentations: ['summary', 'comparison'], spoiler: true }),
+  basic('duel_rounds', 'Round details', 'teammate_duels', 'teammate_duels/details.results[]', 'table', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers', 'round'], presentations: ['detail', 'comparison'], spoiler: true }),
   ...[
     ['duel_gp_stats', 'GP statistics', 'teammate_gp_stats', 'race', 'pairs[].stats'],
     ['duel_qualifying', 'Qualifying', 'teammate_qualifying', 'qualifying', 'pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats'],
@@ -232,7 +232,7 @@ export const FIELDS = Object.fromEntries([
     ['duel_dnf', 'DNF and race status', 'teammate_gp_stats', 'race', 'pairs[].stats.dnf + dns + dsq + unclassified + unknown_status'],
   ].map(([id, title, source, session, path]) => basic(id, title, source, path, 'table', {
     modes: ['results'], sessions: [session], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'],
-    presentations: ['table'], freshness: 'published', spoiler: true,
+    presentations: ['table', 'comparison'], freshness: 'published', spoiler: true,
     timestamps: { source: 'not_provided', received: 'subscription.received_at', updated: 'not_provided', displayed: 'snapshot' },
   })),
   basic('progression', 'Progression', 'selected_points_progression', 'rounds + competitors.*', 'series', { modes: ['standings'], spoiler: true, presentations: ['chart', 'table'], identity: ['entry', 'season', 'round', 'competitor'] }),
@@ -332,6 +332,8 @@ export const MODULES = {
     show_transcription_status: { type: 'boolean', default: true, label: 'Show transcription status' },
   }, ['team_radio', 'driver_list'], { spoiler: true, focus: ['driver', 'team'], experimental: true, defaultFields: ['radio_driver', 'radio_team', 'radio_audio', 'radio_transcript', 'radio_time'] }),
   teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds', 'duel_gp_stats', 'duel_qualifying', 'duel_sprint', 'duel_dnf'], {
+    presentation: { type: 'enum', values: ['comparison', 'table'], default: 'table', label: 'modular.duel_presentation' },
+    start_pair: { type: 'enum', values: ['last', 'preset'], default: 'preset', label: 'modular.duel_start_pair' },
     pair: { type: 'source_choice', default: '', label: 'modular.duel_pair' },
     show_selector: { type: 'boolean', default: true, label: 'modular.duel_show_selector' },
     spoiler_placeholder: { type: 'text', default: '', label: 'Spoiler placeholder' },

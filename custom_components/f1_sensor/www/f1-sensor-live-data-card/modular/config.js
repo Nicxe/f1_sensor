@@ -239,6 +239,10 @@ export function normalizeConfig(input) {
       else if (spec.type === 'list') { strings(item.options[key], optionPath); for (const value of item.options[key]) choice(value, spec.values, optionPath); }
       else text(item.options[key], optionPath);
     }
+    if (item.type === 'teammate_duels') {
+      optionalText(item.options.preference_id, `${path}.options.preference_id`);
+      if (!item.options.show_selector) item.options.start_pair = 'preset';
+    }
     if (item.type === 'timing' && item.options.position_change === 'grid') {
       // Profiles and the former narrow summary provide a position even when
       // saved custom fields omit it. Keep that effective choice and profile.
@@ -364,16 +368,28 @@ export function applyPreset(config, preset) {
   delete result.stacks;
   return normalizeConfig(result);
 }
+// Module IDs repeat across cards. Allocate a separate key only on explicit editor actions.
+export function renewDuelPreference(module) {
+  if (module.type !== 'teammate_duels' || !(module.options?.start_pair === 'last' || module.options?.preference_id)) return;
+  module.options.preference_id = Array.from(crypto.getRandomValues(new Uint32Array(4)), word => word.toString(36)).join('-');
+}
 export function makeModule(type, current = []) {
   if (!MODULES[type]) fail('module', 'unknown module');
   let n = 1; while (current.some(item => item.id === `${type}-${n}`)) n++;
-  return normalizeConfig({ modules: [{ type, id: `${type}-${n}` }] }).modules[0];
+  const module = { type, id: `${type}-${n}` };
+  if (type === 'teammate_duels') {
+    module.options = { presentation: 'comparison', start_pair: 'last' };
+    renewDuelPreference(module);
+  }
+  return normalizeConfig({ modules: [module] }).modules[0];
 }
 export function duplicateModule(config, id) {
   const result = copyConfig(config), index = result.modules.findIndex(item => item.id === id);
   if (index < 0) fail('module', 'not found');
   let next = `${id}-copy`; while (result.modules.some(item => item.id === next)) next += '-copy';
-  result.modules.splice(index + 1, 0, { ...copyConfig(result.modules[index]), id: next });
+  const duplicate = { ...copyConfig(result.modules[index]), id: next };
+  renewDuelPreference(duplicate);
+  result.modules.splice(index + 1, 0, duplicate);
   const stack = result.stacks?.find(stack => stack.modules.includes(id));
   if (stack) stack.modules.splice(stack.modules.indexOf(id) + 1, 0, next);
   return normalizeConfig(result);
