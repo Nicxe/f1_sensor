@@ -14,7 +14,7 @@ import math
 import re
 import time
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from aiohttp import ClientError, ClientResponseError
 from homeassistant.helpers.storage import Store
@@ -41,6 +41,24 @@ _USER_AGENT_PATTERN = re.compile(
     r"^HomeAssistantF1Sensor/[A-Za-z0-9][A-Za-z0-9._+-]* "
     r"HomeAssistant/[A-Za-z0-9][A-Za-z0-9._+-]*$"
 )
+_ARCHIVE_URL_PATTERN = re.compile(
+    rf"{re.escape(JOLPICA_ORIGIN)}/f1/(?:alpha|v1)/"
+    r"(schedules/[0-9]{4}|results/round_[A-Za-z0-9]{1,64}/(?:FP[1-3]|SQ))"
+    r"(?:/|\.json)"
+)
+
+
+def is_matching_archive_url(expected: str, candidate: object) -> bool:
+    """Match the same archived resource on the canonical Jolpica origin."""
+    if not isinstance(candidate, str):
+        return False
+    expected_route = _ARCHIVE_URL_PATTERN.fullmatch(expected)
+    candidate_route = _ARCHIVE_URL_PATTERN.fullmatch(candidate)
+    return (
+        expected_route is not None
+        and candidate_route is not None
+        and expected_route[1] == candidate_route[1]
+    )
 
 
 class JolpicaError(Exception):
@@ -348,6 +366,7 @@ class JolpicaClient:
             raise JolpicaInvalidRequestError("Request timeout must be positive")
         deadline = time.monotonic() + timeout
         retry_number = 0
+        redirected = False
 
         while True:
             await self._async_acquire_slot(deadline)
@@ -363,6 +382,23 @@ class JolpicaClient:
                         headers={"User-Agent": self._user_agent},
                         allow_redirects=False,
                     ) as response:
+                        location = response.headers.get("Location")
+                        if (
+                            response.status in (301, 302)
+                            and not redirected
+                            and not params
+                            and location
+                        ):
+                            try:
+                                destination = urljoin(url, location)
+                            except ValueError:
+                                destination = ""
+                            if destination != url and is_matching_archive_url(
+                                url, destination
+                            ):
+                                url = destination
+                                redirected = True
+                                continue
                         try:
                             response.raise_for_status()
                         except ClientResponseError as err:
