@@ -7,6 +7,9 @@ const { makeDemo } = await load('./demo.js');
 // HA recreates the preview card on config changes; its host keeps editor-only choices.
 // Weak keys release the choice when the native preview is removed. Nothing is saved.
 const previewPreferences = new WeakMap();
+// A copied HA card can contain the same preference and module IDs. Reserve
+// separate slots for identical copies in this view until they disconnect.
+const activeDuelKeys = new Set();
 const { ensureTypography } = await load('./typography.js');
 await load('./viewing-controls.js');
 const season = await load('./season-data.js');
@@ -124,6 +127,7 @@ export class F1SensorCard extends LitElement {
     this.raceTraceAnchors = new Map(); this.raceTraceMarkerWatermark = null;
     this.eventSelection = null; this.eventFocusWatermark = null; this.eventFocusRevisions = new Map();
     this.history = new HistoryResources(() => { this.revision++; });
+    this.duelPreferences = new Map();
     this.telemetry = new HistoryResources(() => { this.revision++; }); this.telemetryRequests = new Map();
     this.viewingRequest = null; this.raceControlRequest = null; this.replayRequests = new Map(); this.teamRadioRequests = new Map(); this.sectors = new SectorStore(); this.choices = new Map(); this.moduleNodes = new Map(); this.cardDataResources = new Map(); this.minisectorResources = new Map(); this.eventState = { data: [], status: 'loading' }; this.analysisState = { data: null, status: 'loading' }; this.mapState = { data: null, status: 'loading' };
   }
@@ -151,7 +155,7 @@ export class F1SensorCard extends LitElement {
     const language = this.hass?.locale?.language ?? this.hass?.language ?? 'en';
     const key = this.previewOptions?.source === 'sample' ? JSON.stringify([this.previewOptions.scene, language, this.config?.f1_entry_id]) : '';
     if (key !== this.sampleKey) {
-      this.stopSources(); this.choices.clear(); this.retainedRoster = null;
+      this.stopSources(); this.clearDuelPreferences(); this.choices.clear(); this.retainedRoster = null;
       this.focus = { driver: this.config?.context.driver, team: this.config?.context.team };
       this.sampleKey = key;
       this.sample = key ? makeDemo(this.previewOptions.scene, language, this.config?.f1_entry_id) : null;
@@ -182,7 +186,7 @@ export class F1SensorCard extends LitElement {
       ${['columns', 'stacks'].includes(this.config.layout) ? html`<p>${this.w('modular.home_assistant_limits_the_preview_width_check_the_full_column_layout_on_your_dashboard')}</p>` : ''}
     </div>`;
   }
-  setConfig(config) { this.cancelActions(); this.choices?.clear(); this.config = normalizeConfig(config); this.syncVisibilityListeners(); }
+  setConfig(config) { this.cancelActions(); this.clearDuelPreferences(); this.choices.clear(); this.config = normalizeConfig(config); this.syncVisibilityListeners(); }
   static getStubConfig() { return normalizeConfig({ modules: [] }); }
   static async getConfigElement() { await load('./editor.js'); return document.createElement('f1-sensor-card-editor'); }
   async getCardSize() {
@@ -263,6 +267,7 @@ export class F1SensorCard extends LitElement {
     this.cancelActions(); this.replayRequests.clear(); this.viewingRequest = null; this.raceControlRequest = null;
     this.media?.removeEventListener('change', this.themeChanged);
     this.clearVisibilityMedia();
+    this.clearDuelPreferences();
     this.stopSources();
   }
   clearVisibilityMedia() {
@@ -361,16 +366,6 @@ export class F1SensorCard extends LitElement {
         if (plan.alpha && !this.frozen) alphaQueries.push({ id: module.id, query: plan.resultQuery });
       }
     }
-    if (entry && !this.frozen && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
-      for (const module of this.config.modules) {
-        if (module.type !== 'teammate_duels' || !usable(module)) continue;
-        const choice = this.choices.get(module.id);
-        if (!choice?.expanded_pair) continue;
-        const effective = { ...module, options: { ...module.options, ...choice } };
-        const { query } = season.teammateDuelModel(this.sourceHass, entry, effective, { expandedPair: choice.expanded_pair });
-        if (query) historyQueries.push(query);
-      }
-    }
     this.pendingHistoryQueries = { historyQueries, alphaQueries };
     const replay = data.replayModel(this.sourceHass, entry);
     const telemetryContext = replay.loaded && entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear' ? JSON.stringify([entry.entry_id, replay.sessionId]) : '';
@@ -435,6 +430,15 @@ export class F1SensorCard extends LitElement {
       for (const { id, query } of alphaQueries) {
         const node = this.moduleNodes.get(id);
         if (node?.isConnected && !node.hidden) historyQueries.push(query);
+      }
+      // Use the rendered pair so hidden tabs, stale snapshots and the prior
+      // selection cannot trigger a round request.
+      if (!this.frozen && this.entry && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
+        for (const module of this.config.modules) {
+          if (!module.enabled || module.type !== 'teammate_duels') continue;
+          const node = this.moduleNodes.get(module.id);
+          if (node?.isConnected && !node.hidden && !node.model?.blocked && node.model?.query) historyQueries.push(node.model.query);
+        }
       }
       this.history.sync(this.sourceHass, historyQueries);
     }
@@ -732,13 +736,47 @@ export class F1SensorCard extends LitElement {
     return JSON.stringify([entry?.entry_id, data.sessionContext(this.sourceHass, entry).key, this.savedSources.viewGeneration,
       entry?.card_data?.session_context?.data?.generation ?? null, entry?.card_data?.current_tyres?.data?.generation ?? null]);
   }
+  clearDuelPreferences() {
+    for (const [id, preference] of this.duelPreferences) {
+      activeDuelKeys.delete(preference.key);
+      this.choices.delete(id);
+    }
+    this.duelPreferences.clear();
+  }
+  duelChoice(module, entry, year) {
+    if (!this.isConnected) return {};
+    const user = this.hass?.user?.id;
+    const preview = Boolean(this.preview || this.modelPreview);
+    const scope = JSON.stringify([user, entry.entry_id, year, ...this.locationParts(), module.options.preference_id || '', module.id, preview]);
+    let preference = this.duelPreferences.get(module.id);
+    if (preference?.scope !== scope) {
+      activeDuelKeys.delete(preference?.key);
+      this.choices.delete(module.id);
+      preference = { scope };
+      if (!preview && user && entry.entry_id && module.options.start_pair === 'last' && module.options.show_selector !== false) {
+        const prefix = 'f1_sensor:teammate_duels:' + scope + ':';
+        let slot = 0;
+        while (activeDuelKeys.has(prefix + slot)) slot++;
+        preference.key = prefix + slot;
+        activeDuelKeys.add(preference.key);
+        try { preference.lastPair = window.localStorage.getItem(preference.key); }
+        catch { /* Storage may be disabled. Keep this card's in-memory choice. */ }
+      }
+      this.duelPreferences.set(module.id, preference);
+    }
+    return { lastPair: preference.lastPair, ...this.choices.get(module.id) };
+  }
+  duelModel(hass, entry, module, retained = false) {
+    return season.teammateDuelModel(hass, entry, module, {
+      preview: Boolean(this.modelPreview), retained, choiceForSeason: year => this.duelChoice(module, entry, year),
+    });
+  }
   guardFrozenTeammateDuels(models) {
     for (const module of this.config.modules) {
       if (module.type !== 'teammate_duels') continue;
       const previous = models.get(module.id);
       if (!previous?.pair) continue;
-      const effective = { ...module, options: { ...module.options, ...this.choices.get(module.id) } };
-      const current = season.teammateDuelModel(this.sourceHass, this.entry, effective, { preview: Boolean(this.modelPreview) });
+      const current = this.duelModel(this.sourceHass, this.entry, module);
       if (!current.snapshot || previous.snapshot !== current.snapshot) {
         models.set(module.id, { title: previous.title, blocked: this.w('modular.duel_snapshot_changed') });
       }
@@ -814,7 +852,7 @@ export class F1SensorCard extends LitElement {
       const rainRisk = currentRainRisk ? data.sessionRainRisk(viewHass, viewEntry, this.config.context.spoilers) : null;
       if (module.fields.length && module.fields.every(id => id === 'session_rain_risk') && !rainRisk) { model.hidden = true; models.set(module.id, model); continue; }
       if (module.type === 'teammate_duels') {
-        Object.assign(model, season.teammateDuelModel(viewHass, viewEntry, effective, { preview: Boolean(this.modelPreview), retained: saved.retained, expandedPair: this.choices.get(module.id)?.expanded_pair }));
+        Object.assign(model, this.duelModel(viewHass, viewEntry, module, saved.retained));
         const state = model.query && (this.modelPreview ? this.modelPreview.history?.(model.query) : this.history.read(model.query));
         model.detail = season.teammateDuelRounds(model.query, state);
         if (effective.options.show_explanation !== false && model.source) {
@@ -1170,7 +1208,15 @@ export class F1SensorCard extends LitElement {
             return;
           }
           const reset = saved.type !== 'archive' ? {} : event.detail.key === 'year' ? { round: '', session_key: '', selected: [] } : event.detail.key === 'round' ? { session_key: '', selected: [] } : event.detail.key === 'session_key' ? { selected: [] } : {};
-          if (saved.type === 'teammate_duels' && event.detail.key === 'pair') reset.expanded_pair = '';
+          if (saved.type === 'teammate_duels' && event.detail.key === 'pair') {
+            if (saved.options.show_selector === false || !node.model?.pairs?.some(pair => pair.id === event.detail.value)) return;
+            reset.expanded_pair = '';
+            const key = this.duelPreferences.get(saved.id)?.key;
+            if (key && !this.preview && !this.modelPreview) {
+              try { window.localStorage.setItem(key, event.detail.value); }
+              catch { /* Continue with the in-memory choice when storage is unavailable. */ }
+            }
+          }
           this.choices.set(event.detail.module, { ...this.choices.get(event.detail.module), ...reset, [event.detail.key]: event.detail.value });
           this.frozen = false; this.revision++;
         });

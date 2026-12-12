@@ -44,6 +44,7 @@ test('additional results match the exact line-up and never supply a GP round rev
   const { module, entry, summary, model, view } = setup();
   module.fields.push('duel_qualifying');
   const qualifying = structuredClone(summary);
+  summary.pairs.push({ ...summary.pairs[0], constructor_id: 'other', drivers: [{ id: 'd' }, { id: 'e' }] });
   const partner = { id: 'c', name: 'C' };
   qualifying.pairs[0].revision = 'qualifying';
   qualifying.pairs[0].stats = { avg_position: [4, 2], first_places: [0, 0], q2_times: [1, 1], q3_times: [1, 1], gap_seconds: 0.125, gap_samples: 1 };
@@ -54,7 +55,7 @@ test('additional results match the exact line-up and never supply a GP round rev
   };
   module.options.pair = 'team/a/b';
   view.expandedPair = model().selection;
-  assert.deepEqual(model().pairs.map(pair => pair.id).sort(), ['team/a/b', 'team/a/c']);
+  assert.deepEqual(model().pairs.map(pair => pair.id), ['team/a/b', 'team/a/c', 'other/d/e']);
   assert.equal(model().sections.teammate_qualifying.pair.revision, 'qualifying');
   assert.equal(model().query.revision, 'r1');
   const before = model().snapshot;
@@ -67,13 +68,74 @@ test('additional results match the exact line-up and never supply a GP round rev
   assert.equal(model().query, null);
   module.options.pair = 'team/a/b';
   qualifying.season = 2025;
-  assert.deepEqual(model().pairs.map(pair => pair.id), ['team/a/b']);
+  assert.deepEqual(model().pairs.map(pair => pair.id), ['team/a/b', 'other/d/e']);
   assert.equal(model().sections.teammate_qualifying.pair, null);
   qualifying.season = 2026;
   for (const status of ['stale', 'unavailable']) {
     entry.card_data.teammate_qualifying.data.status = status;
     assert.equal(model().sections.teammate_qualifying.pair, null);
     assert.equal(model().pair.id, 'team/a/b');
+  }
+});
+
+test('active choices take precedence, last choices follow the published season and missing presets stay explicit', () => {
+  const { module, summary, model, view } = setup();
+  summary.pairs.push({ ...summary.pairs[0], constructor_id: 'mclaren', constructor_name: 'McLaren',
+    drivers: [{ id: 'norris' }, { id: 'piastri' }], revision: 'mc1' });
+  const first = 'team/a/b', second = 'mclaren/norris/piastri';
+  module.options.pair = second;
+  assert.equal(model().teamColor, '#f47600');
+  assert.equal(model({ choiceForSeason: () => ({ pair: first }) }).pair.id, first);
+  assert.equal(model().pair.id, second);
+  module.options.pair = 'team/a/missing';
+  assert.equal(model().missingPair, module.options.pair);
+  assert.equal(model().pair, undefined);
+  module.options.start_pair = 'last';
+  assert.equal(model().pair.id, first);
+  assert.equal(model().teamColor, null);
+  assert.equal(model().lastPairMissing, false);
+  view.choiceForSeason = year => ({ lastPair: year === 2026 ? second : null });
+  assert.equal(model().pair.id, second);
+  assert.equal(model({ choiceForSeason: () => ({ lastPair: second, pair: first }) }).pair.id, first);
+  summary.season = 2027;
+  assert.equal(model().pair.id, first);
+  summary.season = 2026;
+  const mclaren = summary.pairs.pop();
+  assert.equal(model().pair.id, first);
+  assert.equal(model().lastPairMissing, true);
+  summary.pairs.push(mclaren);
+  assert.equal(model().pair.id, second);
+  assert.equal(model().lastPairMissing, false);
+  module.options.show_selector = false;
+  assert.equal(model().pair, undefined);
+  assert.equal(model().missingPair, 'team/a/missing');
+});
+
+test('comparison requests only visible round data without opening the result list', () => {
+  const { module, entry, hass, summary, model, view } = setup();
+  module.options.presentation = 'comparison';
+  const { query, selection } = model();
+  assert.deepEqual(query.driver_ids, ['a', 'b']);
+  assert.equal(model().expanded, false);
+  module.fields = ['duel_rounds'];
+  assert.deepEqual(model().query, query);
+  view.choiceForSeason = () => ({ expanded_pair: selection });
+  assert.equal(model().expanded, true);
+  assert.deepEqual(model().query, query);
+  summary.pairs.push({ ...summary.pairs[0], drivers: [{ id: 'a' }, { id: 'c' }], revision: 'r2' });
+  view.choiceForSeason = () => ({ pair: 'team/a/c', expanded_pair: selection });
+  assert.equal(model().expanded, false);
+  assert.deepEqual(model().query, { ...query, driver_ids: ['a', 'c'], revision: 'r2' });
+  assert.equal(model({ retained: true }).query, null);
+  hass.connection.connected = false;
+  assert.equal(model().query, null);
+  hass.connection.connected = true;
+  entry.card_data.teammate_duels.data.status = 'stale';
+  assert.equal(model().query, null);
+  entry.card_data.teammate_duels.data.status = 'ready';
+  for (const fields of [['duel_score'], ['duel_qualifying'], []]) {
+    module.fields = fields;
+    assert.equal(model().query, null);
   }
 });
 
