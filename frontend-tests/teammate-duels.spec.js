@@ -130,3 +130,92 @@ test('visual editor saves a default pair and permits hiding the dashboard select
   await page.evaluate(() => window.protectEditor());
   await expect(page.getByLabel('Driver pair', { exact: true }).locator('option', { hasText: 'McLaren' })).toHaveCount(0);
 });
+
+test('editor previews optional sections and the saved field selection survives a narrow dashboard reload', async ({ page }) => {
+  await page.evaluate(() => window.mountModular({ editor: true, config: { modules: [{ type: 'teammate_duels' }] } }));
+  const editor = page.locator('f1-sensor-card-editor'), preview = page.locator('#native-preview');
+  const check = name => editor.getByRole('checkbox', { name, exact: true });
+  for (const name of ['Head-to-head score', 'Round details']) await expect(check(name)).toBeChecked();
+  for (const name of ['GP statistics', 'Qualifying', 'Sprint', 'DNF and race status']) {
+    await expect(check(name)).not.toBeChecked();
+    await check(name).check();
+    await expect(preview.getByRole('table', { name, exact: true })).toBeVisible();
+  }
+  for (const name of ['Head-to-head score', 'Round details', 'GP statistics']) await check(name).uncheck();
+  const saved = await page.evaluate(() => window.savedConfig);
+  expect(saved.modules[0].fields).toEqual(['duel_qualifying', 'duel_sprint', 'duel_dnf']);
+  await page.reload();
+  await page.waitForFunction(() => window.modularReady);
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.evaluate(config => window.mountModular({ config }), saved);
+  for (const name of ['Qualifying', 'Sprint', 'DNF and race status']) {
+    await expect(page.getByRole('table', { name, exact: true })).toBeVisible();
+  }
+  await expect(page.locator('[part="duel-score"], [part="duel-gp-stats"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Show round details' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('qualifying works alone, GP and DNF share data, and missing sprint results stay with the selected pair', async ({ page }) => {
+  await page.evaluate(() => {
+    const config = fields => ({ modules: [{ type: 'teammate_duels', fields }] });
+    window.mountModular({ config: config(['duel_qualifying']) });
+    const demo = window.fixtureDemo, entry = demo.preview.entries[0], card = window.fixtureCard;
+    entry.data_api = { enabled: ['teammate_duels', 'teammate_gp_stats', 'teammate_qualifying', 'teammate_sprint'] };
+    const results = {};
+    for (const key of entry.data_api.enabled) {
+      results[key] = structuredClone(demo.hass.states[entry.entities[key]].attributes);
+      delete entry.entities[key];
+    }
+    results.teammate_qualifying.pairs[0].wins = [2, 0];
+    results.teammate_qualifying.pairs[1].wins = [0, 2];
+    results.teammate_qualifying.pairs[1].stats = { ...results.teammate_qualifying.pairs[1].stats, gap_seconds: 0.146 };
+    results.teammate_sprint.pairs = [results.teammate_sprint.pairs[0]];
+    const mclaren = results.teammate_gp_stats.pairs[1];
+    mclaren.stats = { ...mclaren.stats, points: [18, 43], avg_grid: [null, 2], dnf: [1, 0], unclassified: [1, 0] };
+    window.duelSubscriptions = [];
+    window.duelReleased = [];
+    const connection = { connected: true, subscribeEvents: async () => () => {}, subscribeMessage: async (cb, msg) => {
+      if (msg.type !== 'f1_sensor/data/subscribe') return () => {};
+      for (const dataset of msg.data_keys) {
+        window.duelSubscriptions.push(dataset);
+        cb({ protocol_version: 1, entry_id: entry.entry_id, dataset, generation: 'season', revision: 1,
+          status: 'ready', source: 'published', payload: { state: 2, attributes: results[dataset] } });
+      }
+      return () => window.duelReleased.push(...msg.data_keys);
+    } };
+    const hass = { ...demo.hass, connection, callWS: async () => [entry] };
+    card.previewData = null;
+    card.hass = hass;
+    window.showSections = fields => card.setConfig(config(fields));
+    window.protectSections = () => {
+      hass.states[entry.global_entities.no_spoiler_mode] = { state: 'on', attributes: {} };
+      card.hass = { ...hass };
+    };
+  });
+  const cells = (part, name) => page.locator('[part="' + part + '"]').getByRole('row')
+    .filter({ has: page.getByText(name, { exact: true }) }).locator('td');
+  const qualifying = cells('duel-qualifying', 'Head-to-head score');
+  await expect(qualifying).toHaveText(['2', '0']);
+  expect(await page.evaluate(() => window.duelSubscriptions)).toEqual(['teammate_qualifying']);
+  await page.evaluate(() => window.showSections(['duel_gp_stats', 'duel_dnf', 'duel_qualifying', 'duel_sprint']));
+  const sprint = cells('duel-sprint', 'Head-to-head score');
+  await expect(sprint).toHaveText(['0', '1']);
+  expect(await page.evaluate(() => window.duelSubscriptions.slice().sort())).toEqual(['teammate_gp_stats', 'teammate_qualifying', 'teammate_sprint']);
+  await page.getByLabel('Driver pair').selectOption({ label: 'McLaren · Lando Norris / Oscar Piastri' });
+  await expect(qualifying).toHaveText(['0', '2']);
+  await expect(page.getByText(/Median gap: PIA faster by 0\.146 s/)).toBeVisible();
+  await expect(cells('duel-gp-stats', 'Points')).toHaveText(['18', '43']);
+  await expect(cells('duel-gp-stats', 'Average grid position')).toHaveText(['—', '2']);
+  await expect(cells('duel-dnf', 'Did not finish (DNF)')).toHaveText(['1', '0']);
+  await expect(sprint).toHaveCount(0);
+  await expect(page.getByText('No results for this pair.', { exact: true })).toBeVisible();
+  await page.evaluate(() => window.showSections(['duel_dnf']));
+  await expect(page.getByRole('table', { name: 'DNF and race status' })).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(1);
+  expect(await page.evaluate(() => window.duelReleased.slice().sort())).toEqual(['teammate_qualifying', 'teammate_sprint']);
+  await page.evaluate(() => window.protectSections());
+  await expect(page.getByLabel('Driver pair')).toHaveCount(0);
+  await expect(page.getByRole('table')).toHaveCount(0);
+  expect(await page.evaluate(() => window.duelReleased.slice().sort())).toEqual(['teammate_gp_stats', 'teammate_qualifying', 'teammate_sprint']);
+});

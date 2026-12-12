@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds, teammateDuelSources, teamStatisticsSources }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./data.js'), load('./semantics.js'), load('./connection.js'), load('./view.js'), load('./visibility.js'),
 ]);
 const { makeDemo } = await load('./demo.js');
@@ -9,7 +9,7 @@ const { makeDemo } = await load('./demo.js');
 const previewPreferences = new WeakMap();
 const { ensureTypography } = await load('./typography.js');
 await load('./viewing-controls.js');
-const season = await load('./season-data.js');
+const [season, { teamStatisticsModel }] = await Promise.all([load('./season-data.js'), load('./team-statistics.js')]);
 const sessionData = await load('./session-data.js');
 const teamRadioData = await load('./team-radio-data.js');
 const analysisData = await load('./analysis-data.js');
@@ -331,7 +331,13 @@ export class F1SensorCard extends LitElement {
     const entry = this.entry;
     // Data needed to establish module/session visibility must be acquired before
     // applying that visibility, otherwise a sensor-free card could never start.
-    const wantedData = new Set(this.config.modules.filter(module => module.enabled).flatMap(module => MODULES[module.type]?.sources ?? []).filter(key => entry?.data_api?.enabled?.includes(key)));
+    const usable = module => module.enabled && this.moduleVisible(module) && this.moduleSessionState(module).available && module.when.includes(this.moduleSessionState(module).phase);
+    const wantedData = new Set(this.config.modules.filter(module => module.enabled).flatMap(module => {
+      if (!['teammate_duels', 'team_statistics'].includes(module.type)) return MODULES[module.type]?.sources ?? [];
+      if (!entry || !usable(module) || data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) !== 'clear') return [];
+      if (module.type === 'teammate_duels') return teammateDuelSources(module);
+      return teamStatisticsSources({ ...module, options: { ...module.options, ...this.choices.get(module.id) } });
+    }).filter(key => entry?.data_api?.enabled?.includes(key)));
     const usesEventFocus = this.config.modules.some(module => module.enabled && module.type === 'timeline' && module.options.event_focus)
       || this.config.context.scope === 'group' && this.config.context.share.includes('event_focus');
     if (usesEventFocus && entry?.data_api?.enabled?.includes('driver_positions')) wantedData.add('driver_positions');
@@ -347,7 +353,6 @@ export class F1SensorCard extends LitElement {
       resource.stop = watchCardData(this.sourceHass, entry.entry_id, key, state => { resource.state = state; this.revision++; });
     }
     if (this.viewingRequest && (this.viewingRequest.entryId !== entry?.entry_id || this.viewingRequest.connection !== this.sourceHass.connection)) this.viewingRequest = null;
-    const usable = module => module.enabled && this.moduleVisible(module) && this.moduleSessionState(module).available && module.when.includes(this.moduleSessionState(module).phase);
     const historyQueries = [], alphaQueries = [];
     if (entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
       for (const module of this.config.modules.filter(module => usable(module) && module.type === 'archive')) {
@@ -735,7 +740,7 @@ export class F1SensorCard extends LitElement {
       if (!previous?.pair) continue;
       const effective = { ...module, options: { ...module.options, ...this.choices.get(module.id) } };
       const current = season.teammateDuelModel(this.sourceHass, this.entry, effective, { preview: Boolean(this.modelPreview) });
-      if (!current.eligible || previous.selection !== current.selection || previous.pair.revision !== current.pair.revision) {
+      if (!current.snapshot || previous.snapshot !== current.snapshot) {
         models.set(module.id, { title: previous.title, blocked: this.w('modular.duel_snapshot_changed') });
       }
     }
@@ -809,11 +814,26 @@ export class F1SensorCard extends LitElement {
       const viewHass = saved.hass, viewEntry = saved.entry ?? entry, moduleSession = data.sessionContext(viewHass, viewEntry);
       const rainRisk = currentRainRisk ? data.sessionRainRisk(viewHass, viewEntry, this.config.context.spoilers) : null;
       if (module.fields.length && module.fields.every(id => id === 'session_rain_risk') && !rainRisk) { model.hidden = true; models.set(module.id, model); continue; }
+      if (module.type === 'team_statistics') {
+        Object.assign(model, teamStatisticsModel(viewHass, viewEntry, effective));
+        if (effective.options.show_explanation !== false) {
+          model.explanation = [
+            module.fields.some(id => id.endsWith('_dnf')) && this.w('modular.team_status_explanation'),
+            teamStatisticsSources(effective).includes('team_qualifying') && this.w('modular.team_qualifying_explanation'),
+          ].filter(Boolean).join(' ');
+        }
+      }
       if (module.type === 'teammate_duels') {
         Object.assign(model, season.teammateDuelModel(viewHass, viewEntry, effective, { preview: Boolean(this.modelPreview), retained: saved.retained, expandedPair: this.choices.get(module.id)?.expanded_pair }));
         const state = model.query && (this.modelPreview ? this.modelPreview.history?.(model.query) : this.history.read(model.query));
         model.detail = season.teammateDuelRounds(model.query, state);
-        if (effective.options.show_explanation !== false) model.explanation = this.w('modular.duel_explanation');
+        if (effective.options.show_explanation !== false && model.source) {
+          model.explanation = Object.keys(model.sections).every(key => key === 'teammate_duels')
+            ? this.w('modular.duel_explanation')
+            : [this.w('modular.duel_sections_explanation'),
+              module.fields.includes('duel_qualifying') && this.w('modular.duel_qualifying_explanation'),
+              module.fields.includes('duel_dnf') && this.w('modular.duel_dnf_explanation')].filter(Boolean).join(' ');
+        }
       }
       if (module.type === 'results') {
         Object.assign(model, season.resultsModel(viewHass, viewEntry, effective, focus));
@@ -1161,12 +1181,16 @@ export class F1SensorCard extends LitElement {
           }
           const reset = saved.type !== 'archive' ? {} : event.detail.key === 'year' ? { round: '', session_key: '', selected: [] } : event.detail.key === 'round' ? { session_key: '', selected: [] } : event.detail.key === 'session_key' ? { selected: [] } : {};
           if (saved.type === 'teammate_duels' && event.detail.key === 'pair') reset.expanded_pair = '';
-          this.choices.set(event.detail.module, { ...this.choices.get(event.detail.module), ...reset, [event.detail.key]: event.detail.value });
+          const patch = saved.type === 'team_statistics' && event.detail.key === 'team_options'
+            ? event.detail.value : { [event.detail.key]: event.detail.value };
+          this.choices.set(event.detail.module, { ...this.choices.get(event.detail.module), ...reset, ...patch });
           this.frozen = false; this.revision++;
         });
         this.moduleNodes.set(module.id, node);
       }
-      node.module = models.get(module.id)?.fields ? { ...module, fields: models.get(module.id).fields } : module; node.model = ['replay', 'telemetry', 'race_control', 'team_radio'].includes(module.type) ? { ...models.get(module.id), readonly: Boolean(this.preview || this.modelPreview || this.frozen), frozen: this.frozen, ...(module.type === 'race_control' ? { request: this.raceControlRequest } : {}), ...(module.type === 'team_radio' ? { request: this.teamRadioRequests.get(module.id) ?? null } : {}) } : models.get(module.id); node.settings = settings;
+      node.module = module.type === 'team_statistics' ? { ...module, options: { ...module.options, ...this.choices.get(module.id) } }
+        : models.get(module.id)?.fields ? { ...module, fields: models.get(module.id).fields } : module;
+      node.model = ['replay', 'telemetry', 'race_control', 'team_radio'].includes(module.type) ? { ...models.get(module.id), readonly: Boolean(this.preview || this.modelPreview || this.frozen), frozen: this.frozen, ...(module.type === 'race_control' ? { request: this.raceControlRequest } : {}), ...(module.type === 'team_radio' ? { request: this.teamRadioRequests.get(module.id) ?? null } : {}) } : models.get(module.id); node.settings = settings;
       if (module.type === 'radar' && this.frozen) node.model = { ...node.model, blocked: this.w('modular.radar_frozen') };
       node.hidden = this.config.layout === 'tabs' && active !== module.id;
       node.id = `module-${module.id}`;

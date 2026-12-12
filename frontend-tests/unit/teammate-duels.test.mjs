@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeConfig } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/config.js';
-import { MODULES } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/catalog.js';
+import { teammateDuelSources } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/catalog.js';
 import { teammateDuelModel, teammateDuelRounds } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/season-data.js';
 
 function setup() {
@@ -19,9 +19,66 @@ function setup() {
   return { module, entry, hass, summary, model, view };
 }
 
+test('existing dashboards keep GP scores and details, each additional section requests only its own data', () => {
+  const { module } = setup();
+  assert.deepEqual(module.fields, ['duel_score', 'duel_rounds']);
+  assert.deepEqual(teammateDuelSources(module), ['teammate_duels']);
+  for (const [fields, sources] of [
+    [[], []],
+    [['duel_score'], ['teammate_duels']],
+    [['duel_rounds'], ['teammate_duels']],
+    [['duel_gp_stats'], ['teammate_gp_stats']],
+    [['duel_dnf'], ['teammate_gp_stats']],
+    [['duel_dnf', 'duel_gp_stats'], ['teammate_gp_stats']],
+    [['duel_qualifying'], ['teammate_qualifying']],
+    [['duel_sprint'], ['teammate_sprint']],
+    [['duel_sprint', 'duel_qualifying', 'duel_rounds'], ['teammate_duels', 'teammate_qualifying', 'teammate_sprint']],
+  ]) {
+    const saved = normalizeConfig({ modules: [{ type: 'teammate_duels', fields }] }).modules[0];
+    assert.deepEqual(saved.fields, fields);
+    assert.deepEqual(teammateDuelSources(saved), sources, fields.join(', '));
+  }
+});
+
+test('additional results match the exact line-up and never supply a GP round revision', () => {
+  const { module, entry, summary, model, view } = setup();
+  module.fields.push('duel_qualifying');
+  const qualifying = structuredClone(summary);
+  const partner = { id: 'c', name: 'C' };
+  qualifying.pairs[0].revision = 'qualifying';
+  qualifying.pairs[0].stats = { avg_position: [4, 2], first_places: [0, 0], q2_times: [1, 1], q3_times: [1, 1], gap_seconds: 0.125, gap_samples: 1 };
+  qualifying.pairs.unshift({ ...qualifying.pairs[0], drivers: [qualifying.pairs[0].drivers[0], partner], revision: 'replacement' });
+  entry.data_api.enabled.push('teammate_qualifying');
+  entry.card_data.teammate_qualifying = {
+    status: 'ready', data: { status: 'ready', source: 'published', payload: { state: 2, attributes: qualifying } },
+  };
+  module.options.pair = 'team/a/b';
+  view.expandedPair = model().selection;
+  assert.deepEqual(model().pairs.map(pair => pair.id).sort(), ['team/a/b', 'team/a/c']);
+  assert.equal(model().sections.teammate_qualifying.pair.revision, 'qualifying');
+  assert.equal(model().query.revision, 'r1');
+  const before = model().snapshot;
+  qualifying.pairs[1].revision = 'qualifying-correction';
+  assert.notEqual(model().snapshot, before);
+  assert.equal(model().query.revision, 'r1');
+  module.options.pair = 'team/a/c';
+  view.expandedPair = model().selection;
+  assert.equal(model().pair.id, 'team/a/c');
+  assert.equal(model().query, null);
+  module.options.pair = 'team/a/b';
+  qualifying.season = 2025;
+  assert.deepEqual(model().pairs.map(pair => pair.id), ['team/a/b']);
+  assert.equal(model().sections.teammate_qualifying.pair, null);
+  qualifying.season = 2026;
+  for (const status of ['stale', 'unavailable']) {
+    entry.card_data.teammate_qualifying.data.status = status;
+    assert.equal(model().sections.teammate_qualifying.pair, null);
+    assert.equal(model().pair.id, 'team/a/b');
+  }
+});
+
 test('round demand is scoped to the expanded pair, entry and published season', () => {
   const { module, entry, hass, summary, model, view } = setup();
-  assert.deepEqual(MODULES.teammate_duels.sources, ['teammate_duels']);
   // A pasted option cannot open the detail endpoint on dashboard load.
   module.options.expanded_pair = model().selection;
   assert.equal(model().query, null);

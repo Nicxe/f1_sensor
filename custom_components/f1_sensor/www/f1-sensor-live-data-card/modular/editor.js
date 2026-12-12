@@ -1,15 +1,26 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, defaultFields, fieldDefinition, moduleFields, timingFields, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, defaultFields, fieldDefinition, moduleFields, timingFields, teammateDuelSources, teamStatisticsFields, teamStatisticsSources, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./view.js'), load('./connection.js'), load('./visibility.js'),
 ]);
 await load('./arranger.js');
+const { teamStatisticsModel } = await load('./team-statistics.js');
 const { source, array, sessionContext, lapChartModel, spoilerState, accentTeams } = await load('./data.js');
 const { telemetryPlan, telemetryModel } = await load('./telemetry-data.js');
 const { replayModel } = await load('./data.js');
 const { cardAccent, PALETTES, SIGNALS } = await load('./semantics.js');
 let telemetryLoading;
 const { teammateDuelModel, resultChoices, resultsModel, standingsModel, progressionModel, archiveModel, archivePlan } = await load('./season-data.js');
+
+const teamPresets = {
+  team_overview: MODULES.team_statistics.defaultFields,
+  team_performance: ['team_gp_points', 'team_wins', 'team_podiums', 'team_fastest_laps', 'team_best_finish', 'team_avg_finish', 'team_avg_points'],
+  team_pair: ['team_one_two', 'team_double_podium', 'team_both_points', 'team_one_points', 'team_no_points', 'team_both_classified'],
+  team_status: ['team_dnf', 'team_dns', 'team_dsq', 'team_unknown', 'team_unclassified', 'team_double_dnf', 'team_finish_rate', 'team_laps', 'team_distance_pct', 'team_finish_streak'],
+  team_qualifying: ['team_qualifying_first', 'team_avg_qualifying', 'team_q2', 'team_q3', 'team_both_q3', 'team_front_row', 'team_qualifying_gain', 'team_qualifying_gap'],
+  team_sprint: ['team_sprint_points', 'team_sprint_wins', 'team_sprint_podiums', 'team_sprint_one_two', 'team_sprint_both_points', 'team_sprint_dnf', 'team_sprint_unknown', 'team_sprint_share'],
+  team_form: ['team_points', 'team_avg_points', 'team_best_weekend', 'team_worst_weekend', 'team_scoreless_weekends', 'team_points_streak', 'team_scoreless_streak'],
+};
 
 export class F1SensorCardEditor extends LitElement {
   static properties = { hass: { attribute: false }, config: { state: true }, selected: { state: true }, error: { state: true }, pendingPreset: { state: true }, entries: { state: true }, transfer: { state: true }, templateName: { state: true }, pendingTemplate: { state: true }, templateEntry: { state: true }, arranging: { state: true } };
@@ -101,9 +112,12 @@ export class F1SensorCardEditor extends LitElement {
   syncEditorSource(entry, module) {
     const wanted = new Set();
     if (this.isConnected && this.hass?.connection && entry) {
-      if (module?.type === 'teammate_duels') {
+      if (['teammate_duels', 'team_statistics'].includes(module?.type)) {
         wanted.add('session_context');
-        if (spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') wanted.add('teammate_duels');
+        if (module.enabled && spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') {
+          const keys = module.type === 'team_statistics' ? teamStatisticsSources(module) : teammateDuelSources(module);
+          for (const key of keys) wanted.add(key);
+        }
       }
       if (module?.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta') wanted.add('driver_list');
     }
@@ -200,6 +214,40 @@ export class F1SensorCardEditor extends LitElement {
       }
       return config;
     });
+  }
+  teamStatisticsPreset(module) {
+    const current = Object.keys(teamPresets).find(key => JSON.stringify(teamPresets[key]) === JSON.stringify(module.fields));
+    return this.select(this.w('modular.team_preset'), current ?? '', [
+      ...(current ? [] : [['', this.w('modular.team_custom')]]), ...Object.keys(teamPresets).map(key => [key, this.w(`modular.${key}`)]),
+    ], preset => {
+      if (preset) this.setModule('fields', [...teamPresets[preset]]);
+    });
+  }
+  teamStatisticsOptions(module, entry, key, option, title, value) {
+    if (key === 'sort') {
+      const fields = teamStatisticsFields(module);
+      if (!fields.length) return '';
+      return this.select(title, fields.includes(value) ? value : fields[0],
+        fields.map(id => [id, this.fieldName(module, id)]), next => this.setOption(key, next));
+    }
+    if (key === 'period' || key === 'presentation') {
+      return this.select(title, value, option.values.map(id => [id, this.w(`modular.team_${key}_${id}`)]), next => this.setOption(key, next));
+    }
+    if (key !== 'selected' && module.options.period !== 'custom') return '';
+    const selected = this.editorDataEntry(entry);
+    const clear = module.enabled && selected && spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
+    const model = clear ? teamStatisticsModel(this.hass, selected, module, { spoilers: this.config.context.spoilers }) : null;
+    const rounds = model?.allRounds ?? [];
+    if (key === 'selected') {
+      const teams = new Map(model?.teams.map(team => [team.id, team.name]));
+      for (const id of value) if (!teams.has(id)) teams.set(id, `${id} · ${this.w('modular.saved_selection_unavailable')}`);
+      return html`<p>${title}</p><p class="muted">${this.w(model?.teams.length ? 'modular.team_selection_help' : 'modular.team_options_empty')}</p>
+        ${[...teams].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) =>
+          this.check(name, value.includes(id), checked => this.setOption(key, checked ? [...value, id] : value.filter(item => item !== id))))}`;
+    }
+    const choices = rounds.map(item => [String(item.round), `${item.round} · ${item.race_name ?? ''}`]);
+    if (value && !choices.some(([id]) => id === value)) choices.push([value, this.w('modular.saved_selection_unavailable')]);
+    return this.select(title, value, [['', this.w('modular.all_available_rounds')], ...choices], next => this.setOption(key, next));
   }
   telemetryPicker(module) {
     const entry = this.config.f1_entry_id ? this.entries.find(entry => entry.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
@@ -399,7 +447,8 @@ export class F1SensorCardEditor extends LitElement {
         <p class="muted">${this.w('modular.session_details_and_status_labels_remain_visible_when_the_title_is_hidden')}</p>
       </details>
       ${['timing', 'archive'].includes(module.type) && module.options.profile !== 'custom' && (module.type !== 'archive' || module.options.content === 'classification') ? html`<p class="muted">${this.w('modular.this_profile_chooses_the_columns_changing_a_checkbox_or_order_switches_to_custom_columns')}</p>` : ''}
-      <details open><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
+      ${module.type === 'team_statistics' ? this.teamStatisticsPreset(module) : ''}
+      <details ?open=${module.type !== 'team_statistics'}><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
         ${this.check(this.fieldName(module, id, archiveState?.sessionKind), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
         ${module.fields.includes(id) && !tyreHistory ? html`<button aria-label=${`${this.w('modular.move_up')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === 0} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]]; this.setModule('fields', fields); }}>↑</button><button aria-label=${`${this.w('modular.move_down')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === module.fields.length - 1} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]]; this.setModule('fields', fields); }}>↓</button>` : ''}
         ${!available.includes(id) ? html`<small class="muted">${this.w('modular.saved_not_used_by_this_view')}</small>` : ''}
@@ -418,6 +467,9 @@ export class F1SensorCardEditor extends LitElement {
       </details>` : ''}
       <details><summary>${this.w('modular.module_options')}</summary>${Object.entries(definition?.options ?? {}).map(([key, option]) => {
         const title = module.type === 'incidents' && module.options.content === 'track_limits_summary' && key === 'rows' ? this.w('modular.maximum_drivers') : label(option, this.language), value = module.options[key];
+        if (module.type === 'team_statistics' && ['selected', 'period', 'presentation', 'sort', 'start_round', 'end_round'].includes(key)) {
+          return this.teamStatisticsOptions(module, entry, key, option, title, value);
+        }
         if (module.type === 'radar' && key === 'zoom') return html`${this.select(title, String(value), Array.from({ length: option.max - option.min + 1 }, (_, index) => { const zoom = String(option.min + index); return [zoom, zoom]; }), value => this.setOption(key, Number(value)))}<p class="muted">${this.w('modular.radar_default_zoom_help')}</p>`;
         if (module.type === 'radar' && key === 'show_circuit_selector') return html`${this.check(title, value, value => this.setOption(key, value))}<p class="muted">${this.w('modular.radar_circuit_selector_help')}</p>`;
         const trace = module.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta';

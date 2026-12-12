@@ -69,7 +69,7 @@ The card combines the following modules in one visual editor. [Choose a focused 
 | --- | --- |
 | Plan a weekend | Overview, Schedule, Weather, Precipitation radar (beta) |
 | Follow a session | [Timing](/cards/timing), [Minisectors](/cards/minisectors), Race Control, [Team Radio (experimental)](/cards/team-radio), Tyres, [Pit stops](/cards/pit-stops), Incidents |
-| Review results | Results, Teammate duels, Championship, Historical archive, Season progression |
+| Review results | Results, Teammate duels, Team statistics, Championship, Historical archive, Season progression |
 | Analyse a session | Lap history chart, Session timeline, Strategy analysis, Battles and position changes, Track map |
 | Watch later | Replay, Replay telemetry |
 | Read official material | FIA documents |
@@ -100,9 +100,84 @@ The focused guides in the finder cover Timing, Minisectors, Team Radio, Pit stop
 
 ### Teammate duels module {/* #teammate-duels-module */}
 
-Add **Teammate duels** in the visual editor. Select a driver pairing to see how many Grands Prix each teammate finished ahead in. Open the round details to see the two classifications and which races counted. When a team changes drivers, each pairing has its own score.
+Add **Teammate duels** in the visual editor and choose a driver pair. Each team and driver combination has its own record. When a team changes drivers, select the new pairing to follow their results together.
 
-The module reads the season's published Grand Prix results when you open it, including when the optional sensor is off. Other cards and sensors share the same results. [Teammate duels sensor and scoring rules](/entities/teammate-duels).
+The default view shows the Grand Prix score and a button to open the round details. Select the module and tick the fields you want. For example, select only **Qualifying** to build a qualifying comparison before the first Grand Prix results arrive.
+
+| Field | What you can compare |
+| --- | --- |
+| Head-to-head score | How often each teammate finished ahead when both had a classified GP result. |
+| Round details | The two GP classifications and the reason a round was excluded. |
+| GP statistics | Points, wins, podiums, points finishes, average grid and finish positions, net position changes and fastest laps. |
+| Qualifying | Qualifying results, average position, first places, recorded Q2 and Q3 times and the median time difference in the last qualifying segment where both set a time. |
+| Sprint | Sprint race results, points, podiums and retirements. Sprint qualifying is separate. |
+| DNF and race status | GP retirements, non-starts, disqualifications, unclassified results and uncertain statuses. |
+
+Qualifying uses published positions before grid penalties. A missing Q1 time or a conflicting position can exclude a comparison. The Q2 and Q3 counts require a recorded time. A driver can reach Q3 without setting a time there.
+
+A driver who retires late can still be classified. That GP can count towards both the head-to-head score and the driver's DNF total. An ambiguous retirement with zero completed laps goes under unknown status because the result alone cannot confirm a start.
+
+The card requests results for the selected fields only. Other cards share those results, even with the [optional GP sensor](/entities/teammate-duels) switched off. Qualifying and sprint scores stay separate from the GP score.
+
+<details>
+  <summary>YAML example with all six fields</summary>
+
+```yaml
+type: custom:f1-sensor-card
+modules:
+  - type: teammate_duels
+    fields:
+      - duel_score
+      - duel_gp_stats
+      - duel_qualifying
+      - duel_sprint
+      - duel_dnf
+      - duel_rounds
+```
+
+</details>
+
+### Team statistics module {/* #team-statistics-module */}
+
+Add **Team statistics** to follow a constructor throughout the current season. Each result counts towards the team the driver represented that weekend. A driver change keeps the team's record intact.
+
+1. Under **Choose statistics**, start with **Season overview**, **Race status** or another preset. Open **Content and columns** to select and reorder individual measures.
+2. Under **Module options**, leave **Team layout** on **Automatic**. Select one team for a profile, two or three for a side-by-side comparison, or four or more for a sortable table. Leave all teams unchecked to show the full table.
+3. Choose **Full season**, the last 3, 5 or 10 weekends, or a range of rounds. You can also show driver contributions and open round details to check both cars' results.
+
+The module uses published Jolpica results. Each period covers the same completed Grands Prix for every team. Qualifying and sprint results join a weekend once its GP results arrive. The form table shows GP points only.
+
+| Measure | How to read it |
+| --- | --- |
+| Points | **Full season** uses the [constructor standings](/entities/constructor-standings) for position and points. A shorter period adds GP and sprint points from the selected weekends. |
+| Podiums | Each car in the top three counts once. A one-two finish gives the team two podiums and one double podium. |
+| Retirements | A classified car can still have a DNF. Non-starts, disqualifications and uncertain starts have separate counts. |
+| Finish rate | The percentage of cars that finished among those recorded as finishing or retiring. |
+| Qualifying | Q2 and Q3 counts require a recorded time. The average gap uses each car's last timed segment in common with the fastest qualifier. |
+
+A dash means the value is unavailable. For example, if a scheduled sprint result is missing, you can still see the GP points. The combined weekend total shows a dash.
+
+<details>
+  <summary>Compare McLaren and Ferrari over the last five weekends</summary>
+
+```yaml
+type: custom:f1-sensor-card
+modules:
+  - type: team_statistics
+    fields:
+      - team_points
+      - team_wins
+      - team_podiums
+      - team_both_points
+      - team_dnf
+      - team_finish_rate
+    options:
+      selected: [mclaren, ferrari]
+      period: last_5
+      show_rounds: true
+```
+
+</details>
 
 <NativeDetails summary="Read options for planning, results and other modules">
 

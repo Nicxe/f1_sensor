@@ -56,6 +56,25 @@ export function makeDemo(scene = 'race', language = 'en', entryId = 'demo') {
   put('weather', '24.5', { race_name: 'Demo Grand Prix', circuit_name: 'Demonstration Circuit', current_temperature: 24.5, current_humidity: 58, current_wind_speed: 3.2, current_wind_speed_unit: 'm/s', current_wind_from_direction_degrees: 225, current_wind_gusts: 5.8, current_cloud_cover: 30, current_visibility: 24000, current_precipitation: 0, current_precipitation_probability: 5, current_weather_code: 2, race_temperature: 22.8, race_humidity: 65, race_wind_speed: 4.1, race_wind_gusts: 7.2, race_wind_from_direction_degrees: 270, race_cloud_cover: 70, race_visibility: 18000, race_weather_code: 61, race_precipitation: 0.4, race_precipitation_probability: 15 });
   put('track_weather', active ? '25.2' : 'unavailable', active ? { air_temperature: 25.2, track_temperature: 43.8, humidity: 57, pressure: 1012.4, rainfall: 0, rainfall_unit: 'mm', wind_speed: 3.1, wind_from_direction_degrees: 225, measurement_inferred: true } : {});
   const results = people.map((driver, index) => ({ number: driver.racing_number, position: String(index + 1), grid: String(index === 0 ? 3 : index === 2 ? 1 : index + 1), laps: '53', time: index ? `+${(index * 4.83).toFixed(3)}` : '1:24:10.456', points: String([25, 18, 15, 12, 10][index]), status: 'Finished', driver: { permanentNumber: driver.racing_number, code: driver.tla, givenName: driver.full_name.split(' ')[0], familyName: driver.full_name.split(' ').slice(1).join(' ') }, constructor: { constructorId: driver.team.toLowerCase(), name: driver.team } }));
+  const teamRound = (round, session) => ({
+    round, race_name: round === 14 ? 'Demo Grand Prix' : 'Previous Demo Grand Prix',
+    winner_laps: session === 'sprint' ? 24 : 53, sprint_scheduled: round === 13,
+    teams: results.map(({ constructor, driver }, index) => ({
+      id: constructor.constructorId, name: constructor.name,
+      cars: [driver.code, ['HAM', 'PIA', 'ANT', 'HAD', 'STR'][index]].map((code, seat) => {
+        const id = code.toLowerCase(), grid = index + 1 + seat * results.length;
+        const position = round === 13 && grid <= 2 ? 3 - grid : grid;
+        if (session === 'qualifying') return { id, code, position, q2: true, q3: true, gap_ms: (position - 1) * 112 };
+        const sprint = session === 'sprint', retired = !sprint && round === 13 && code === 'PIA';
+        return { id, code, grid, position: retired ? null : position, classified: !retired,
+          points: retired ? 0 : sprint ? Math.max(0, 9 - position) : [25, 18, 15, 12, 10, 8, 6, 4, 2, 1][position - 1],
+          laps: retired ? 23 : sprint ? 24 : 53, status: retired ? 'dnf' : 'finished', fastest: position === 1 };
+      }),
+    })),
+  });
+  put('team_gp_stats', '2', { season: 2026, rounds: [teamRound(13, 'gp'), teamRound(14, 'gp')] });
+  put('team_sprint_stats', '1', { season: 2026, rounds: [teamRound(13, 'sprint')] });
+  put('team_qualifying', '2', { season: 2026, rounds: [teamRound(13, 'qualifying'), teamRound(14, 'qualifying')] });
   const duelTeams = [
     ['ferrari', 'Ferrari', [['leclerc', 'LEC', 'Charles Leclerc'], ['hamilton', 'HAM', 'Lewis Hamilton']]],
     ['mclaren', 'McLaren', [['norris', 'NOR', 'Lando Norris'], ['piastri', 'PIA', 'Oscar Piastri']]],
@@ -65,6 +84,21 @@ export function makeDemo(scene = 'race', language = 'en', entryId = 'demo') {
     wins: [1, 0], counted: 1, excluded: 1, revision: 'demo-1',
   }));
   put('teammate_duels', '2', { season: 2026, round_count: 2, pairs: duelPairs, unpaired: [] });
+  const duelSample = (key, wins, excluded, stats) => {
+    const counted = wins[0] + wins[1];
+    put(key, String(counted * duelPairs.length), { season: 2026, round_count: counted + excluded, unpaired: [],
+      pairs: duelPairs.map(pair => ({ ...pair, revision: `demo-${key}`, wins, counted, excluded, stats })) });
+  };
+  duelSample('teammate_gp_stats', [1, 0], 1, {
+    points: [28, 12], victories: [0, 0], podiums: [1, 0], points_finishes: [2, 1],
+    avg_grid: [4, 3.5], avg_finish: [3.5, 4], positions_gained: [1, -1], fastest_laps: [1, 0], faster_laps: [1, 1],
+    grid_samples: [2, 2], finish_samples: [2, 1], positions_samples: [2, 1], faster_lap_samples: 2,
+    dnf: [0, 1], dns: [0, 0], dsq: [0, 0], unclassified: [0, 1], unknown_status: [0, 0],
+  });
+  duelSample('teammate_qualifying', [1, 1], 0, {
+    avg_position: [4, 3.5], first_places: [0, 0], q2_times: [2, 2], q3_times: [2, 2], gap_seconds: -.125, gap_samples: 2,
+  });
+  duelSample('teammate_sprint', [0, 1], 0, { points: [5, 8], victories: [0, 1], podiums: [0, 1], dnf: [0, 0], unknown_status: [0, 0] });
   put('last_race_results', 'Leclerc', { race_name: 'Demo Grand Prix', round: '14', race_start_utc: '2026-09-06T13:00:00Z', results });
   put('season_results', '2', { races: [{ round: '13', race_name: 'Previous Demo Grand Prix', results: results.map(item => ({ ...item, time: null })) }, { round: '14', race_name: 'Demo Grand Prix', results }] });
   put('sprint_results', '1', { races: [{ round: '13', race_name: 'Demo Sprint', results: results.map((item, index) => ({ ...item, laps: '24', points: String(8 - index) })) }] });
