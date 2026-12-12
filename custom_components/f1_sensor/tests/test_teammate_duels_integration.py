@@ -470,17 +470,90 @@ async def test_partial_qualifying_keeps_gp_and_sprint_available(
     _register_section(aioclient_mock, "sprint", "SprintResults")
     entry = await _setup(hass, aioclient_mock, True)
     store = entry.runtime_data.card_data
-    keys = [_KEY, "teammate_gp_stats", "teammate_qualifying", "teammate_sprint"]
+    keys = [
+        _KEY,
+        "teammate_gp_stats",
+        "teammate_qualifying",
+        "teammate_sprint",
+        "team_gp_stats",
+        "team_qualifying",
+        "team_sprint_stats",
+    ]
     stop = store.subscribe(keys, lambda _event: None)
     try:
         await _settle(hass, entry)
-        for key in (_KEY, "teammate_gp_stats", "teammate_sprint"):
+        for key in (
+            _KEY,
+            "teammate_gp_stats",
+            "teammate_sprint",
+            "team_gp_stats",
+            "team_sprint_stats",
+        ):
             assert store.snapshot(key)["status"] == "ready"
-        failed = store.snapshot("teammate_qualifying")
-        assert failed["status"] == "unavailable"
-        assert failed["payload"] is None
+        for key in ("teammate_qualifying", "team_qualifying"):
+            failed = store.snapshot(key)
+            assert failed["status"] == "unavailable"
+            assert failed["payload"] is None
         assert aioclient_mock.call_count == 7
         assert "stats" not in store.snapshot(_KEY)["payload"]["attributes"]["pairs"][0]
     finally:
         stop()
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("key", "duel_key", "source"),
+    [
+        ("team_gp_stats", "teammate_gp_stats", "season_results_coordinator"),
+        ("team_qualifying", "teammate_qualifying", "qualifying_results_coordinator"),
+        ("team_sprint_stats", "teammate_sprint", "sprint_results_coordinator"),
+    ],
+)
+async def test_team_cards_share_duel_sources_without_entities_or_duplicate_storage(
+    hass,
+    enable_custom_integrations,
+    aioclient_mock,
+    hass_ws_client,
+    key,
+    duel_key,
+    source,
+):
+    _register_section(aioclient_mock, "qualifying", "QualifyingResults")
+    _register_section(aioclient_mock, "sprint", "SprintResults")
+    entry = await _setup(hass, aioclient_mock, False)
+    first, second = await hass_ws_client(hass), await hass_ws_client(hass)
+    store = entry.runtime_data.card_data
+    try:
+        assert aioclient_mock.call_count == 0
+        assert key not in SUPPORTED_SENSOR_KEYS
+        team, duel = await asyncio.gather(
+            _ready(first, entry, key), _ready(second, entry, duel_key)
+        )
+        assert (await _settle(hass, entry)).required == {"race_coordinator", source}
+        assert aioclient_mock.call_count == 3
+        assert team["attributes"]["season"] == duel["attributes"]["season"] == 2026
+        (race,) = team["attributes"]["rounds"]
+        (constructor,) = race["teams"]
+        assert constructor["id"] == "mercedes"
+        assert [car["position"] for car in constructor["cars"]] == [1, 2]
+        if key == "team_gp_stats":
+            assert race["sprint_scheduled"] is False
+        assert key not in store._persisted
+
+        manager = hass.data[DOMAIN]["no_spoiler_manager"]
+        await manager.async_set_active(True)
+        assert store.snapshot(key)["status"] == "blocked"
+        assert store.snapshot(key)["payload"] is None
+        await manager.async_set_active(False)
+        await _settle(hass, entry)
+        assert store.snapshot(key)["status"] == "ready"
+        store.data[source].async_set_update_error(RuntimeError("Results unavailable"))
+        assert store.snapshot(key)["status"] == "unavailable"
+        assert store.snapshot(key)["payload"] is None
+        await first.close()
+        await second.close()
+        assert not (await _settle(hass, entry)).required
+    finally:
+        await first.close()
+        await second.close()
         assert await hass.config_entries.async_unload(entry.entry_id)

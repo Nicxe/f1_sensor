@@ -1,7 +1,7 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const { seconds, number, positiveInteger, lapChange, positionChange, safeImageUrl, readSectors, publishedDate, publishedStart, eventTimestamp, circuitDay, dateHasPassed } = await import(`./semantics.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 
-const { sessionKind, timingFields, moduleFields, fieldDefinition, teammateDuelSources } = await import(`./catalog.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
+const { sessionKind, timingFields, moduleFields, fieldDefinition, teammateDuelSources, teamStatisticsSources } = await import(`./catalog.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 const { segmentStrip } = await import(`./minisector-data.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 
 export const array = value => Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
@@ -955,6 +955,7 @@ export function retainedSourceKey(module) {
     calendar: options.range === 'season' ? 'current_season' : 'next_race',
     documents: 'fia_documents',
     results: ({ latest_race: 'last_race_results', race_results: 'season_results', sprint_results: 'sprint_results', starting_grid: 'starting_grid' })[options.content],
+    team_statistics: 'team_gp_stats',
     standings: options.competitors === 'teams' ? 'constructor_standings' : 'driver_standings',
     progression: options.competitors === 'teams' ? 'constructor_points_progression' : 'driver_points_progression',
   })[module.type] ?? null;
@@ -1031,7 +1032,8 @@ export class RetainedSources {
     const sessionBound = ['timing', 'lap_chart', 'tyres', 'pit_stops', 'incidents'].includes(module.type)
       || primary === 'track_weather' || primary === 'starting_grid'
       || module.type === 'standings' && module.fields.some(id => id.startsWith('predicted_'));
-    const signature = JSON.stringify([module.type, duelKeys ?? primary, module.options.content, module.options.competitors, module.options.range]);
+    const sourceKeys = module.type === 'team_statistics' ? teamStatisticsSources(module) : duelKeys ?? primary;
+    const signature = JSON.stringify([module.type, sourceKeys, module.options.content, module.options.competitors, module.options.range]);
     let saved = this.snapshots.get(module.id);
     if (saved?.signature !== signature) { this.snapshots.delete(module.id); saved = null; }
     const sensitive = definition?.spoiler || ['timing', 'lap_chart', 'tyres', 'pit_stops', 'incidents'].includes(module.type) || primary === 'track_weather';

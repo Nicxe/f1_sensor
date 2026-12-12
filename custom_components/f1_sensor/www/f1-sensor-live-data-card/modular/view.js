@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-let chartLoading, mapLoading, radarLoading, telemetryLoading, teamRadioLoading, tyreHistoryLoading;
+let chartLoading, mapLoading, radarLoading, telemetryLoading, teamRadioLoading, tyreHistoryLoading, teamStatisticsLoading;
 const [{ LitElement, html, css, repeat }, { FIELDS, fieldDefinition, moduleFields, moduleFocusKinds, INCIDENT_SIGNALS, label, translatePlural, words }, { formatTime, formatTimingGap, formatDelta, timingStatus, SIGNALS, statusColors, safeImageUrl, compoundMeta, trackSignal, logoDimensions }, { getTeamLogoMeta }, { resolvePresentation }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./catalog.js'), load('./semantics.js'), load('../platform/branding.js'), load('./config.js'),
 ]);
@@ -508,6 +508,7 @@ export class F1ModuleView extends LitElement {
       case 'minisectors': return this.timing();
       case 'tyres': return this.module.options.content === 'history' ? this.tyreHistory() : this.results();
       case 'teammate_duels': return this.teammateDuels();
+      case 'team_statistics': return this.teamStatistics();
       case 'results': case 'standings': case 'pit_stops': return this.results();
       case 'strategy': return this.strategy();
       case 'battles': case 'timeline': case 'incidents': return this.model.summary || this.module.options.presentation === 'table' ? this.results() : this.incidents();
@@ -522,6 +523,16 @@ export class F1ModuleView extends LitElement {
       case 'race_control': return this.events();
       default: return this.empty(this.w('modular.this_module_needs_a_newer_card_version_its_settings_are_preserved'));
     }
+  }
+  teamStatistics() {
+    if (!this.teamStatisticsRequested) {
+      this.teamStatisticsRequested = true;
+      teamStatisticsLoading ??= load('./team-statistics-view.js').catch(error => { teamStatisticsLoading = null; throw error; });
+      teamStatisticsLoading.catch(() => { this.teamStatisticsError = true; this.requestUpdate(); });
+    }
+    if (this.teamStatisticsError) return this.empty(this.w('modular.this_module_needs_a_newer_card_version_its_settings_are_preserved'));
+    return html`<f1-team-statistics-view part="team-statistics" .module=${this.module} .model=${this.model}
+      .settings=${this.settings} ?compact=${this.compactPresentation}></f1-team-statistics-view>`;
   }
   teammateDuels() {
     const { pair, pairs, sections, unpairedCount } = this.model;

@@ -53,6 +53,8 @@ LIVE_DATA_CARD_ASSET_FILENAMES = (
     "modular/event-focus.js",
     "modular/minisector-data.js",
     "modular/season-data.js",
+    "modular/team-statistics.js",
+    "modular/team-statistics-view.js",
     "modular/session-data.js",
     "modular/team-radio-data.js",
     "modular/analysis-data.js",

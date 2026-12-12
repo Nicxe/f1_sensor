@@ -20,6 +20,7 @@ from .static_data_models import (
     TrackTimeModel,
     WeatherModel,
 )
+from .team_statistics import TeamGPStatsModel, TeamQualifyingModel, TeamSprintStatsModel
 from .teammate_duels import (
     TeammateDuelsModel,
     TeammateGPStatsModel,
@@ -27,7 +28,14 @@ from .teammate_duels import (
     TeammateSprintModel,
 )
 
-TEAMMATE_PRODUCTS = {
+TEAM_STAT_PRODUCTS = {
+    "team_gp_stats": ("season_results_coordinator", TeamGPStatsModel),
+    "team_qualifying": ("qualifying_results_coordinator", TeamQualifyingModel),
+    "team_sprint_stats": ("sprint_results_coordinator", TeamSprintStatsModel),
+}
+
+SEASON_CLASSIFICATIONS = {
+    **TEAM_STAT_PRODUCTS,
     "teammate_duels": ("season_results_coordinator", TeammateDuelsModel),
     "teammate_gp_stats": ("season_results_coordinator", TeammateGPStatsModel),
     "teammate_qualifying": ("qualifying_results_coordinator", TeammateQualifyingModel),
@@ -54,7 +62,7 @@ DATA_PRODUCTS.update(
         "weather": ("race_weather_coordinator", WeatherModel),
         "last_race_results": ("last_race_coordinator", LastRaceModel),
         "season_results": ("season_results_coordinator", SeasonResultsModel),
-        **TEAMMATE_PRODUCTS,
+        **SEASON_CLASSIFICATIONS,
         "sprint_results": ("sprint_results_coordinator", SprintResultsModel),
         "lap_position_progression": (
             "lap_position_progression_coordinator",
@@ -75,7 +83,7 @@ DATA_DEPENDENCIES = {
     "next_race": ("race_coordinator", "next_race_history_coordinator"),
     **{
         key: ("race_coordinator", source)
-        for key, (source, _) in TEAMMATE_PRODUCTS.items()
+        for key, (source, _) in SEASON_CLASSIFICATIONS.items()
     },
     "weather": ("race_weather_coordinator", "race_coordinator"),
     "fia_documents": ("fia_documents_coordinator", "race_coordinator"),

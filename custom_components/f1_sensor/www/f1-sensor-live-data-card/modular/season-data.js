@@ -32,7 +32,7 @@ const usableColor = value => {
   return candidate && /^#[0-9a-f]{6}$/i.test(candidate) ? candidate.toLowerCase() : null;
 };
 const colorKey = value => key(normalizeTeamName(value) ?? value).toLocaleLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-const progressionColor = (teams, item, index) => {
+export const progressionColor = (teams, item, index) => {
   const supplied = usableColor(item.rawColor);
   if (!teams) {
     const knownDriver = PROGRESSION_DRIVER_COLORS[key(item.driver).toUpperCase()];

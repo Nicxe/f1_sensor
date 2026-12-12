@@ -195,7 +195,69 @@ export const WEATHER_FIELDS = [
   timestamps: { source: 'utc', received: 'not_provided', updated: 'entity.last_updated', displayed: 'snapshot' },
   presentations: ['summary', 'list'],
 }));
+const TEAM_SOURCES = { standings: 'constructor_standings', gp: 'team_gp_stats', sprint: 'team_sprint_stats', qualifying: 'team_qualifying' };
+const TEAM_FIELDS = [
+  ['team_position', 'standings', 'position'],
+  ['team_points', 'standings', 'points', 'points'],
+  ['team_gp_points', 'gp', 'points', 'points'],
+  ['team_wins', 'gp', 'position'],
+  ['team_podiums', 'gp', 'position'],
+  ['team_fastest_laps', 'gp', 'fastest'],
+  ['team_best_finish', 'gp', 'position'],
+  ['team_avg_finish', 'gp', 'position', 'number'],
+  ['team_avg_points', 'weekend', 'points', 'points'],
+  ['team_one_two', 'gp', 'position'],
+  ['team_double_podium', 'gp', 'position'],
+  ['team_both_points', 'gp', 'points'],
+  ['team_one_points', 'gp', 'points'],
+  ['team_no_points', 'gp', 'points'],
+  ['team_scoreless_weekends', 'weekend', 'points'],
+  ['team_both_classified', 'gp', 'position'],
+  ['team_dnf', 'gp', 'status'],
+  ['team_dns', 'gp', 'status'],
+  ['team_dsq', 'gp', 'status'],
+  ['team_unknown', 'gp', 'status'],
+  ['team_unclassified', 'gp', 'position'],
+  ['team_double_dnf', 'gp', 'status'],
+  ['team_finish_rate', 'gp', 'status', 'percent'],
+  ['team_laps', 'gp', 'laps'],
+  ['team_distance_pct', 'gp', 'laps', 'percent'],
+  ['team_finish_streak', 'gp', 'status'],
+  ['team_qualifying_first', 'qualifying', 'position'],
+  ['team_avg_qualifying', 'qualifying', 'position', 'number'],
+  ['team_q2', 'qualifying', 'q2'],
+  ['team_q3', 'qualifying', 'q3'],
+  ['team_both_q3', 'qualifying', 'q3'],
+  ['team_front_row', 'gp', 'grid'],
+  ['team_qualifying_gain', 'qualifying', 'position', 'number'],
+  ['team_qualifying_gap', 'qualifying', 'gap_ms', 'seconds_delta'],
+  ['team_sprint_points', 'sprint', 'points', 'points'],
+  ['team_sprint_wins', 'sprint', 'position'],
+  ['team_sprint_podiums', 'sprint', 'position'],
+  ['team_sprint_one_two', 'sprint', 'position'],
+  ['team_sprint_both_points', 'sprint', 'points'],
+  ['team_sprint_dnf', 'sprint', 'status'],
+  ['team_sprint_unknown', 'sprint', 'status'],
+  ['team_sprint_share', 'weekend', 'points', 'percent'],
+  ['team_best_weekend', 'weekend', 'points', 'points'],
+  ['team_worst_weekend', 'weekend', 'points', 'points'],
+  ['team_points_streak', 'weekend', 'points'],
+  ['team_scoreless_streak', 'weekend', 'points'],
+].map(([id, kind, property, type = 'integer']) => {
+  const weekend = kind === 'weekend';
+  const path = kind === 'standings' ? `constructor_standings[].${property}` : `rounds[].teams[].cars[].${property}`;
+  return basic(id, `modular.${id}`, weekend ? TEAM_SOURCES.sprint : TEAM_SOURCES[kind], path, type, {
+    modes: ['results'], sessions: weekend ? ['race', 'sprint'] : [({ gp: 'race', standings: 'all' })[kind] ?? kind],
+    identity: ['entry', 'season', 'constructor'], generation: 'season', freshness: 'published',
+    unit: type === 'percent' ? '%' : type === 'seconds_delta' ? 's' : null,
+    presentations: ['summary', 'table'], sortable: true, spoiler: true,
+    timestamps: { source: 'not_provided', received: 'subscription.received_at', updated: 'not_provided', displayed: 'snapshot' },
+  });
+});
+const teamFieldIds = TEAM_FIELDS.map(field => field.id);
+
 export const FIELDS = Object.fromEntries([
+  ...TEAM_FIELDS,
   ...SESSION_FIELDS,
   ...RESULT_FIELDS,
   ...TIMING_FIELDS,
@@ -331,6 +393,22 @@ export const MODULES = {
     mark_new_messages: { type: 'boolean', default: true, label: 'Mark new messages' },
     show_transcription_status: { type: 'boolean', default: true, label: 'Show transcription status' },
   }, ['team_radio', 'driver_list'], { spoiler: true, focus: ['driver', 'team'], experimental: true, defaultFields: ['radio_driver', 'radio_team', 'radio_audio', 'radio_transcript', 'radio_time'] }),
+  team_statistics: module('team_statistics', 'modular.team_statistics', teamFieldIds, {
+    presentation: { type: 'enum', values: ['auto', 'profile', 'comparison', 'table'], default: 'auto', label: 'modular.team_presentation' },
+    selected: { type: 'source_list', default: [], label: 'modular.team_selected' },
+    period: { type: 'enum', values: ['season', 'last_3', 'last_5', 'last_10', 'custom'], default: 'season', label: 'modular.team_period' },
+    start_round: { type: 'source_choice', default: '', label: 'First round' },
+    end_round: { type: 'source_choice', default: '', label: 'Last round' },
+    sort: { type: 'enum', values: teamFieldIds, default: 'team_points', label: 'Sort by' },
+    direction: { type: 'enum', values: ['asc', 'desc'], default: 'desc', label: 'Direction' },
+    show_selector: { type: 'boolean', default: true, label: 'modular.team_show_selector' },
+    show_period: { type: 'boolean', default: true, label: 'modular.team_show_period' },
+    show_form: { type: 'boolean', default: true, label: 'modular.team_show_form' },
+    show_rounds: { type: 'boolean', default: false, label: 'modular.team_show_rounds' },
+    show_drivers: { type: 'boolean', default: false, label: 'modular.team_show_drivers' },
+    team_colors: { type: 'boolean', default: true, label: 'modular.team_colors' },
+    spoiler_placeholder: { type: 'text', default: '', label: 'Spoiler placeholder' },
+  }, Object.values(TEAM_SOURCES), { spoiler: true, defaultFields: ['team_position', 'team_points', 'team_wins', 'team_podiums', 'team_both_points', 'team_dnf'] }),
   teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds', 'duel_gp_stats', 'duel_qualifying', 'duel_sprint', 'duel_dnf'], {
     pair: { type: 'source_choice', default: '', label: 'modular.duel_pair' },
     show_selector: { type: 'boolean', default: true, label: 'modular.duel_show_selector' },
@@ -611,6 +689,23 @@ export function defaultFields(module) {
 export function teammateDuelSources(module) {
   const fields = module.fields ?? MODULES.teammate_duels.defaultFields;
   return MODULES.teammate_duels.sources.filter(source => fields.some(id => FIELDS[id]?.source === source));
+}
+export function teamStatisticsFields(module, period = module.options?.period ?? 'season') {
+  const fields = module.fields ?? MODULES.team_statistics.defaultFields;
+  return fields.filter(id => teamFieldIds.includes(id) && (id !== 'team_position' || period === 'season'));
+}
+// GP rounds establish the period and constructor IDs. Optional sessions are
+// shared across every team and card, regardless of the order of the fields.
+export function teamStatisticsSources(module) {
+  const fields = module.fields ?? MODULES.team_statistics.defaultFields;
+  const options = module.options ?? {};
+  const sources = new Set([TEAM_SOURCES.gp, TEAM_SOURCES.standings]);
+  for (const id of fields) {
+    if (teamFieldIds.includes(id)) sources.add(FIELDS[id].source);
+  }
+  if (options.show_drivers || options.show_rounds ||
+    (fields.includes('team_points') && (options.period ?? 'season') !== 'season')) sources.add(TEAM_SOURCES.sprint);
+  return [...sources];
 }
 export function moduleFields(module) {
   if (module.type === 'archive') return module.options?.content === 'classification' ? MODULES.archive.fields.filter(id => id !== 'lap_series') : ['lap_series'];

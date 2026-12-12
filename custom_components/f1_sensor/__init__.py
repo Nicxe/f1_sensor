@@ -2100,9 +2100,12 @@ async def _async_setup_entry(
             "season_results",
             "teammate_duels",
             "teammate_gp_stats",
+            "team_gp_stats",
             "sprint_results",
             "teammate_sprint",
+            "team_sprint_stats",
             "teammate_qualifying",
+            "team_qualifying",
             "lap_position_progression",
             "calendar",
         )
@@ -2121,6 +2124,7 @@ async def _async_setup_entry(
             "season_results",
             "teammate_duels",
             "teammate_gp_stats",
+            "team_gp_stats",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -2131,6 +2135,7 @@ async def _async_setup_entry(
         for k in (
             "sprint_results",
             "teammate_sprint",
+            "team_sprint_stats",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -2410,7 +2415,7 @@ async def _async_setup_entry(
             "F1 Qualifying Results Coordinator",
             "QualifyingResults",
         )
-        if "teammate_qualifying" in enabled
+        if {"teammate_qualifying", "team_qualifying"} & enabled
         else None
     )
     sprint_results_coordinator = (
@@ -10138,6 +10143,14 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
     def requested_season(self) -> str | None:
         """Season selected by the shared calendar when it is available."""
         return self._extract_season(getattr(self._season_source, "data", None))
+
+    @property
+    def season_calendar(self) -> dict | None:
+        """Expose current schedule metadata without starting another fetch."""
+        source = self._season_source
+        if source is None or not source.last_update_success:
+            return None
+        return source.data
 
     @property
     def needs_season_refresh(self) -> bool:

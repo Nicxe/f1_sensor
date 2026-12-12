@@ -69,7 +69,7 @@ The card combines the following modules in one visual editor. [Choose a focused 
 | --- | --- |
 | Plan a weekend | Overview, Schedule, Weather, Precipitation radar (beta) |
 | Follow a session | [Timing](/cards/timing), [Minisectors](/cards/minisectors), Race Control, [Team Radio (experimental)](/cards/team-radio), Tyres, [Pit stops](/cards/pit-stops), Incidents |
-| Review results | Results, Teammate duels, Championship, Historical archive, Season progression |
+| Review results | Results, Teammate duels, Team statistics, Championship, Historical archive, Season progression |
 | Analyse a session | Lap history chart, Session timeline, Strategy analysis, Battles and position changes, Track map |
 | Watch later | Replay, Replay telemetry |
 | Read official material | FIA documents |
@@ -133,6 +133,48 @@ modules:
       - duel_sprint
       - duel_dnf
       - duel_rounds
+```
+
+</details>
+
+### Team statistics module {/* #team-statistics-module */}
+
+Add **Team statistics** to follow a constructor throughout the current season. Each result counts towards the team the driver represented that weekend. A driver change keeps the team's record intact.
+
+1. Under **Choose statistics**, start with **Season overview**, **Race status** or another preset. Open **Content and columns** to select and reorder individual measures.
+2. Under **Module options**, leave **Team layout** on **Automatic**. Select one team for a profile, two or three for a side-by-side comparison, or four or more for a sortable table. Leave all teams unchecked to show the full table.
+3. Choose **Full season**, the last 3, 5 or 10 weekends, or a range of rounds. You can also show driver contributions and open round details to check both cars' results.
+
+The module uses published Jolpica results. Each period covers the same completed Grands Prix for every team. Qualifying and sprint results join a weekend once its GP results arrive. The form table shows GP points only.
+
+| Measure | How to read it |
+| --- | --- |
+| Points | **Full season** uses the [constructor standings](/entities/constructor-standings) for position and points. A shorter period adds GP and sprint points from the selected weekends. |
+| Podiums | Each car in the top three counts once. A one-two finish gives the team two podiums and one double podium. |
+| Retirements | A classified car can still have a DNF. Non-starts, disqualifications and uncertain starts have separate counts. |
+| Finish rate | The percentage of cars that finished among those recorded as finishing or retiring. |
+| Qualifying | Q2 and Q3 counts require a recorded time. The average gap uses each car's last timed segment in common with the fastest qualifier. |
+
+A dash means the value is unavailable. For example, if a scheduled sprint result is missing, you can still see the GP points. The combined weekend total shows a dash.
+
+<details>
+  <summary>Compare McLaren and Ferrari over the last five weekends</summary>
+
+```yaml
+type: custom:f1-sensor-card
+modules:
+  - type: team_statistics
+    fields:
+      - team_points
+      - team_wins
+      - team_podiums
+      - team_both_points
+      - team_dnf
+      - team_finish_rate
+    options:
+      selected: [mclaren, ferrari]
+      period: last_5
+      show_rounds: true
 ```
 
 </details>
