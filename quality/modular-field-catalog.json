@@ -2,13 +2,14 @@
   "format_version": 1,
   "configuration_version": 3,
   "generated_from": "modular/catalog.js",
-  "field_count": 162,
-  "module_count": 24,
+  "field_count": 208,
+  "module_count": 25,
   "sources": [
     "analysis",
     "analysis/telemetry_compare",
     "automatic_weather",
     "championship_prediction_drivers",
+    "constructor_standings",
     "current_session",
     "current_tyres",
     "driver_positions",
@@ -32,7 +33,10 @@
     "session_time_elapsed",
     "session_time_remaining",
     "starting_grid",
+    "team_gp_stats",
+    "team_qualifying",
     "team_radio",
+    "team_sprint_stats",
     "teammate_duels",
     "teammate_gp_stats",
     "teammate_qualifying",
@@ -8765,6 +8769,1687 @@
                 "displayed": "snapshot"
               },
               "type": "datetime",
+              "unit": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "team_statistics",
+      "label": "modular.team_statistics",
+      "sources": [
+        "constructor_standings",
+        "team_gp_stats",
+        "team_qualifying",
+        "team_sprint_stats"
+      ],
+      "variants": [
+        {
+          "id": "default",
+          "options": {},
+          "fields": [
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_position",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_position",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "constructor_standings[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "all"
+              ],
+              "sortable": true,
+              "source": "constructor_standings",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "constructor_standings[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "all"
+              ],
+              "sortable": true,
+              "source": "constructor_standings",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "points",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_gp_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_gp_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "points",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_wins",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_wins",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_podiums",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_podiums",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_fastest_laps",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_fastest_laps",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].fastest",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_best_finish",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_best_finish",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_avg_finish",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_avg_finish",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "number",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_avg_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_avg_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race",
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "points",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_one_two",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_one_two",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_double_podium",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_double_podium",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_both_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_both_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_one_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_one_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_no_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_no_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_scoreless_weekends",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_scoreless_weekends",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race",
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_both_classified",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_both_classified",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_dnf",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_dnf",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_dns",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_dns",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_dsq",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_dsq",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_unknown",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_unknown",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_unclassified",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_unclassified",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_double_dnf",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_double_dnf",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_finish_rate",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_finish_rate",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "percent",
+              "unit": "%"
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_laps",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_laps",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].laps",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_distance_pct",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_distance_pct",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].laps",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "percent",
+              "unit": "%"
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_finish_streak",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_finish_streak",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_qualifying_first",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_qualifying_first",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": true,
+              "source": "team_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_avg_qualifying",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_avg_qualifying",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": true,
+              "source": "team_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "number",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_q2",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_q2",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].q2",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": true,
+              "source": "team_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_q3",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_q3",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].q3",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": true,
+              "source": "team_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_both_q3",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_both_q3",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].q3",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": true,
+              "source": "team_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_front_row",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_front_row",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].grid",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": true,
+              "source": "team_gp_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_qualifying_gain",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_qualifying_gain",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": true,
+              "source": "team_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "number",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_qualifying_gap",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_qualifying_gap",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].gap_ms",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "qualifying"
+              ],
+              "sortable": true,
+              "source": "team_qualifying",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "seconds_delta",
+              "unit": "s"
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "points",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_wins",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_wins",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_podiums",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_podiums",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_one_two",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_one_two",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].position",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_both_points",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_both_points",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_dnf",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_dnf",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_unknown",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_unknown",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].status",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_sprint_share",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_sprint_share",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race",
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "percent",
+              "unit": "%"
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_best_weekend",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_best_weekend",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race",
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "points",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_worst_weekend",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_worst_weekend",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race",
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "points",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_points_streak",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_points_streak",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race",
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "public",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team_scoreless_streak",
+              "identity": [
+                "entry",
+                "season",
+                "constructor"
+              ],
+              "label": "modular.team_scoreless_streak",
+              "mobile": 0,
+              "modes": [
+                "results"
+              ],
+              "path": "rounds[].teams[].cars[].points",
+              "presentations": [
+                "summary",
+                "table"
+              ],
+              "sessions": [
+                "race",
+                "sprint"
+              ],
+              "sortable": true,
+              "source": "team_sprint_stats",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "subscription.received_at",
+                "updated": "not_provided",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
               "unit": null
             }
           ]

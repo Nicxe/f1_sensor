@@ -10,13 +10,18 @@ import {
 
 test('generated modular field catalog matches every delivered module variant', async () => {
   const catalog = buildCatalog();
-  assert.equal(catalog.module_count, 24);
+  assert.equal(catalog.module_count, 25);
   assert.ok(catalog.field_count > 100);
   assert.ok(catalog.sources.includes('analysis'));
   assert.ok(catalog.sources.includes('history/results'));
   assert.ok(catalog.sources.includes('track_map'));
   assert.ok(catalog.sources.includes('minisectors'));
   assert.ok(catalog.sources.includes('teammate_duels'));
+  const teamFields = catalog.modules.find(item => item.id === 'team_statistics').variants[0].fields;
+  assert.equal(teamFields.length, 46);
+  assert.deepEqual([...new Set(teamFields.map(field => field.source))].sort(),
+    ['constructor_standings', 'team_gp_stats', 'team_qualifying', 'team_sprint_stats']);
+  assert.ok(teamFields.every(field => field.spoiler && field.sortable));
   const [json, markdown] = await Promise.all([
     readFile(new URL('../quality/modular-field-catalog.json', import.meta.url), 'utf8'),
     readFile(new URL('../quality/modular-field-catalog.md', import.meta.url), 'utf8'),

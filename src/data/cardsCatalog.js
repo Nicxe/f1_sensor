@@ -233,6 +233,24 @@ export const cardsCatalog = [
     "nativeAnchor": true
   },
   {
+    "id": "team_statistics",
+    "title": "Team statistics",
+    "category": "Results",
+    "description": "Follow one team, compare selected constructors or sort the whole field by points, podiums, retirements and more.",
+    "href": "/cards/cards-overview#team-statistics-module",
+    "availability": [
+      "Published results for the current season"
+    ],
+    "keywords": "team statistics constructor comparison season standings points wins podiums DNF reliability sprint qualifying form",
+    "sources": [
+      "constructor_standings",
+      "team_gp_stats",
+      "team_sprint_stats",
+      "team_qualifying"
+    ],
+    "nativeAnchor": true
+  },
+  {
     "id": "standings",
     "title": "Championship",
     "category": "Results",
