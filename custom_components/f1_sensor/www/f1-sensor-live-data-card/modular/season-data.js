@@ -32,6 +32,7 @@ const usableColor = value => {
   return candidate && /^#[0-9a-f]{6}$/i.test(candidate) ? candidate.toLowerCase() : null;
 };
 const colorKey = value => key(normalizeTeamName(value) ?? value).toLocaleLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const knownTeamColor = (...names) => names.map(value => PROGRESSION_TEAM_COLORS[colorKey(value)]).find(Boolean);
 export const progressionColor = (teams, item, index) => {
   const supplied = usableColor(item.rawColor);
   if (!teams) {
@@ -39,7 +40,7 @@ export const progressionColor = (teams, item, index) => {
     if (knownDriver) return knownDriver;
     if (supplied) return supplied;
   }
-  const knownTeam = [item.team_id, item.team, item.id, item.name].map(value => PROGRESSION_TEAM_COLORS[colorKey(value)]).find(Boolean);
+  const knownTeam = knownTeamColor(item.team_id, item.team, item.id, item.name);
   return knownTeam ?? supplied ?? PROGRESSION_FALLBACK_COLORS[index % PROGRESSION_FALLBACK_COLORS.length];
 };
 
@@ -126,7 +127,7 @@ function duelPairs(attrs) {
 
 // Each product can arrive independently. A sprint or qualifying pair can be
 // selectable before the first Grand Prix without borrowing another pair's score.
-export function teammateDuelModel(hass, entry, module, { preview = false, retained = false, expandedPair = null } = {}) {
+export function teammateDuelModel(hass, entry, module, { preview = false, retained = false, expandedPair = null, choiceForSeason } = {}) {
   const products = teammateDuelSources(module).map(key => source(hass, entry, key));
   const available = products.filter(item => item.status === 'available' && item.data_status !== 'stale'
     && Number.isInteger(item.attributes.season) && item.attributes.season >= 1950);
@@ -136,11 +137,26 @@ export function teammateDuelModel(hass, entry, module, { preview = false, retain
   for (const product of products) {
     const active = current.includes(product);
     const choices = active ? duelPairs(product.attributes) : [];
-    for (const item of choices) if (!lineups.has(item.id)) lineups.set(item.id, item);
+    // Keep teams in source order. A reserve driver seen only in qualifying
+    // still belongs beside their team's GP pairing in both selectors.
+    for (const item of choices) {
+      if (!lineups.has(item.constructor_id)) lineups.set(item.constructor_id, new Map());
+      const team = lineups.get(item.constructor_id);
+      if (!team.has(item.id)) team.set(item.id, item);
+    }
     sections[product.key] = { source: product, active, choices };
   }
-  const pairs = [...lineups.values()];
-  const pair = module.options.pair ? pairs.find(item => item.id === module.options.pair) : pairs[0];
+  const pairs = [...lineups.values()].flatMap(team => [...team.values()]);
+  const choice = season ? choiceForSeason?.(season) : null;
+  const remember = module.options.start_pair === 'last' && module.options.show_selector !== false;
+  const requested = choice?.pair || (remember ? choice?.lastPair : module.options.pair);
+  const match = requested ? pairs.find(item => item.id === requested) : pairs[0];
+  // A saved preference may disappear with a line-up change. An explicit
+  // preset must never silently show a different team under its heading.
+  const pair = match ?? (remember ? pairs[0] : undefined);
+  const lastPairMissing = Boolean(requested && !match && pair);
+  const missingPair = !remember && !pair ? requested : '';
+  const teamColor = pair ? knownTeamColor(pair.constructor_id, pair.constructor_name) ?? usableColor(pair.team_color) : null;
   for (const section of Object.values(sections)) {
     section.pair = section.choices.find(item => item.id === pair?.id) ?? null;
     section.unpaired = section.active ? records(section.source.attributes.unpaired)
@@ -155,12 +171,13 @@ export function teammateDuelModel(hass, entry, module, { preview = false, retain
   // Only GP summaries carry the revision accepted by the detail endpoint.
   const eligible = Boolean(selection && gp?.pair?.revision && connected
     && (preview || gp.source.transport === 'direct' && gp.source.data_status === 'ready'));
-  const expanded = Boolean(gp?.pair && selection && selection === expandedPair && module.fields.includes('duel_rounds'));
-  const query = expanded && eligible ? {
+  const rounds = module.fields.includes('duel_rounds');
+  const expanded = Boolean(gp?.pair && selection && selection === (choice?.expanded_pair ?? expandedPair) && rounds);
+  const query = eligible && rounds && (expanded || module.options.presentation === 'comparison') ? {
     type: 'f1_sensor/teammate_duels/details', entry_id: entry.entry_id, season, constructor_id: pair.constructor_id,
     driver_ids: pair.drivers.map(driver => driver.id), revision: gp.pair.revision,
   } : null;
-  return { source: selected, context: { season }, pairs, pair, sections, selection, snapshot, eligible, expanded, query,
+  return { source: selected, context: { season }, pairs, pair, teamColor, lastPairMissing, missingPair, sections, selection, snapshot, eligible, expanded, query,
     roundCount: selected?.attributes.round_count, unpairedCount: gp?.unpaired ?? 0 };
 }
 

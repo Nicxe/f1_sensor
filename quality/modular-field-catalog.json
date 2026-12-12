@@ -10489,7 +10489,8 @@
               ],
               "path": "pairs[].wins + pairs[].counted + pairs[].excluded",
               "presentations": [
-                "summary"
+                "summary",
+                "comparison"
               ],
               "sessions": [
                 "all"
@@ -10526,7 +10527,8 @@
               ],
               "path": "teammate_duels/details.results[]",
               "presentations": [
-                "detail"
+                "detail",
+                "comparison"
               ],
               "sessions": [
                 "all"
@@ -10562,7 +10564,8 @@
               ],
               "path": "pairs[].stats",
               "presentations": [
-                "table"
+                "table",
+                "comparison"
               ],
               "sessions": [
                 "race"
@@ -10598,7 +10601,8 @@
               ],
               "path": "pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats",
               "presentations": [
-                "table"
+                "table",
+                "comparison"
               ],
               "sessions": [
                 "qualifying"
@@ -10634,7 +10638,8 @@
               ],
               "path": "pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats",
               "presentations": [
-                "table"
+                "table",
+                "comparison"
               ],
               "sessions": [
                 "sprint"
@@ -10670,7 +10675,8 @@
               ],
               "path": "pairs[].stats.dnf + dns + dsq + unclassified + unknown_status",
               "presentations": [
-                "table"
+                "table",
+                "comparison"
               ],
               "sessions": [
                 "race"

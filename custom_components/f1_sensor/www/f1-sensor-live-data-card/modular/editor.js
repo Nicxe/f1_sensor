@@ -112,7 +112,7 @@ export class F1SensorCardEditor extends LitElement {
   syncEditorSource(entry, module) {
     const wanted = new Set();
     if (this.isConnected && this.hass?.connection && entry) {
-      if (['teammate_duels', 'team_statistics'].includes(module?.type)) {
+      if (module?.type === 'team_statistics' || (module?.type === 'teammate_duels' && module.options.start_pair === 'preset')) {
         wanted.add('session_context');
         if (module.enabled && spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') {
           const keys = module.type === 'team_statistics' ? teamStatisticsSources(module) : teammateDuelSources(module);
@@ -167,6 +167,7 @@ export class F1SensorCardEditor extends LitElement {
     const missing = saved && !this.entries.some(entry => entry.entry_id === saved);
     if (missing && !this.templateEntry) { this.error = this.w('modular.choose_an_f1_sensor_installation_for_this_template'); return; }
     const card = configAPI.copyConfig(this.pendingTemplate.card);
+    for (const module of card.modules) configAPI.renewDuelPreference(module);
     if (missing) card.f1_entry_id = this.templateEntry;
     this.updateConfig(() => card);
     this.selected = card.modules[0]?.id ?? '';
@@ -211,6 +212,9 @@ export class F1SensorCardEditor extends LitElement {
           if (key === 'session_key') module.options.selected = [];
         }
         module.options[key] = value;
+        if (module.type === 'teammate_duels' && key === 'start_pair' && value === 'last' && !module.options.preference_id) {
+          configAPI.renewDuelPreference(module);
+        }
       }
       return config;
     });
@@ -545,11 +549,18 @@ export class F1SensorCardEditor extends LitElement {
           if (value && !choices.some(([id]) => id === value)) choices.push([value, `${value} · ${this.w('modular.saved_selection')}`]);
           return this.select(title, value, [['', this.w('modular.all_available_rounds')], ...choices], value => this.setOption(key, value));
         }
+        if (module.type === 'teammate_duels' && option.type === 'enum') {
+          if (key === 'start_pair' && !module.options.show_selector) return '';
+          const names = key === 'presentation'
+            ? { comparison: 'modular.duel_comparison', table: 'modular.duel_table' }
+            : { last: 'modular.duel_start_last', preset: 'modular.duel_start_preset' };
+          return this.select(title, value, option.values.map(id => [id, this.w(names[id])]), next => this.setOption(key, next));
+        }
         if (module.type === 'teammate_duels' && key === 'pair') {
-          const entry = this.config.f1_entry_id ? this.entries.find(item => item.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
+          if (module.options.start_pair !== 'preset') return '';
           const selected = this.editorDataEntry(entry);
-          const clear = spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
-          const choices = clear ? teammateDuelModel(this.hass, selected, module).pairs.map(pair => [pair.id, pair.label]) : [];
+          const clear = module.enabled && selected && spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
+          const choices = clear ? teammateDuelModel(this.hass, selected, module, { preview: true }).pairs.map(pair => [pair.id, pair.label]) : [];
           if (value && !choices.some(([id]) => id === value)) choices.push([value, this.w('modular.saved_selection_unavailable')]);
           return this.select(title, value, [['', this.w('modular.duel_first_pair')], ...choices], value => this.setOption(key, value));
         }

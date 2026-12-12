@@ -100,9 +100,19 @@ The focused guides in the finder cover Timing, Minisectors, Team Radio, Pit stop
 
 ### Teammate duels module {/* #teammate-duels-module */}
 
-Add **Teammate duels** in the visual editor and choose a driver pair. Each team and driver combination has its own record. When a team changes drivers, select the new pairing to follow their results together.
+Select the team name on the dashboard to switch pairs without editing the card. Each option shows the team and both drivers. If a team changes its lineup, each pairing has its own results.
 
-The default view shows the Grand Prix score and a button to open the round details. Select the module and tick the fields you want. For example, select only **Qualifying** to build a qualifying comparison before the first Grand Prix results arrive.
+In the visual editor, select **Teammate duels** and open **Module options**.
+
+1. Set **View** to **Comparison** for side-by-side bars and values, or **Table** for rows and columns. The card opens directly in that view.
+2. Under **Open with**, choose **Last selected pair** to resume on this device. Choose **Preset driver pair** and set **Driver pair** to start with the same pair every time.
+3. Leave **Show driver pair selector** on to switch pairs on the dashboard. Turning it off hides **Open with** and uses the preset.
+
+New modules in the visual editor start with **Comparison** and **Last selected pair**. Existing modules keep **Table** and their saved pair. With no previous choice or an unavailable last pair, the first available pair appears. A missing preset shows a message instead.
+
+Your browser remembers the last pair separately for each Home Assistant user, F1 Sensor installation, dashboard view, module and season. The editor preview leaves it unchanged. If browser storage is blocked, you can still switch pairs while the card is open.
+
+Under **Content and columns**, choose and reorder the fields. The default fields are **Head-to-head score** and **Round details**. You can select **Qualifying** alone before the first Grand Prix results arrive.
 
 | Field | What you can compare |
 | --- | --- |
@@ -113,6 +123,8 @@ The default view shows the Grand Prix score and a button to open the round detai
 | Sprint | Sprint race results, points, podiums and retirements. Sprint qualifying is separate. |
 | DNF and race status | GP retirements, non-starts, disqualifications, unclassified results and uncertain statuses. |
 
+In **Comparison**, open **More statistics** for the remaining measures. Bold values show the better result, including fewer retirements. A dash means a value is unavailable. With **Round details** enabled, each numbered box represents a Grand Prix the pair shared. Select **Show round details** in either view to see why a round was excluded.
+
 Qualifying uses published positions before grid penalties. A missing Q1 time or a conflicting position can exclude a comparison. The Q2 and Q3 counts require a recorded time. A driver can reach Q3 without setting a time there.
 
 A driver who retires late can still be classified. That GP can count towards both the head-to-head score and the driver's DNF total. An ambiguous retirement with zero completed laps goes under unknown status because the result alone cannot confirm a start.
@@ -120,12 +132,18 @@ A driver who retires late can still be classified. That GP can count towards bot
 The card requests results for the selected fields only. Other cards share those results, even with the [optional GP sensor](/entities/teammate-duels) switched off. Qualifying and sprint scores stay separate from the GP score.
 
 <details>
-  <summary>YAML example with all six fields</summary>
+  <summary>YAML example with all six fields in Comparison</summary>
+
+Give each module its own `preference_id` when you copy this example. The visual editor creates one automatically.
 
 ```yaml
 type: custom:f1-sensor-card
 modules:
   - type: teammate_duels
+    options:
+      presentation: comparison
+      start_pair: last
+      preference_id: weekend-duels
     fields:
       - duel_score
       - duel_gp_stats

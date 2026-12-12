@@ -103,7 +103,16 @@ def test_timed_stop_and_go_penalty_replaces_under_investigation() -> None:
     ]
 
 
-def test_after_session_investigation_replaces_noted_incident() -> None:
+@pytest.mark.parametrize(
+    ("session", "reason"),
+    [
+        ("SESSION", "IMPEDING (22:10:13)"),
+        ("SPRINT", "CAUSING A COLLISION (17:38:19)"),
+        ("SESSION", "TRACK LIMITS (SQ1)"),
+        ("RACE", "TRACK LIMITS"),
+    ],
+)
+def test_after_session_investigation_replaces_noted_incident(session, reason) -> None:
     sensor = _build_sensor()
 
     _process_messages(
@@ -112,12 +121,12 @@ def test_after_session_investigation_replaces_noted_incident() -> None:
             {
                 "Utc": "2026-10-10T14:17:16",
                 "Category": "Other",
-                "Message": "TURN 5 INCIDENT INVOLVING CARS 27 (HUL) AND 55 (SAI) NOTED - IMPEDING (22:10:13)",
+                "Message": f"TURN 5 INCIDENT INVOLVING CARS 27 (HUL) AND 55 (SAI) NOTED - {reason}",
             },
             {
                 "Utc": "2026-10-10T14:18:34",
                 "Category": "Other",
-                "Message": "FIA STEWARDS: TURN 5 INCIDENT INVOLVING CARS 27 (HUL) AND 55 (SAI) WILL BE INVESTIGATED AFTER THE SESSION - IMPEDING (22:10:13)",
+                "Message": f"FIA STEWARDS: TURN 5 INCIDENT INVOLVING CARS 27 (HUL) AND 55 (SAI) WILL BE INVESTIGATED AFTER THE {session} - {reason}",
             },
         ],
     )
@@ -131,10 +140,27 @@ def test_after_session_investigation_replaces_noted_incident() -> None:
             "drivers": ["HUL", "SAI"],
             "racing_numbers": ["27", "55"],
             "location": "TURN 5",
-            "reason": "IMPEDING (22:10:13)",
+            "reason": reason,
             "after_race": True,
         }
     ]
+
+
+def test_sprint_review_without_a_prior_note_keeps_the_stated_reason() -> None:
+    sensor = _build_sensor()
+    _process_messages(
+        sensor,
+        [
+            {
+                "Message": "FIA STEWARDS: LAP 1 TURN 9 INCIDENT INVOLVING CAR 27 (HUL) "
+                "WILL BE INVESTIGATED AFTER THE SPRINT - LEAVING THE TRACK AND GAINING AN ADVANTAGE",
+            }
+        ],
+    )
+    assert sensor.state == 1
+    (review,) = sensor.extra_state_attributes["under_investigation"]
+    assert review["after_race"] is True
+    assert review["reason"] == "LEAVING THE TRACK AND GAINING AN ADVANTAGE"
 
 
 @pytest.mark.parametrize(

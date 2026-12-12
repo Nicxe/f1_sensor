@@ -431,6 +431,77 @@ async def test_http_errors_are_not_retried(
     assert len(session.calls) == 1
 
 
+@pytest.mark.parametrize(
+    ("status", "route", "location", "destination"),
+    [
+        (
+            301,
+            "schedules/2026/",
+            "/f1/v1/schedules/2026.json",
+            "/f1/v1/schedules/2026.json",
+        ),
+        (
+            302,
+            "results/round_test/SQ/",
+            "https://api.jolpi.ca/f1/v1/results/round_test/SQ/",
+            "/f1/v1/results/round_test/SQ/",
+        ),
+    ],
+)
+async def test_archive_redirect_shares_request_budget(
+    hass, status, route, location, destination
+) -> None:
+    origin = "https://api.jolpi.ca"
+    source = f"{origin}/f1/alpha/{route}"
+    payload = {"data": {"verified": True}}
+    session = _Session(
+        [_Response(status, headers={"Location": location}), _Response(payload=payload)]
+    )
+    client = await _client(hass, session)
+
+    assert await client.async_get_json(source) == payload
+    assert [item["url"] for item in session.calls] == [source, origin + destination]
+    assert all(item["allow_redirects"] is False for item in session.calls)
+    assert len(client._hour_requests) == 2
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://elsewhere.invalid/f1/v1/schedules/2026.json",
+        "http://api.jolpi.ca/f1/v1/schedules/2026.json",
+        "/f1/v1/schedules/2027.json",
+        "/f1/alpha/schedules/2026/",
+        "/f1/v1/schedules/2026.json?other=1",
+        "",
+    ],
+)
+async def test_archive_redirect_rejects_nonmatching_destinations(hass, location):
+    session = _Session([_Response(302, headers={"Location": location})])
+    client = await _client(hass, session)
+
+    with pytest.raises(JolpicaHTTPError):
+        await client.async_get_json("https://api.jolpi.ca/f1/alpha/schedules/2026/")
+
+    assert len(session.calls) == 1
+
+
+async def test_archive_redirect_stops_after_one_hop(hass):
+    url = "https://api.jolpi.ca/f1/alpha/results/round_test/FP1/"
+    session = _Session(
+        [
+            _Response(301, headers={"Location": "/f1/v1/results/round_test/FP1/"}),
+            _Response(302, headers={"Location": "/f1/v1/results/round_test/FP1.json"}),
+        ]
+    )
+    client = await _client(hass, session)
+
+    with pytest.raises(JolpicaHTTPError):
+        await client.async_get_json(url)
+
+    assert len(session.calls) == 2
+
+
 async def test_network_errors_are_not_retried(hass) -> None:
     session = _Session(error=ClientConnectionError("offline"))
     client = await _client(hass, session)

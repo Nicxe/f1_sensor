@@ -111,6 +111,35 @@ def test_track_limits_processes_all_violation_types_and_duplicates() -> None:
     assert sensor.state == 0
 
 
+def test_track_limits_service_notices_do_not_add_penalty_rows() -> None:
+    issued = "5 SECOND TIME PENALTY FOR CAR 18 (STR) - TRACK LIMITS"
+    messages = [
+        {"Utc": "2026-07-05T15:03:14", "Message": f"FIA STEWARDS: {issued}"},
+        {
+            "Utc": "2026-07-05T15:06:33",
+            "Message": f"FIA STEWARDS: {issued} (5TH OFFENCE)",
+        },
+        {
+            "Utc": "2026-07-05T15:32:11",
+            "Message": f"FIA STEWARDS: PENALTY SERVED - {issued}",
+        },
+        {
+            "Utc": "2026-07-05T15:32:17",
+            "Message": f"FIA STEWARDS: PENALTY SERVED - {issued} (5TH OFFENCE)",
+        },
+    ]
+    sensor = F1TrackLimitsSensor(
+        _coordinator(data_list=messages), "limits", "entry", "F1"
+    )
+    sensor._process_all_messages()
+    attrs = sensor.extra_state_attributes
+    assert attrs["total_penalties"] == 1
+    assert [v["utc"] for v in attrs["by_driver"]["STR"]["violations"]] == [
+        "2026-07-05T15:03:14",
+        "2026-07-05T15:06:33",
+    ]
+
+
 def test_investigations_full_lifecycle_and_expiry() -> None:
     sensor = F1InvestigationsSensor(
         _coordinator(data_list=[]), "investigations", "entry", "F1"
