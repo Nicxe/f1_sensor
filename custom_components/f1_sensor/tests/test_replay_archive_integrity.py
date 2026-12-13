@@ -83,12 +83,13 @@ def _mock_download(hass, manager, monkeypatch, payloads):
     return mocked
 
 
+@pytest.mark.parametrize("old_version", [None, 2])
 async def test_old_parser_cache_is_downloaded_again_and_then_reused(
-    hass, tmp_path, monkeypatch
+    hass, tmp_path, monkeypatch, old_version
 ):
     manager = _manager(hass, tmp_path)
     session = _session()
-    _cache(tmp_path, session)
+    _cache(tmp_path, session, normalization_version=old_version)
     download = _mock_download(
         hass,
         manager,
