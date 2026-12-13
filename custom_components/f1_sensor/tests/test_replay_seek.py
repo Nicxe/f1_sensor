@@ -822,7 +822,7 @@ def test_replay_race_control_window_is_specific_to_race_sessions(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cache_version", [11, 15, 16, 17, 19, 21, 24, 25])
+@pytest.mark.parametrize("cache_version", [11, 15, 16, 17, 19, 21, 24, 25, 29])
 async def test_replay_cached_index_upgrades_seek_checkpoints(
     hass, tmp_path: Path, cache_version: int
 ) -> None:

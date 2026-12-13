@@ -12523,6 +12523,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         {"Started", "Resumed", "Inactive", "Aborted", "Finished", "Finalised", "Ends"}
     )
     _QUALI_TOTALS = {1: 18 * 60, 2: 15 * 60, 3: 12 * 60}
+    _QUALI_TOTALS_2026 = {**_QUALI_TOTALS, 3: 13 * 60}
     _SPRINT_QUALI_TOTALS = {1: 12 * 60, 2: 10 * 60, 3: 8 * 60}
     _PUBLISH_FIELDS = (
         "clock_remaining_s",
@@ -13211,11 +13212,23 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         if self._is_qualifying_like():
             _session_type, session_name = self._resolve_session_type_and_name()
             name_l = str(session_name or "").lower()
-            table = (
-                self._SPRINT_QUALI_TOTALS
-                if ("sprint" in name_l or "shootout" in name_l)
-                else self._QUALI_TOTALS
-            )
+            if "sprint" in name_l or "shootout" in name_l:
+                table = self._SPRINT_QUALI_TOTALS
+            else:
+                # Replay may resume after a red flag with only a partial clock.
+                # Use the session's date, never the current calendar year.
+                if self._session_part_events:
+                    session_date = self._session_part_events[-1][0]
+                else:
+                    session_date = (
+                        self._parse_utc(self._session_info.get("StartDate"))
+                        or self._clock_anchor_utc
+                    )
+                table = (
+                    self._QUALI_TOTALS_2026
+                    if session_date and session_date.year >= 2026
+                    else self._QUALI_TOTALS
+                )
             if segment_id in table:
                 return table[segment_id]
             if isinstance(remaining_s, int) and remaining_s > 0:
@@ -13424,6 +13437,19 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         clock_elapsed = clock_elapsed_from_clock
         if clock_elapsed is None and isinstance(clock_elapsed_from_start, int):
             clock_elapsed = clock_elapsed_from_start
+
+        # The next countdown can precede both QualifyingPart and the heartbeat.
+        # Ignore it and the elapsed fallback for a completed part. Before a
+        # part has started, an undated Finished can refer to the prior part.
+        if (
+            segment_id in (1, 2)
+            and freeze_utc is not None
+            and self._segment_start(segment_id) is not None
+            and self._clock_anchor_utc is not None
+            and self._clock_anchor_utc > freeze_utc
+            and self._clock_anchor_remaining_s
+        ):
+            clock_remaining = clock_elapsed = None
 
         terminal = self._status_is_terminal(status)
         replay_paused = self._is_replay_temporarily_frozen()
