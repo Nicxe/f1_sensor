@@ -55,7 +55,7 @@ The card keeps the last verified results and marks them as saved if the table sk
 
 Archived races and races with published times stay in the comparison. If a past race without results disappears from the current calendar, a second matching check must confirm the change. Future races can be rescheduled or removed immediately.
 
-After a rate limit, a network failure or three consecutive invalid race tables, Home Assistant pauses requests for at least 15 minutes. The count continues across requests for different seasons. A valid race table resets it. A longer wait requested by the provider also applies after a restart. Unloading the last F1 Sensor entry cancels active requests. Removing it also clears the shared pit stop cache.
+After a rate limit, a network failure or three consecutive invalid race tables, Home Assistant pauses requests for at least 15 minutes. The count spans seasons and resets after a valid race table or a pause for three invalid tables. Repeated failures for the same race double its wait up to six hours so other races can refresh. If a race date differs from the start of the weekend, a change to another plausible stop date needs two matching responses. A longer wait requested by the provider also applies after a restart. Unloading the last F1 Sensor entry cancels active requests. Removing it also clears the shared pit stop cache.
 
 ```yaml
 type: custom:f1-sensor-card

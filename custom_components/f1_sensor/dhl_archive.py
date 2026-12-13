@@ -125,6 +125,10 @@ def _valid_rows(rows: Any) -> bool:
     )
 
 
+class _PendingConfirmation(ValueError):
+    """A plausible correction needs one more paced read."""
+
+
 class PitStopArchive:
     """Serialize seasons per installation and persist only normalized results."""
 
@@ -199,10 +203,12 @@ class PitStopArchive:
         previous = self._unconfirmed.pop(key, None)
         if reduced and items != previous:
             self._unconfirmed[key] = items
-            raise ValueError("Archive coverage decreased without confirmation")
+            raise _PendingConfirmation("Archive change needs confirmation")
 
     def _backoff(self, key: str, err: Exception) -> None:
         """Stop the batch for transport failures, isolate a single bad table."""
+        now = self._clock()
+        delay = _retry_delay(err, now)
         target = "retry"
         missing = (
             isinstance(err, ClientResponseError)
@@ -210,13 +216,23 @@ class PitStopArchive:
             and not (err.headers or {}).get("Retry-After")
         )
         if missing or isinstance(err, (ValueError, RecursionError)):
+            target = f"retry:{key}"
             if key.startswith("race:"):
+                # Give other races a turn after a batch pause, even if the
+                # same season is always requested first.
+                previous = self._read(target).get("delay")
+                if isinstance(previous, int) and not isinstance(
+                    err, _PendingConfirmation
+                ):
+                    delay = min(_DAY // 4, max(_RETRY, previous * 2))
                 self._invalid_tables += 1
-            if self._invalid_tables < _MAX_INVALID_TABLES:
-                target = f"retry:{key}"
-        now = self._clock()
-        delay = _retry_delay(err, now)
-        self._save(target, {"until": now + delay})
+                if self._invalid_tables >= _MAX_INVALID_TABLES:
+                    self._save("retry", {"until": now + _RETRY})
+                    _LOGGER.debug(
+                        "Pausing pit stop requests after repeated invalid tables"
+                    )
+                    self._invalid_tables = 0
+        self._save(target, {"until": now + delay, "delay": delay})
         _LOGGER.debug(
             "Pit stop archive %s failed (%s), pausing %s for %.0f seconds",
             key,
@@ -296,22 +312,34 @@ class PitStopArchive:
                     _race_table, raw, event["id"]
                 )
                 # The calendar may identify Friday instead of the GP day.
-                # Preserve the last verified match if timestamps disappear.
+                # Retain the previous weekend match on a single conflicting
+                # refresh. A plausible new day can itself be a correction.
+                changed_day = False
                 if (
                     event["date"]
                     and saved["service_day"]
                     and saved["service_day"] != event["date"]
-                    and day is None
+                    and saved["service_day"] != day
                 ):
-                    raise ValueError("Missing previously verified service day")
+                    if not day:
+                        raise ValueError("Missing service day")
+                    offset = datetime.fromisoformat(day) - datetime.fromisoformat(
+                        event["date"]
+                    )
+                    if offset.days not in (0, 1, 2):
+                        raise ValueError("Conflicting service day")
+                    changed_day = True
                 self._confirm_reduction(
-                    key, result, reduced=0 < len(result) < len(rows)
+                    key,
+                    [*result, {"service_day": day}],
+                    reduced=changed_day or 0 < len(result) < len(rows),
                 )
             except (ClientError, TimeoutError, ValueError, RecursionError) as err:
                 self._backoff(key, err)
             else:
                 if result or not rows:
                     self._invalid_tables = 0
+                    self._store.map().pop(f"retry:{key}", None)
                     ttl = 30 * _DAY if result else _DAY // 4
                     if event["date"]:
                         start = datetime.fromisoformat(event["date"]).replace(
