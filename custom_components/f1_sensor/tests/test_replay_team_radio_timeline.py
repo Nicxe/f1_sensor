@@ -140,6 +140,106 @@ async def test_mexico_radio_archive_uses_session_clock_and_individual_capture_ut
     assert json.loads(index.index_file.read_text())["normalization_version"] > 1
 
 
+def _mexico_inherited_clock():
+    """Selected matching archive rows, including the prior day's start."""
+    earlier = {"Utc": "2026-10-31T17:32:52.408Z", "SessionStatus": "Started"}
+    inactive = {"Utc": "2026-11-01T19:09:00.471Z", "SessionStatus": "Inactive"}
+    started = {"Utc": "2026-11-01T20:03:25.51Z", "SessionStatus": "Started"}
+    return {
+        "SessionStatus.jsonStream": _lines(
+            ("00:10:18.756", {"Status": "Started"}),
+            ("1.01:46:26.819", {"Status": "Inactive"}),
+            ("1.02:40:51.858", {"Status": "Started"}),
+            ("1.05:12:29.107", {"Status": "Ends"}),
+        ),
+        "SessionData.jsonStream": _lines(
+            ("00:10:18.756", {"StatusSeries": {"1": earlier}}),
+            ("1.01:46:26.819", {"StatusSeries": {"4": inactive}}),
+            ("1.02:40:51.858", {"StatusSeries": [earlier, inactive, started]}),
+        ),
+        "ExtrapolatedClock.jsonStream": _lines(
+            ("00:10:16.363", {"Utc": "2026-10-31T17:32:50.015Z"}),
+            ("1.01:46:26.359", {"Utc": "2026-11-01T19:09:00.011Z"}),
+            ("1.02:40:52.359", {"Utc": "2026-11-01T20:03:26.011Z"}),
+        ),
+    }
+
+
+async def test_mexico_radio_on_inherited_session_clock(hass, tmp_path, monkeypatch):
+    """The race itself, not just TeamRadio, starts after 24 elapsed hours."""
+    radio = (
+        Path(__file__).parent / "fixtures/replay/team_radio_mexico_2026.jsonStream"
+    ).read_text(encoding="utf-8-sig")
+    manager, index, frames = await _load(
+        hass, tmp_path, monkeypatch, radio, overrides=_mexico_inherited_clock()
+    )
+    times = [frame["t"] for frame in frames if frame["s"] == "TeamRadio"]
+    assert len(times) == 28
+    assert times == sorted(times)
+    assert times[:3] == [95_570_914, 95_814_355, 96_179_927]
+    assert times[-2:] == [104_802_805, 104_802_805]
+    assert index.session_started_at_ms == 96_051_858
+    assert index.duration_ms == 105_149_107
+    assert manager._stream_parse_counts["TeamRadio"] == {"accepted": 26, "invalid": 0}
+
+
+@pytest.mark.parametrize(
+    ("stream", "replacement"),
+    [
+        ("SessionStatus", _lines(("1.02:40:51.859", {"Status": "Started"}))),
+        ("SessionData", ""),
+        ("ExtrapolatedClock", ""),
+    ],
+)
+async def test_long_radio_prefix_needs_confirmed_session_start(
+    hass, tmp_path, monkeypatch, stream, replacement
+):
+    streams = _mexico_inherited_clock()
+    streams[f"{stream}.jsonStream"] = replacement
+    radio = _lines(
+        ("1.02:32:50.914", {"Captures": [{"Utc": "2026-11-01T19:55:24.566Z"}]})
+    )
+    _, _, frames = await _load(hass, tmp_path, monkeypatch, radio, overrides=streams)
+    assert not [frame for frame in frames if frame["s"] == "TeamRadio"]
+
+
+async def test_inherited_clock_does_not_displace_ordinary_clock_consensus(
+    hass, tmp_path, monkeypatch
+):
+    radio = _lines(
+        ("1.02:32:50.914", {"Captures": [{"Utc": "2026-11-01T19:55:24.566Z"}]})
+    )
+    clock = "ExtrapolatedClock.jsonStream"
+    _, _, frames = await _load(
+        hass,
+        tmp_path,
+        monkeypatch,
+        radio,
+        overrides={clock: _mexico_inherited_clock()[clock]},
+    )
+    assert [frame["t"] for frame in frames if frame["s"] == "TeamRadio"] == [321_555]
+
+
+async def test_inherited_clock_rejects_bad_or_out_of_session_radio(
+    hass, tmp_path, monkeypatch
+):
+    radio = _lines(
+        *(
+            ("1.02:32:50.914", {"Captures": [{"Utc": utc}]})
+            for utc in [
+                "bad",
+                "2026-10-31T19:55:24.566Z",
+                "2026-11-02T19:55:24.566Z",
+                "2026-11-01T22:35:02.760Z",  # 1 ms after the final status.
+            ]
+        )
+    )
+    _, _, frames = await _load(
+        hass, tmp_path, monkeypatch, radio, overrides=_mexico_inherited_clock()
+    )
+    assert not [frame for frame in frames if frame["s"] == "TeamRadio"]
+
+
 @pytest.mark.parametrize(
     ("prefix", "expected"), [("00:00:10.000", [10_000]), ("1.02:32:50.914", [])]
 )

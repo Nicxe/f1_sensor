@@ -124,7 +124,9 @@ INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
 CACHE_VERSION = 28
-NORMALIZATION_VERSION = 2
+NORMALIZATION_VERSION = 3
+_DAY_MS = 86_400_000
+_RADIO_CLOCK_WINDOW = timedelta(hours=12)
 ARCHIVE_IDENTITY_VERSION = 1
 FORMATION_SEARCH_WINDOW = timedelta(seconds=90)
 FORMATION_HTTP_TIMEOUT = 20
@@ -1367,11 +1369,13 @@ class ReplaySessionManager:
         with suppress(FileNotFoundError):
             path.unlink()
 
-    def _session_clock_origin_sync(
+    def _radio_clock_sync(
         self, downloaded: dict[str, Path], session: ReplaySession
-    ) -> datetime | None:
-        """Require agreement between independent, session-local clock frames."""
+    ) -> tuple[datetime | None, int]:
+        """Return the agreed clock origin and last safe radio timestamp."""
         origins: list[datetime] = []
+        dated_starts: dict[int, datetime] = {}
+        clocks: list[datetime] = []
         for stream in ("SessionData", "ExtrapolatedClock"):
             if (path := downloaded.get(stream)) is None:
                 continue
@@ -1394,6 +1398,7 @@ class ReplaySessionManager:
                     elif not isinstance(entries, list):
                         continue
                     candidates = set()
+                    inherited = set()
                     for entry in entries:
                         value = entry.get("Utc") if isinstance(entry, dict) else None
                         utc = self._parse_utc(value) if isinstance(value, str) else None
@@ -1404,14 +1409,33 @@ class ReplaySessionManager:
                             candidate = utc - timedelta(milliseconds=frame["t"])
                         except OverflowError:
                             continue
-                        if abs(candidate - session.start_utc) <= timedelta(hours=12):
+                        if abs(candidate - session.start_utc) <= _RADIO_CLOCK_WINDOW:
                             candidates.add(candidate)
+                        elif (
+                            frame["t"] >= _DAY_MS
+                            and abs(utc - session.start_utc) <= _RADIO_CLOCK_WINDOW
+                            and not race_start_is_stale(utc, session.start_utc)
+                            and (
+                                stream == "ExtrapolatedClock"
+                                or entry.get("SessionStatus") == "Started"
+                            )
+                        ):
+                            inherited.add(candidate)
                     if len(candidates) == 1:
                         # A snapshot contributes at most one vote, never its size.
                         origins.append(candidates.pop())
                         samples += 1
                         if samples >= 128:
                             break
+                    elif not candidates and len(inherited) == 1:
+                        if stream == "SessionData":
+                            if len(dated_starts) < 128:
+                                dated_starts[frame["t"]] = inherited.pop()
+                        elif len(clocks) < 128:
+                            clocks.append(inherited.pop())
+        # An inherited clock must never displace ordinary clock evidence.
+        if not origins and dated_starts and clocks:
+            origins = [*dated_starts.values(), *clocks]
         # Millisecond truncation can put otherwise matching clocks 1 ms apart.
         origins.sort()
         first = 0
@@ -1421,16 +1445,39 @@ class ReplaySessionManager:
                 first += 1
             if last - first + 1 > len(best):
                 best = origins[first : last + 1]
-        if len(best) >= 2 and len(best) * 2 > len(origins):
-            return best[len(best) // 2]
-        return None
+        if len(best) < 2 or len(best) * 2 <= len(origins):
+            return None, _DAY_MS - 1
+        origin = best[len(best) // 2]
+        if abs(origin - session.start_utc) <= _RADIO_CLOCK_WINDOW:
+            return origin, _DAY_MS - 1
+
+        # A previous day's origin is valid only when both clocks agree and
+        # SessionStatus confirms the dated start at that exact elapsed time.
+        status = downloaded.get("SessionStatus")
+        if status is not None and set(clocks).intersection(best):
+            confirmed = False
+            last_ms = 0
+            with status.open(encoding="utf-8") as handle:
+                for line in handle:
+                    frame = json.loads(line)
+                    if not isinstance(frame["p"], dict):
+                        continue
+                    if (
+                        frame["p"].get("Status") == "Started"
+                        and dated_starts.get(frame["t"]) in best
+                    ):
+                        confirmed = True
+                    last_ms = max(last_ms, frame["t"])
+            if confirmed:
+                return origin, last_ms
+        return None, _DAY_MS - 1
 
     def _align_team_radio_stream_sync(
         self, downloaded: dict[str, Path], session: ReplaySession
     ) -> tuple[int, int]:
         """Align each capture UTC before merge/indexing; keep sorting bounded."""
         path = downloaded["TeamRadio"]
-        origin = self._session_clock_origin_sync(downloaded, session)
+        origin, last_ms = self._radio_clock_sync(downloaded, session)
         rejected = 0
         accepted = 0
 
@@ -1469,13 +1516,17 @@ class ReplaySessionManager:
                             continue
                         value = capture.get("Utc")
                         utc = self._parse_utc(value) if isinstance(value, str) else None
+                        if last_ms >= _DAY_MS and (
+                            utc is None
+                            or race_start_is_stale(utc, session.start_utc)
+                            or abs(utc - session.start_utc) > _RADIO_CLOCK_WINDOW
+                        ):
+                            continue
                         if origin is not None and utc is not None:
                             timestamp = (utc - origin) // timedelta(milliseconds=1)
                         else:
                             timestamp = frame["t"]
-                        # Without clock evidence a day-long radio prefix must not
-                        # inflate an ordinary F1 session. Preserve normal feeds.
-                        if not 0 <= timestamp < 86_400_000:
+                        if not 0 <= timestamp <= last_ms:
                             continue
                         kept = True
                         yield {
