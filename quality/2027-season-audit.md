@@ -4,6 +4,8 @@
 
 ## Repeat the check
 
+Use `verify:season` for a single checkout and a replay sample. Use [the full comparison](#compare-a-candidate-with-the-published-version) after changing shared replay or timing logic and before selecting a release. It includes every race, restore checks, repeated timing probes and one quality report. Both commands run locally.
+
 Run from the checkout being evaluated. Use a local archive with one directory per weekend and session, for example `Streams/2026-10-09_Singapore_Grand_Prix/2026-10-11_Race/TimingData.txt`. A text stream has an optional URL header and timestamped JSON records. Use only recordings you are entitled to use. The checks run offline after setup.
 
 ```sh
@@ -59,7 +61,36 @@ Replace the example refs for each release. The command resolves both local Git r
 
 The command copies the selected text recordings into a temporary directory, scans every available race in all three modes and verifies the recording and runner fingerprints. Allow space for a copy of the selected streams and a checkout. Confirm the session inventory against the expected calendar. Files absent from both runs cannot establish coverage.
 
-Open the printed `comparison.md` under `test-results/season-compare-*`. Each run uses a separate directory. Keep all five files local.
+### Restore and timing probes
+
+The full comparison runs these additional checks in the isolated candidate checkout. They do not require a live Home Assistant instance.
+
+- For each recorded change to investigations, penalties or track limits, serialise the saved state, restore it into a fresh sensor and compare it with the uninterrupted sensor. Check again after redelivery of the same message. A message must not silently repair a failed restore. Repeat the restore with a different session key to catch state leaking between sessions. This simulates the sensor restore path. It does not reboot Home Assistant.
+- Continuous replay in Monaco and Hungary previously exposed different investigation decisions at 748 seconds. Compare the original observation with three additional runs per race in fresh processes. At 60, 120 and 748 seconds compare each dataset with the recorded input as well. A consistently wrong reading and an intermittent change are separate findings. Keep a failure even if the last run is correct. The processes use distinct Python hash seeds. Variability alone does not establish a cause.
+- Set `--timing-repeats 2` to change the number of additional runs. Repeat `--timing-race YYYY-MM-DD_Race` to replace the two default races. A missing default is a gap. A missing or ambiguous explicitly requested race makes the run incomplete.
+
+### Compare with a previous reviewed candidate
+
+For the first run, omit `--previous`. Review the results and keep the complete local output directory if it is suitable as a reference. To use it on the next run, pass its path explicitly. The tool never selects a reference by date or approves a report automatically.
+
+```sh
+npm run compare:season -- --year 2026 --root "/path/to/2026/import_requests/Streams" \
+  --baseline v6.3.2 --candidate origin/dev \
+  --previous "/path/to/reviewed/season-compare-2026-..." --fail-on-review
+```
+
+The two comparisons answer different questions. The published baseline measures the release delta. The previous candidate shows what changed since a specific review. An unchanged sector observation can still be new against the published baseline. Counts describe observations, not confirmed bugs.
+
+- **New** means a trigger appeared since the previous candidate. **Returned** means it also occurred in the stable scan of that earlier comparison and was absent from its candidate. The same kind of observation at another line or for a different driver has a separate identity. Repeated occurrences are counted individually.
+- **Changed** means the trigger is the same and its evidence differs. **Unchanged** means the evidence also matches. **Cleared** means the observation no longer appears. Investigate the cause before calling it fixed.
+- If the recordings, check plan, core runner, Python, platform, Home Assistant or coverage differ, read the reasons in the report. For example, adding a new weekend requires a fresh review before using the expanded season as the next reference. A changed probe plan limits the additional comparison to the shared checks. Older complete comparison directories without the additional probes can still serve as a reference for the original checks.
+
+### Read the results
+
+Open the printed `quality.md` under `test-results/season-compare-*`. Each run uses a separate directory. Keep it private and retain all files together.
+
+- `quality.md` summarises candidate observations, missing inputs, intermittent readings and the two comparisons. `quality.json` includes changed checkpoints, ordered event samples, observation changes and checksums for the supporting JSON. `probes.json` contains per-session restore counts, timing attempts and individual failures.
+- `comparison.md` and `comparison.json` retain the detailed comparison with the published baseline.
 
 - `inputs.json` identifies the two commits, recorded sessions, missing feeds, Python environment and SHA-256 fingerprints. `baseline.json` and `candidate.json` contain the complete audit results.
 - `comparison.json` pairs observations by session, check, source event or checkpoint and retains repeated occurrences. Review new and changed cases first. A cleared observation can reflect a change in coverage. Check the source before concluding a fix or regression.
@@ -67,7 +98,7 @@ Open the printed `comparison.md` under `test-results/season-compare-*`. Each run
 - Compare track limits separately against Race Control. At each checkpoint the command counts distinct violations and warned cars. It excludes individual events dated before the scheduled one-hour connection window, including repeated messages in later batches. Penalties do not increase the count. Missing dates and unsupported wording require review. The report separates shared errors from correct readings that became wrong. Check the original messages before treating a difference as a product defect.
 - Elapsed time, CPU seconds and peak process memory describe the entire offline audit including pytest. CPU and memory are available on macOS and Linux. Repeat on an idle host before investigating a cost increase. Live Home Assistant load needs separate evidence.
 
-Exit 2 means the comparison is incomplete. Exit 1 with `--fail-on-review` means observations, coverage counters or replay output need review, including improvements. Otherwise a completed run exits 0. Review missing feeds and resource measurements separately even on a clean result. This local command does not run in public CI.
+Exit 2 means the comparison is incomplete. Inspect `incomplete.json` and the command output. A missing or inconsistent reference cannot clear a concern. Exit 1 with `--fail-on-review` means observations, missing evidence, coverage, a different comparison plan or replay results need review. Improvements can also trigger review. Otherwise a completed run exits 0. Read the quality report before approving a reference. The archive comparison does not run in public CI.
 
 ## Evidence on 12 December 2026
 

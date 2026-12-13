@@ -15,10 +15,13 @@ from .season_audit.archive import inventory, sessions
 from .season_audit.boundaries import plan
 from .season_audit.tyre_reference import race_origin
 from .season_comparison import compare, markdown
+from .season_quality.history import evidence, load_previous
+from .season_quality.report import quality_report, render
 from .season_track_limits import reference
 
 REPO = Path(__file__).resolve().parents[1]
 RUNNER = Path("scripts/season_audit")
+QUALITY = Path("scripts/season_quality")
 COMPONENT = "custom_components/f1_sensor"
 
 
@@ -64,7 +67,7 @@ def _event_plan(root, labels):
     }
 
 
-def _scan(tmp, sha, year, races):
+def _scan(tmp, sha, year, races, quality=None):
     checkout = tmp / "source"
     _git(
         "clone", "--shared", "--quiet", "--no-checkout", "--", str(REPO), str(checkout)
@@ -99,6 +102,30 @@ def _scan(tmp, sha, year, races):
         raise ValueError(
             f"{sha} audit failed (exit {probe.returncode}): {report.get('errors')}"
         )
+    if quality is not None:
+        # Older candidates need the new probes too. Never import integration
+        # modules from the checkout that launched the comparison.
+        tools = checkout / QUALITY
+        if tools.exists():
+            shutil.rmtree(tools)
+        shutil.copytree(tmp / "quality", tools)
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "scripts.season_quality",
+                str(tmp / "streams"),
+                str(path),
+                str(tmp / "probes.json"),
+                str(quality["repeats"]),
+                *quality["races"],
+            ],
+            cwd=checkout,
+            env=env,
+            check=True,
+        )
+        if _probe_digest(tools) != quality["sha256"]:
+            raise ValueError("Quality probes changed during comparison")
     if _digest(checkout / RUNNER, (checkout / RUNNER).rglob("*.py")) != _digest(
         tmp / "runner", (tmp / "runner").rglob("*.py")
     ):
@@ -121,14 +148,29 @@ def _write(path, data):
     )
 
 
+def _probe_digest(tools):
+    return _digest(
+        tools,
+        [
+            tools / name
+            for name in ("__init__.py", "__main__.py", "restart.py", "timing.py")
+        ],
+    )
+
+
 def run(args, output):
     refs = {"baseline": args.baseline, "candidate": args.candidate}
     pins = {k: _pin(ref) for k, ref in refs.items()}
+    previous = load_previous(args.previous.expanduser()) if args.previous else None
     with tempfile.TemporaryDirectory(prefix="season-compare-") as work:
         tmp = Path(work)
         runner = tmp / "runner"
         shutil.copytree(
             REPO / RUNNER, runner, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+        )
+        tools = tmp / "quality"
+        shutil.copytree(
+            REPO / QUALITY, tools, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
         )
         streams = tmp / "streams"
         print(f"Snapshotting {args.year} recordings", flush=True)
@@ -137,6 +179,9 @@ def run(args, output):
         races = [Path(p).name for p in labels if p.endswith("_Race")]
         if not races:
             raise ValueError("No recorded races")
+        for race in args.timing_race:
+            if races.count(race) != 1 or args.timing_race.count(race) != 1:
+                raise ValueError(f"Expected one unique timing race for {race}")
         meta = {
             "year": args.year,
             "refs": refs,
@@ -149,6 +194,11 @@ def run(args, output):
             },
             "recordings_sha256": _digest(streams, streams.rglob("*.txt")),
             "runner_sha256": _digest(runner, runner.rglob("*.py")),
+            "quality": {
+                "sha256": _probe_digest(tools),
+                "repeats": args.timing_repeats,
+                "races": args.timing_race,
+            },
             "python": sys.version,
             "platform": sys.platform,
         }
@@ -156,25 +206,39 @@ def run(args, output):
         reports = {}
         for role, sha in pins.items():
             print(f"Scanning {role} {sha}, {len(races)} races", flush=True)
-            report = _scan(tmp, sha, args.year, races)
+            report = _scan(
+                tmp,
+                sha,
+                args.year,
+                races,
+                meta["quality"] if role == "candidate" else None,
+            )
             if _digest(runner, runner.rglob("*.py")) != meta["runner_sha256"]:
                 raise ValueError("Audit tools changed during comparison")
             if _digest(streams, streams.rglob("*.txt")) != meta["recordings_sha256"]:
                 raise ValueError("Recordings changed during comparison")
             _write(output / f"{role}.json", report)
             reports[role] = report
+        probes = json.loads((tmp / "probes.json").read_text(encoding="utf-8"))
 
-    return write_comparison(output, meta, reports, args.fail_on_review)
+    return write_comparison(
+        output, meta, reports, args.fail_on_review, probes=probes, previous=previous
+    )
 
 
-def write_comparison(output, meta, reports, fail_on_review):
+def write_comparison(output, meta, reports, fail_on_review, *, probes, previous):
     """Write the human and machine views from the same paired reports."""
     result = compare(meta, **reports)
     summary = markdown(result)
     _write(output / "comparison.json", result)
     (output / "comparison.md").write_text(summary, encoding="utf-8")
-    print(f"{result['result'].upper()} | {output / 'comparison.md'}")
-    return int(result["result"] == "review" and fail_on_review)
+    _write(output / "probes.json", probes)
+    quality = quality_report(result, reports["candidate"], probes, previous)
+    quality["evidence_sha256"] = evidence(output)
+    _write(output / "quality.json", quality)
+    (output / "quality.md").write_text(render(quality), encoding="utf-8")
+    print(f"{quality['result'].upper()} | {output / 'quality.md'}")
+    return int(quality["result"] == "review" and fail_on_review)
 
 
 def main():
@@ -194,7 +258,27 @@ def main():
         help="Streams directory, or set F1_ARCHIVE_ROOT to its archive",
     )
     parser.add_argument("--fail-on-review", action="store_true")
+    parser.add_argument(
+        "--previous",
+        type=Path,
+        help="Directory of a reviewed season comparison to use as the previous candidate",
+    )
+    parser.add_argument(
+        "--timing-race",
+        action="append",
+        default=[],
+        metavar="YYYY-MM-DD_Race",
+        help="Repeat this race instead of the default Monaco and Hungary controls. Repeat for multiple races.",
+    )
+    parser.add_argument(
+        "--timing-repeats",
+        type=int,
+        default=3,
+        help="Additional isolated runs per timing race (default 3)",
+    )
     args = parser.parse_args()
+    if args.timing_repeats < 1:
+        parser.error("--timing-repeats must be positive")
     if args.root is None:
         if not os.environ.get("F1_ARCHIVE_ROOT"):
             parser.error("Pass --root or set F1_ARCHIVE_ROOT")
@@ -218,6 +302,8 @@ def main():
         ValueError,
         KeyError,
         TypeError,
+        AttributeError,
+        IndexError,
         subprocess.CalledProcessError,
     ) as exc:
         _write(output / "incomplete.json", {"result": "incomplete", "error": str(exc)})
