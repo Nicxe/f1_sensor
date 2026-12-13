@@ -65,14 +65,13 @@ function teamRound(weekend, id) {
   return { round, race_name, winner_laps, sprint_scheduled, gp, qualifying, sprint, gp_points, sprint_points, points: sum([gp_points, sprint_points]) };
 }
 
-function statistics(team, weekends, standing, options) {
+function statistics(team, weekends, standing, options, complete) {
   const rounds = weekends.map(weekend => teamRound(weekend, team.id));
   const gp = rounds.flatMap(row => row.gp), sprint = rounds.flatMap(row => row.sprint), qualifying = rounds.flatMap(row => row.qualifying);
   const completed = gp.filter(classified), positions = completed.map(car => car.position);
   const statuses = gp.filter(validStatus), starts = gp.filter(started), sprintStatuses = sprint.filter(validStatus);
   const timed = gp.filter(car => typeof car.fastest === 'boolean');
   const sprintRounds = rounds.filter(row => row.sprint_scheduled !== false);
-  const complete = rounds.every((row, i) => !i || row.round === rounds[i - 1].round + 1);
   const total = complete ? sum(rounds.map(row => row.points)) : null;
   const points = options.period === 'season' ? number(standing?.points) : total;
   const sprintTotal = complete ? sum(sprintRounds.map(row => row.sprint_points)) : null;
@@ -244,6 +243,8 @@ export function teamStatisticsModel(hass, entry, module, selection = {}) {
   // entire team is missing. A sprint before Sunday's race cannot shift it.
   const allRounds = [...gp.values()].map(({ round, race_name }) => ({ round, race_name })).sort((a, b) => a.round - b.round);
   const rounds = periodRounds(allRounds, options);
+  const complete = rounds.every(({ round }, i) =>
+    i === 0 ? period !== 'season' || round === 1 : round === rounds[i - 1].round + 1);
   const invalidRange = period === 'custom' && allRounds.length > 0 && !rounds.length;
   const weekends = rounds.map(({ round }) => {
     const { teams, ...info } = gp.get(round);
@@ -273,13 +274,13 @@ export function teamStatisticsModel(hass, entry, module, selection = {}) {
   const shown = selected.length ? selected.map(id => teams.find(item => item.id === id)).filter(Boolean) : teams;
   const missingTeams = selected.filter(id => !names.has(id));
   const presentation = presentationFor(options.presentation, selected, shown.length);
-  const rows = invalidRange ? [] : shown.map(team => statistics(team, weekends, standings.get(team.id), options));
+  const rows = invalidRange ? [] : shown.map(team => statistics(team, weekends, standings.get(team.id), options, complete));
   if (presentation === 'table' && sort) orderRows(rows, sort, direction);
 
   const missingSources = wanted.filter(key => !current.has(key) && !(key === SPRINT && sprintScheduled === false));
   const incompleteGroups = [];
   if (table && (!aligned || shown.some(team => !standings.has(team.id)))) incompleteGroups.push(STANDINGS);
-  if (current.has(GP) && (rounds.some(({ round }, i) => i && round !== rounds[i - 1].round + 1)
+  if (current.has(GP) && (!complete
     || rows.some(row => row.rounds.some(item => item.gp.length !== 2 || item.gp.some(car => !knownClassification(car) || !known(car.points)))))) incompleteGroups.push(GP);
   if (current.has(SPRINT) && rows.some(row => row.rounds.some(item => item.sprint_scheduled !== false &&
       (item.sprint.length !== 2 || item.sprint.some(car => !knownClassification(car) || !known(car.points)))))) incompleteGroups.push(SPRINT);
