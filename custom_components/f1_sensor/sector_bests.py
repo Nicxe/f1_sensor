@@ -29,21 +29,11 @@ def _seconds(value: str) -> float | None:
         return None
 
 
-def completed_sector_lap(row: dict) -> int | None:
-    """Identify a complete lap in one timing row, never across mixed deltas."""
-    last = row.get("LastLapTime")
-    if not isinstance(last, dict) or not isinstance(last.get("Value"), str):
-        return None
-    lap = lap_count(row.get("NumberOfLaps"))
-    sectors = row.get("Sectors")
-    if not lap or not isinstance(sectors, (list, dict)) or len(sectors) != 3:
-        return None
-    total = _seconds(last["Value"])
-    if total is None:
-        return None
+def _matching_total(value: object, splits: list) -> bool:
+    if not isinstance(value, str) or (total := _seconds(value)) is None:
+        return False
     elapsed_ms = 0
-    for i in range(3):
-        split = sectors[i] if isinstance(sectors, list) else sectors.get(str(i))
+    for split in splits:
         if (
             not isinstance(split, dict)
             or split.get("Stopped")
@@ -51,12 +41,26 @@ def completed_sector_lap(row: dict) -> int | None:
             or split.get("Deleted") is True
             or not isinstance(split.get("Value"), str)
         ):
-            return None
+            return False
         seconds = _seconds(split["Value"])
         if seconds is None:
-            return None
+            return False
         elapsed_ms += round(seconds * 1000)
-    return lap if elapsed_ms == round(total * 1000) else None
+    return elapsed_ms == round(total * 1000)
+
+
+def completed_sector_lap(row: dict) -> int | None:
+    """Identify a complete lap in one timing row, never across mixed deltas."""
+    last = row.get("LastLapTime")
+    if not isinstance(last, dict):
+        return None
+    lap = lap_count(row.get("NumberOfLaps"))
+    sectors = row.get("Sectors")
+    if not lap or not isinstance(sectors, (list, dict)) or len(sectors) != 3:
+        return None
+    if isinstance(sectors, dict):
+        sectors = [sectors.get(str(i)) for i in range(3)]
+    return lap if _matching_total(last.get("Value"), sectors) else None
 
 
 class SectorBests:
@@ -69,6 +73,7 @@ class SectorBests:
         self.records: dict[str, dict[int, list]] = {}
         self.completed: dict[str, int] = {}
         self.pending_s3: dict[str, int] = {}
+        self.pending_totals: dict[str, str] = {}
         self.deleted: dict[str, set[int]] = {}
         self.lap_times: dict[str, dict[int, str]] = {}
 
@@ -78,6 +83,7 @@ class SectorBests:
             return False
         if self.part is not None:
             self.pending_s3.clear()
+            self.pending_totals.clear()
             self.raw.clear()
             self.records.clear()
             self.lap_times.clear()
@@ -94,6 +100,7 @@ class SectorBests:
             interrupted = str(payload.get("Status", "1")) in INTERRUPTED
             if interrupted and not self.interrupted:
                 self.pending_s3.clear()
+                self.pending_totals.clear()
                 # Previous splits can still prove a complete lap, but a
                 # flag-only delta must not promote or redisplay one of them.
                 for raw in self.raw.values():
@@ -124,12 +131,19 @@ class SectorBests:
         """Use the driver's completed lap, never the leader lap of a notice."""
         count = lap_count(row.get("NumberOfLaps"))
         if count is not None:
-            # S3 can cross the line together with the incremented lap count
-            # even if no LastLapTime is sent (e.g. an out-lap).
+            self.pending_totals.pop(rn, None)
+            # On an out-lap even the counter can precede S3 without a lap time.
             sectors = row.get("Sectors")
-            if count > self.completed.get(rn, 0) and isinstance(sectors, dict):
-                split = sectors.get("2")
-                if isinstance(split, dict) and split.get("Value"):
+            if row.get("PitOut") is True:
+                self.pending_s3.pop(rn, None)
+            elif count > self.completed.get(rn, 0):
+                split = sectors.get("2") if isinstance(sectors, dict) else None
+                slots = self.raw.get(rn, {})
+                s2 = self._split(slots, 1)
+                s3 = self._split(slots, 2)
+                if (isinstance(split, dict) and split.get("Value")) or (
+                    s2 and s2["lap"] == count and not (s3 and s3["lap"] == count)
+                ):
                     self.pending_s3[rn] = count
             self.completed[rn] = count
         lap = self.completed.get(rn)
@@ -137,15 +151,19 @@ class SectorBests:
         if not lap or not isinstance(last, dict):
             return False
         value = last.get("Value")
-        # A subsequent in-lap may have no lap number. It cannot replace a
-        # previously identified lap in a delayed Race Control correction.
-        if (
-            count is None
-            and value
-            and lap in self.lap_times.get(rn, {})
-            and self.lap_times[rn][lap] != value
-        ):
-            return False
+        if "Value" in last or last.get("Deleted"):
+            self.pending_totals.pop(rn, None)
+        # A pit-entry time can precede S3, while the count changes at pit exit.
+        # Do not let an unnumbered time replace the prior lap in Race Control.
+        if count is None and isinstance(value, str) and value:
+            slots = self.raw.get(rn, {})
+            s2 = self._split(slots, 1)
+            previous = self.lap_times.get(rn, {}).get(lap)
+            if (s2 and s2["lap"] == lap + 1) or (previous and previous != value):
+                self.pending_s3[rn] = lap
+                if "NumberOfLaps" not in row and not last.get("Deleted"):
+                    self.pending_totals[rn] = value
+                return False
         if isinstance(value, str) and value:
             times = self.lap_times.setdefault(rn, {})
             times[lap] = value
@@ -158,6 +176,27 @@ class SectorBests:
             self.deleted.setdefault(rn, set()).add(lap)
             return True
         return False
+
+    @staticmethod
+    def _split(slots: dict, idx: int) -> dict | None:
+        """A neutralisation can hide a split without invalidating its lap."""
+        slot = slots.get(idx, {})
+        return slot.get("candidate") or slot.get("carry")
+
+    def matches_next_splits(
+        self, rn: str, lap: int, value: str, final: dict | None = None
+    ) -> bool:
+        """Check the active splits without inventing a new official lap pair."""
+        slots = self.raw.get(rn, {})
+        splits = []
+        for idx in range(3 if final is None else 2):
+            current = self._split(slots, idx)
+            if not current or current["lap"] != lap + 1:
+                return False
+            splits.append({"Value": current["value"]})
+        if final is not None:
+            splits.append(final)
+        return _matching_total(value, splits)
 
     def confirm_replacement(self, rn: str, row: dict) -> bool:
         """After a deletion, flags may still compare against the removed lap."""
@@ -210,6 +249,27 @@ class SectorBests:
                     rows.remove(max(backups, key=lambda r: r["time"]))
         return bool(deleted)
 
+    def _finish_lap(
+        self, rn: str, lap: int | None, total: str | None, delta: dict
+    ) -> int | None:
+        """Associate a finish with its counter, including a late or repeated S3."""
+        if (pending := self.pending_s3.pop(rn, None)) is not None:
+            if total and self.matches_next_splits(rn, pending, total, delta):
+                return pending + 1
+            return pending
+        slots = self.raw[rn]
+        previous = slots[2].get("candidate")
+        completed = self.completed.get(rn)
+        if not completed or not previous or previous["lap"] != completed:
+            return lap
+        # A duplicate or correction can follow the same finish. New splits
+        # on the following lap rule out this interpretation.
+        for idx in (0, 1):
+            part = self._split(slots, idx)
+            if part and (part["lap"] or 0) > completed:
+                return lap
+        return completed
+
     def merge(
         self,
         rn: str,
@@ -222,7 +282,9 @@ class SectorBests:
         if isinstance(sectors, list):
             items = enumerate(sectors)
         elif isinstance(sectors, dict):
-            items = sectors.items()
+            # Apply an invalidation of S1/S2 before validating a delayed S3,
+            # regardless of the order of the JSON keys.
+            items = sorted(sectors.items(), key=lambda item: str(item[0]))
         else:
             return {}, {}
         updates, flags = {}, {}
@@ -244,10 +306,12 @@ class SectorBests:
                 or delta.get("Status") == 2048
                 or delta.get("Deleted") is True
             ):
+                self.pending_totals.pop(rn, None)
                 slot.pop("candidate", None)
                 slot.pop("carry", None)
                 continue
             if "Value" in delta:
+                total = self.pending_totals.pop(rn, None)
                 slot.pop("carry", None)
                 value = delta["Value"]
                 value = value.strip() if isinstance(value, str) else ""
@@ -259,7 +323,7 @@ class SectorBests:
                 if idx == 1:
                     self.pending_s3.pop(rn, None)
                 elif idx == 2:
-                    lap = self.pending_s3.pop(rn, lap)
+                    lap = self._finish_lap(rn, lap, total, delta)
                 candidate = {
                     "value": value,
                     "time": seconds,
@@ -407,6 +471,7 @@ class SectorBests:
             "interrupted": self.interrupted,
             "completed": self.completed.copy(),
             "pending_s3": self.pending_s3.copy(),
+            "pending_totals": self.pending_totals.copy(),
             "raw": {
                 rn: {i: self._pack_slot(slot) for i, slot in sectors.items()}
                 for rn, sectors in self.raw.items()
@@ -439,6 +504,7 @@ class SectorBests:
         self.interrupted = snapshot.get("interrupted", False)
         self.completed = dict(snapshot.get("completed", {}))
         self.pending_s3 = dict(snapshot.get("pending_s3", {}))
+        self.pending_totals = dict(snapshot.get("pending_totals", {}))
         self.raw = {
             rn: {int(i): self._unpack_slot(row) for i, row in sectors.items()}
             for rn, sectors in snapshot.get("raw", {}).items()

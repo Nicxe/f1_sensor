@@ -66,6 +66,533 @@ def _assert_best(
 
 
 @pytest.mark.parametrize(
+    ("split", "total"), [("42.398", "1:36.968"), ("42.397", "1:36.967")]
+)
+async def test_repeated_or_corrected_finish_keeps_its_lap_after_seek(
+    hass, split, total
+):
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    rows = [
+        {"NumberOfLaps": 2},
+        {"Sectors": {"0": {"Value": "25.381"}}},
+        {"Sectors": {"1": {"Value": "29.189"}}},
+        *[
+            {
+                "NumberOfLaps": 3,
+                "LastLapTime": {"Value": t},
+                "Sectors": {"2": {"Value": v, "PersonalFastest": True}},
+            }
+            for v, t in [("42.398", "1:36.968"), (split, total)]
+        ],
+    ]
+    frames = [
+        ReplayFrame(i * 1000, "TimingData", {"Lines": {"77": row}})
+        for i, row in enumerate(rows)
+    ]
+    for frame in frames:
+        coord._merge_timingdata(frame.payload)
+    for seek in (False, True):
+        if seek:
+            coord.reset_for_replay()
+            state = ReplaySessionManager(
+                hass, "entry", SimpleNamespace()
+            )._build_initial_state(frames, 4000)
+            coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+        driver = _driver_attributes(hass, coord, "77")
+        assert driver["sector_3_lap"] == driver["best_sector_3_lap"] == 3
+        assert driver["sector_3"] == float(split)
+    await coord.async_close()
+
+
+@pytest.mark.parametrize(
+    "invalidate",
+    [
+        {"Sectors": {"2": {"Value": "54.360"}, "1": {"Stopped": True}}},
+        {"Sectors": {"1": {"Stopped": True}, "2": {"Value": "54.360"}}},
+        {"Sectors": {"2": {"Value": "54.360"}, "1": {"Value": ""}}},
+        {"LastLapTime": {"Value": ""}},
+        {"LastLapTime": {"Deleted": True}},
+    ],
+)
+def test_invalidated_pending_total_cannot_move_delayed_split(invalidate):
+    bests = SectorBests()
+    rows = [
+        {"NumberOfLaps": 3, "LastLapTime": {"Value": "1:36.968"}},
+        {"Sectors": {"0": {"Value": "27.893"}}},
+        {"Sectors": {"1": {"Value": "32.831"}}},
+        {"InPit": True, "LastLapTime": {"Value": "1:55.084"}},
+        invalidate,
+    ]
+    if "Sectors" not in invalidate:
+        rows.append({"Sectors": {"2": {"Value": "54.360"}}})
+    for row in rows:
+        bests.observe("TimingData", {"Lines": {"77": row}})
+    assert bests.raw["77"][2]["candidate"]["lap"] == 3
+
+
+async def test_pit_entry_can_clear_s3_before_pit_exit(hass):
+    """Miami qualifying car 81 clears S3 and then separately S1/S2."""
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord,
+        "81",
+        2,
+        {"Value": "25.209", "PersonalFastest": True},
+        NumberOfLaps=3,
+        LastLapTime={"Value": "1:30.040"},
+    )
+    _merge_sector(coord, "81", 0, {"Value": "39.596"})
+    _merge_sector(coord, "81", 1, {"Value": "42.242"})
+    _merge_sector(
+        coord,
+        "81",
+        2,
+        {"Value": "68.383", "PersonalFastest": False},
+        InPit=True,
+        LastLapTime={"Value": "2:30.221"},
+    )
+    _merge_sector(coord, "81", 2, {"PersonalFastest": False})
+    assert _driver_attributes(hass, coord, "81")["sector_3_lap"] == 4
+    _merge_sector(coord, "81", 2, {"Value": ""}, LastLapTime={"Value": "1:38.575"})
+    assert _driver_attributes(hass, coord, "81")["sector_3"] is None
+    coord._merge_timingdata(
+        {
+            "Lines": {
+                "81": {
+                    "InPit": False,
+                    "PitOut": True,
+                    "NumberOfLaps": 4,
+                    "Sectors": {"0": {"Value": ""}, "1": {"Value": ""}},
+                }
+            }
+        }
+    )
+    driver = _driver_attributes(hass, coord, "81")
+    assert driver["sector_3"] is None
+    assert driver["best_sector_3"] == 25.209
+    coord._merge_timingdata(
+        {"Lines": {"81": {"PitOut": False, "LastLapTime": {"Value": "2:30.221"}}}}
+    )
+    _merge_sector(coord, "81", 2, {"Value": "68.383"})
+    assert _driver_attributes(hass, coord, "81")["sector_3_lap"] == 4
+    await coord.async_close()
+
+
+@pytest.mark.parametrize("seek_at", [1465993, 1561231, 1593185])
+async def test_pit_exit_checkpoint_never_reuses_previous_finish(hass, seek_at):
+    """Miami Q1 car 81 has no S1 on lap 5 and finishes 158 ms after the counter."""
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    frames = [
+        ReplayFrame(ms, "TimingData", {"Lines": {"81": row}})
+        for ms, row in [
+            (1216731, {"NumberOfLaps": 3, "LastLapTime": {"Value": "1:30.040"}}),
+            (1256481, {"Sectors": {"0": {"Value": "39.596"}}}),
+            (1298673, {"Sectors": {"1": {"Value": "42.242"}}}),
+            (1333303, {"InPit": True}),
+            (
+                1367456,
+                {
+                    "LastLapTime": {"Value": "2:30.221"},
+                    "Sectors": {"2": {"Value": "68.383"}},
+                },
+            ),
+            (
+                1465993,
+                {"LastLapTime": {"Value": "1:38.575"}, "Sectors": {"2": {"Value": ""}}},
+            ),
+            (
+                1478877,
+                {
+                    "NumberOfLaps": 4,
+                    "PitOut": True,
+                    "InPit": False,
+                    "Sectors": {"0": {"Value": ""}, "1": {"Value": ""}},
+                },
+            ),
+            (1516829, {"PitOut": False, "LastLapTime": {"Value": "2:30.221"}}),
+            (1527030, {"Sectors": {"2": {"Value": "68.383"}}}),
+            (1561231, {"Sectors": {"1": {"Value": "44.486"}}}),
+            (1593185, {"NumberOfLaps": 5, "LastLapTime": {"Value": "3:46.120"}}),
+            (1593343, {"Sectors": {"2": {"Value": "31.931"}}}),
+        ]
+    ]
+    state = ReplaySessionManager(hass, "entry", SimpleNamespace())._build_initial_state(
+        frames, seek_at
+    )
+    coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+    for frame in frames:
+        if frame.timestamp_ms < seek_at:
+            continue
+        if frame.timestamp_ms > seek_at:
+            coord._merge_timingdata(frame.payload)
+        driver = _driver_attributes(hass, coord, "81")
+        if frame.timestamp_ms == 1527030:
+            assert (driver["sector_3"], driver["sector_3_lap"]) == (68.383, 4)
+        elif frame.timestamp_ms == 1593343:
+            assert (driver["sector_3"], driver["sector_3_lap"]) == (31.931, 5)
+        else:
+            assert driver["sector_3"] is None
+            if frame.timestamp_ms == 1561231:
+                assert (driver["sector_2"], driver["sector_current_lap"]) == (44.486, 5)
+            else:
+                assert driver["sector_current_lap"] is None
+    await coord.async_close()
+
+
+async def test_stint_echo_cannot_move_pit_split_to_the_previous_lap(hass):
+    """Australia FP3 car 87 repeats the in-lap time before pit-exit increments."""
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord,
+        "87",
+        2,
+        {"Value": "52.296"},
+        NumberOfLaps=12,
+        LastLapTime={"Value": "2:20.368"},
+    )
+    _merge_sector(coord, "87", 0, {"Value": "30.041"})
+    _merge_sector(coord, "87", 1, {"Value": "20.752"})
+    coord._merge_timingdata({"Lines": {"87": {"InPit": True}}})
+    _merge_sector(
+        coord, "87", 2, {"Value": "53.520"}, LastLapTime={"Value": "1:44.313"}
+    )
+    assert _driver_attributes(hass, coord, "87")["sector_3_lap"] == 13
+    coord._merge_timingapp(
+        {"Lines": {"87": {"Stints": {"2": {"LapNumber": 12, "LapTime": "1:44.313"}}}}}
+    )
+    driver = _driver_attributes(hass, coord, "87")
+    assert driver["completed_laps"] == 12
+    assert driver["sector_current_lap"] == driver["sector_3_lap"] == 13
+    assert coord._sector_bests.lap_times["87"][12] == "2:20.368"
+    await coord.async_close()
+
+
+async def test_pit_exit_explicitly_clears_all_current_splits(hass):
+    """The empty values on pit exit leave bests intact, as after a seek."""
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord,
+        "77",
+        2,
+        {"Value": "42.398", "PersonalFastest": True},
+        NumberOfLaps=3,
+        LastLapTime={"Value": "1:36.968"},
+    )
+    coord._merge_timingdata({"Lines": {"77": {"InPit": True}}})
+    coord._merge_timingdata(
+        {
+            "Lines": {
+                "77": {
+                    "InPit": False,
+                    "PitOut": True,
+                    "NumberOfLaps": 4,
+                    "Sectors": {str(i): {"Value": ""} for i in range(3)},
+                }
+            }
+        }
+    )
+    driver = _driver_attributes(hass, coord, "77")
+    assert driver["sector_3"] is None
+    assert driver["sector_3_lap"] is None
+    assert driver["sector_current_lap"] is None
+    assert driver["sector_state"] == "awaiting_s1"
+    assert driver["best_sector_3_lap"] == 3
+    await coord.async_close()
+
+
+async def test_mixed_snapshot_keeps_the_individual_lap_of_each_split(hass):
+    """A missing new S1 must not relabel S2/S3 at a replay checkpoint."""
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    manager = ReplaySessionManager(hass, "entry", SimpleNamespace())
+    rows = [
+        {
+            "NumberOfLaps": 2,
+            "LastLapTime": {"Value": "1:33.242"},
+            "Sectors": [{"Value": value} for value in ("27.581", "33.950", "31.711")],
+        },
+        {"Sectors": {"1": {"Value": "33.041"}}},
+        {
+            "NumberOfLaps": 3,
+            "LastLapTime": {"Value": "1:20.153"},
+            "Sectors": {"2": {"Value": "21.001"}},
+        },
+    ]
+    frames = [
+        ReplayFrame(i * 1000, "TimingData", {"Lines": {"5": r}})
+        for i, r in enumerate(rows)
+    ]
+    state = manager._build_initial_state(frames, 2000)
+    coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+    driver = _driver_attributes(hass, coord, "5")
+    assert [driver[f"sector_{i}_lap"] for i in (1, 2, 3)] == [2, 3, 3]
+    assert driver["sector_current_lap"] == 3
+    await coord.async_close()
+
+
+@pytest.mark.parametrize(
+    ("rn", "number", "previous", "splits", "last"),
+    [
+        ("77", 3, "1:36.968", ("27.893", "32.831", "54.360"), "1:55.084"),
+        ("30", 9, "1:20.890", ("34.730", "23.201", "54.803"), "1:52.734"),
+        ("27", 16, None, ("60.578", "21.242", "51.150"), "2:12.970"),
+    ],
+)
+async def test_pit_entry_finishes_the_same_sector_sequence(
+    hass, rn, number, previous, splits, last
+):
+    """China Q1 and Australia FP3 report S3 before the pit-exit count."""
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    manager = ReplaySessionManager(hass, "entry", SimpleNamespace())
+    rows = [
+        {
+            "NumberOfLaps": number,
+            **({"LastLapTime": {"Value": previous}} if previous else {}),
+        },
+        {
+            "Sectors": {
+                "0": {"Value": splits[0]},
+                "1": {"Value": ""},
+                "2": {"Value": ""},
+            }
+        },
+        {"Sectors": {"1": {"Value": splits[1]}}},
+        {"InPit": True},
+        {"LastLapTime": {"Value": last}, "Sectors": {"2": {"Value": splits[2]}}},
+        {"NumberOfLaps": number + 1, "InPit": False, "PitOut": True},
+    ]
+    frames = [
+        ReplayFrame(idx * 1000, "TimingData", {"Lines": {rn: row}})
+        for idx, row in enumerate(rows, start=1)
+    ]
+    for frame in frames[:4]:
+        coord._merge_timingdata(frame.payload)
+    before = _driver_attributes(hass, coord, rn)
+    assert before["sector_1_lap"] == before["sector_2_lap"] == number + 1
+    coord._merge_timingdata(frames[4].payload)
+
+    def check_finish():
+        driver = _driver_attributes(hass, coord, rn)
+        assert driver["sector_3"] == float(splits[2])
+        assert driver["sector_3_lap"] == before["sector_2_lap"]
+        assert driver["sector_current_lap"] == number + 1
+        assert driver["completed_laps"] == number
+        assert coord._sector_bests.completed[rn] == number
+
+    check_finish()
+    coord._merge_timingdata(frames[5].payload)
+    assert _driver_attributes(hass, coord, rn)["sector_3_lap"] == number + 1
+    coord.reset_for_replay()
+    state = manager._build_initial_state(frames, 5000)
+    coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+    check_finish()
+    await coord.async_close()
+
+
+@pytest.mark.parametrize("seek", [False, True])
+async def test_separate_pit_finish_time_precedes_s3(hass, seek):
+    """Miami qualifying sends the unnumbered time 166 ms before S3."""
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    frames = [
+        ReplayFrame(ms, "TimingData", {"Lines": {"12": row}})
+        for ms, row in (
+            (
+                4184552,
+                {
+                    "NumberOfLaps": 15,
+                    "LastLapTime": {"Value": "1:27.798"},
+                    "Sectors": {"2": {"Value": "24.624"}},
+                },
+            ),
+            (
+                4218596,
+                {
+                    "Sectors": {
+                        "0": {"Value": "33.955"},
+                        "1": {"Value": ""},
+                        "2": {"Value": ""},
+                    }
+                },
+            ),
+            (4255822, {"Sectors": {"1": {"Value": "37.286"}}}),
+            (4286963, {"InPit": True}),
+            (4293527, {"LastLapTime": {"Value": "1:48.971"}}),
+        )
+    ]
+    if seek:
+        state = ReplaySessionManager(
+            hass, "entry", SimpleNamespace()
+        )._build_initial_state(frames, 4293527)
+        coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+    else:
+        for frame in frames:
+            coord._merge_timingdata(frame.payload)
+    coord._merge_timingdata(
+        {
+            "Lines": {
+                "12": {
+                    "Sectors": {
+                        "0": {"PersonalFastest": False},
+                        "2": {"Value": "37.730"},
+                    }
+                }
+            }
+        }
+    )
+    driver = _driver_attributes(hass, coord, "12")
+    assert driver["sector_3_lap"] == driver["sector_current_lap"] == 16
+    assert driver["completed_laps"] == 15
+    await coord.async_close()
+
+
+@pytest.mark.parametrize("clear_finish", [False, True])
+async def test_new_s1_does_not_restore_s2_from_the_prior_finish(hass, clear_finish):
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    delta = {"0": {"Value": "31.111"}}
+    if clear_finish:
+        delta["2"] = {"Value": ""}
+    rows = [
+        {"NumberOfLaps": 2},
+        {"Sectors": {"0": {"Value": "25.381"}}},
+        {"Sectors": {"1": {"Value": "29.189"}}},
+        {
+            "Sectors": {"2": {"Value": "42.398", "PersonalFastest": True}},
+            "NumberOfLaps": 3,
+            "LastLapTime": {"Value": "1:36.968"},
+        },
+        {"Sectors": delta},
+    ]
+    frames = [
+        ReplayFrame(i * 1000, "TimingData", {"Lines": {"77": row}})
+        for i, row in enumerate(rows)
+    ]
+    state = ReplaySessionManager(hass, "entry", SimpleNamespace())._build_initial_state(
+        frames, 4000
+    )
+    coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+    driver = _driver_attributes(hass, coord, "77")
+    assert driver["sector_current_lap"] == driver["sector_1_lap"] == 4
+    assert driver["sector_2"] is driver["sector_3"] is None
+    assert driver["best_sector_3_lap"] == 3
+    _merge_sector(coord, "77", 2, {"Value": "42.398"})
+    assert _driver_attributes(hass, coord, "77")["sector_3_lap"] == 4
+    await coord.async_close()
+
+
+async def test_out_lap_s3_arrives_after_count_without_last_lap_time(hass):
+    """China Q1 car 77 receives the count 156 ms before the split."""
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    manager = ReplaySessionManager(hass, "entry", SimpleNamespace())
+    frames = [
+        ReplayFrame(ms, "TimingData", {"Lines": {"77": row}})
+        for ms, row in (
+            (893367, {"NumberOfLaps": 1, "PitOut": True}),
+            (954928, {"Sectors": {"1": {"Value": "32.060"}}}),
+            (1004576, {"NumberOfLaps": 2}),
+            (1004732, {"Sectors": {"2": {"Value": "49.592"}}}),
+        )
+    ]
+    for frame in frames:
+        coord._merge_timingdata(frame.payload)
+        if frame.timestamp_ms == 1004576:
+            driver = _driver_attributes(hass, coord, "77")
+            assert driver["sector_2_lap"] == driver["sector_current_lap"] == 2
+            assert driver["sector_3"] is None
+    for seek in (False, True):
+        if seek:
+            coord.reset_for_replay()
+            state = manager._build_initial_state(frames, 1004732)
+            coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+        driver = _driver_attributes(hass, coord, "77")
+        assert driver["sector_3"] == 49.592
+        assert driver["sector_3_lap"] == driver["sector_current_lap"] == 2
+    await coord.async_close()
+
+
+@pytest.mark.parametrize(
+    ("change", "invalidate"),
+    [
+        ({"LastLapTime": {"Value": "1:55.085"}}, None),
+        ({"NumberOfLaps": 3}, None),
+        ({"LastLapTime": {"Value": "1:55.084", "Deleted": True}}, None),
+        ({}, {"Value": ""}),
+        ({}, {"Stopped": True}),
+    ],
+)
+async def test_no_pit_lap_override_without_consistent_splits(hass, change, invalidate):
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    rows = [
+        {"NumberOfLaps": 3, "LastLapTime": {"Value": "1:36.968"}},
+        {"Sectors": {"0": {"Value": "27.893"}}},
+        {"Sectors": {"1": {"Value": "32.831"}}},
+    ]
+    if invalidate:
+        rows.append({"Sectors": {"1": invalidate}})
+    rows.append(
+        {
+            "LastLapTime": {"Value": "1:55.084"},
+            "Sectors": {"2": {"Value": "54.360"}},
+            "InPit": True,
+            **change,
+        }
+    )
+    frames = [
+        ReplayFrame(i * 1000, "TimingData", {"Lines": {"77": row}})
+        for i, row in enumerate(rows)
+    ]
+    for frame in frames:
+        coord._merge_timingdata(frame.payload)
+    assert _driver_attributes(hass, coord, "77")["sector_3_lap"] == 3
+    state = ReplaySessionManager(hass, "entry", SimpleNamespace())._build_initial_state(
+        frames, 5000
+    )
+    coord.reset_for_replay()
+    coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+    assert _driver_attributes(hass, coord, "77")["sector_3_lap"] == 3
+    await coord.async_close()
+
+
+async def test_delayed_out_lap_split_across_yellow(hass):
+    """Singapore SQ car 3 finishes 27 ms after the count, back under green."""
+    coord = _make_coord(hass)
+    coord._merge_timingdata({"Lines": {"3": {"NumberOfLaps": 1, "PitOut": True}}})
+    _merge_sector(coord, "3", 1, {"Value": "44.184", "PersonalFastest": True})
+    coord._on_trackstatus({"Status": "2"})
+    coord._on_trackstatus({"Status": "1"})
+    coord._merge_timingdata({"Lines": {"3": {"NumberOfLaps": 2}}})
+    assert _driver_attributes(hass, coord, "3")["sector_2"] is None
+    _merge_sector(coord, "3", 2, {"Value": "51.133", "PersonalFastest": True})
+    driver = _driver_attributes(hass, coord, "3")
+    assert driver["sector_3_lap"] == driver["best_sector_3_lap"] == 2
+    await coord.async_close()
+
+
+async def test_explicit_finish_count_overrides_a_gap_in_the_counter(hass):
+    """Japan FP2 car 30 jumps from 23 to 25, confirmed in LapSeries."""
+    coord = _make_coord(hass)
+    coord._merge_timingdata({"Lines": {"30": {"NumberOfLaps": 23}}})
+    _merge_sector(coord, "30", 0, {"Value": "37.782"})
+    _merge_sector(coord, "30", 1, {"Value": "42.816"})
+    _merge_sector(
+        coord,
+        "30",
+        2,
+        {"Value": "23.850"},
+        NumberOfLaps=25,
+        LastLapTime={"Value": "1:44.448"},
+    )
+    assert _driver_attributes(hass, coord, "30")["sector_3_lap"] == 25
+    await coord.async_close()
+
+
+@pytest.mark.parametrize(
     ("rn", "lap", "last", "splits", "bests"),
     [
         ("5", 2, "1:33.242", ("27.581", "33.950", "31.711"), (0, 1)),

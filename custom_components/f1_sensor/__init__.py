@@ -7404,6 +7404,29 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 changed = self._project_sector_bests(rn, entry["sectors"]) or changed
             sectors_raw = td.get("Sectors")
             if sectors_raw is not None:
+                # F1 may clear the finished S3 in the pits before clearing
+                # the remaining slots on exit. Missing values are not resets.
+                if (
+                    isinstance(sectors_raw, dict)
+                    and isinstance(sectors_raw.get("2"), dict)
+                    and sectors_raw["2"].get("Value") == ""
+                    and (
+                        (
+                            timing.get("in_pit")
+                            and entry["sectors"]["current"][2]["time"] is not None
+                        )
+                        or (
+                            td.get("PitOut") is True
+                            and all(
+                                isinstance(sectors_raw.get(str(i)), dict)
+                                and sectors_raw[str(i)].get("Value") == ""
+                                for i in (0, 1)
+                            )
+                        )
+                    )
+                ):
+                    self._reset_sector_state(entry["sectors"], reset_best=False)
+                    changed = True
                 if self._merge_sectors(
                     rn, entry, sectors_raw, completed_lap=completed_sector_lap(td)
                 ):
@@ -7716,6 +7739,35 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         """Publish only valid records, independently of visible lap progress."""
         sectors["raw"] = self._sector_bests.raw.get(rn, {})
         changed = False
+        if restore:
+            # A merged lap time alone cannot tell us whether S3 is pending.
+            pending = self._sector_bests.pending_s3.get(rn)
+            second = sectors["raw"].get(1, {}).get("candidate")
+            if (
+                pending
+                and second
+                and second["lap"] == pending
+                and pending in self._sector_bests.lap_times.get(rn, {})
+                and sectors["current"][2]["time"] is None
+            ):
+                self._reset_sector_state(sectors, reset_best=False)
+                sectors["raw"] = self._sector_bests.raw[rn]
+                changed = True
+            if sectors.get("pending_completed_lap") != pending:
+                sectors["pending_completed_lap"] = pending
+                changed = True
+            # The merged count may describe a different lap from a stored split.
+            # Only correct labels for values still visible in this snapshot.
+            for idx, slot in sectors["raw"].items():
+                split = slot.get("candidate")
+                visible = sectors["current"][idx]
+                if not split or not split["lap"] or split["time"] != visible["time"]:
+                    continue
+                visible["lap"] = split["lap"]
+                last = sectors.get("last_completed_sector")
+                if last and last["number"] == idx + 1:
+                    last["lap"] = sectors["current_lap"] = split["lap"]
+                changed = True
         for idx in range(3):
             if not restore and idx not in self._sector_bests.records.get(rn, {}):
                 continue
@@ -7777,7 +7829,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         if 1 in updates:
             previous = sectors.get("current_lap")
             lap = updates[1]["lap"]
-            if isinstance(previous, int) and isinstance(lap, int) and lap > previous:
+            if previous is None and isinstance(lap, int):
+                sectors["current_lap"] = lap
+                changed = True
+            elif isinstance(previous, int) and isinstance(lap, int) and lap > previous:
                 sectors["current_lap"] = lap
                 if 0 not in updates:
                     self._clear_current_sector(sectors, 0)
@@ -7802,7 +7857,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             if current.get(idx) != data:
                 current[idx] = data
                 changed = True
-            if idx == 2 and data.get("lap") == pending_completed_lap:
+            if (
+                idx == 2
+                and isinstance(pending_completed_lap, int)
+                and isinstance(data.get("lap"), int)
+                and data["lap"] >= pending_completed_lap
+            ):
                 sectors["pending_completed_lap"] = None
                 pending_completed_lap = None
                 changed = True
@@ -8386,6 +8446,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
 
         if changed:
             self._update_fastest_lap(rn, use_lap_num, lap_time)
+        # A stint update can echo the same in-lap time with the previous
+        # counter. Keep the matching splits together without renumbering history.
+        if timing.get("in_pit") and self._sector_bests.matches_next_splits(
+            rn, use_lap_num, lap_time
+        ):
+            return changed
         sectors_changed = self._mark_sector_lap_completed(entry, use_lap_num)
         return changed or sectors_changed
 

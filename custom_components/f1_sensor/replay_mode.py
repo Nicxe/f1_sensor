@@ -123,7 +123,7 @@ INDEX_STATUS_NO_DATA = "no_data"
 INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
-CACHE_VERSION = 27
+CACHE_VERSION = 28
 NORMALIZATION_VERSION = 2
 ARCHIVE_IDENTITY_VERSION = 1
 FORMATION_SEARCH_WINDOW = timedelta(seconds=90)
@@ -2075,6 +2075,58 @@ class ReplaySessionManager:
             # seed the current splits. Confirmed bests are restored separately.
             for line in timing.get("Lines", {}).values():
                 line.pop("Sectors", None)
+
+        if frame.stream != "TimingData" or not isinstance(
+            frame.payload.get("Lines"), dict
+        ):
+            return
+        for rn, row in frame.payload["Lines"].items():
+            if not isinstance(row, dict) or not isinstance(
+                delta := row.get("Sectors"), dict
+            ):
+                continue
+            line = timing.get("Lines", {}).get(rn, {})
+            old = line.get("Sectors")
+            if not isinstance(old, (dict, list)):
+                continue
+            # Preserve flags and mini-sectors. Only clear times that would
+            # otherwise reappear when a checkpoint merges separate deltas.
+            if (
+                row.get("InPit", line.get("InPit"))
+                and isinstance(delta.get("2"), dict)
+                and delta["2"].get("Value") == ""
+                and isinstance(row.get("LastLapTime"), dict)
+            ):
+                # A pit stop may clear the finish before clearing S1/S2.
+                clear = (0, 1)
+            elif (
+                isinstance(delta.get("0"), dict)
+                and delta["0"].get("Value")
+                and bests.raw.get(rn, {}).get(0, {}).get("candidate")
+            ):
+                # Match live progress even when S1 omits the usual resets.
+                clear = (1, 2)
+            elif isinstance(delta.get("1"), dict) and delta["1"].get("Value"):
+                # S2 can start an out-lap without a preceding S1 reset.
+                slots = bests.raw.get(rn, {})
+                second = slots.get(1, {}).get("candidate")
+                finish = slots.get(2, {}).get("candidate")
+                if (
+                    not second
+                    or not finish
+                    or (second["lap"] or 0) <= (finish["lap"] or 0)
+                ):
+                    continue
+                clear = (2,)
+            else:
+                continue
+            for i in clear:
+                if isinstance(old, list):
+                    split = old[i] if i < len(old) else None
+                else:
+                    split = old.get(str(i))
+                if isinstance(split, dict):
+                    split.pop("Value", None)
 
     def _merge_timingdata_state(self, state: dict[str, Any], payload: dict) -> None:
         """Accumulate TimingData frames into a replay bootstrap snapshot."""
