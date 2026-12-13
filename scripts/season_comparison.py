@@ -167,11 +167,15 @@ def _key(value):
     return json.dumps(value, sort_keys=True, allow_nan=False, ensure_ascii=False)
 
 
-def _events(report):
+def _events(checks):
     grouped = defaultdict(Counter)
-    for check in CHECKS:
-        for row in report["checks"][check]["findings"]:
+    for check, group in checks.items():
+        for row in group["findings"]:
             identity = {k: row[k] for k in TRIGGER_FIELDS if k in row}
+            if check in {"restart", "timing"}:
+                identity.update(
+                    {k: row[k] for k in ("attempt", "stage", "utc", "text") if k in row}
+                )
             if "decision" in row:
                 identity["decision_line"] = row["decision"]["line"]
             location = _key(identity)
@@ -179,8 +183,10 @@ def _events(report):
     return grouped
 
 
-def _findings(baseline, candidate):
-    old, new = _events(baseline), _events(candidate)
+def finding_changes(before, after, *, earlier=None):
+    """Pair observations at the same trigger, retaining repeated occurrences."""
+    old, new = _events(before), _events(after)
+    past = _events(earlier) if earlier else {}
     counts, by_code = Counter(), defaultdict(Counter)
     changes = []
     for key in sorted(old.keys() | new.keys()):
@@ -192,10 +198,14 @@ def _findings(baseline, candidate):
             kinds["unchanged"] += same
             counts["unchanged"] += same
         # Match identical observations first, retaining repeated occurrences.
+        returned = max(0, past[key].total() - a.total()) if key in past else 0
         for prev, curr in zip_longest(
             sorted((a - b).elements()), sorted((b - a).elements())
         ):
             kind = "new" if prev is None else "cleared" if curr is None else "changed"
+            if kind == "new" and returned:
+                kind = "returned"
+                returned -= 1
             kinds[kind] += 1
             counts[kind] += 1
             changes.append(
@@ -332,7 +342,7 @@ def compare(meta, baseline, candidate):
     if baseline["ha_version"] != candidate["ha_version"]:
         raise ValueError("Home Assistant versions differ")
     references = _source_summary(baseline, candidate)
-    events = _findings(baseline, candidate)
+    events = finding_changes(baseline["checks"], candidate["checks"])
     replay = _replay(baseline, candidate)
     counters = {}
     per_session = {}

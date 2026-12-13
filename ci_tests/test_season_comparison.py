@@ -17,7 +17,7 @@ RACE = "2026-03-06_Australian_Grand_Prix/2026-03-08_Race"
 OTHER = "2026-03-06_Australian_Grand_Prix/2026-03-07_Qualifying"
 
 
-class ComparisonTests(unittest.TestCase):
+class SeasonFixture:
     def setUp(self):
         labels = [RACE, OTHER]
         coverage = {
@@ -69,6 +69,8 @@ class ComparisonTests(unittest.TestCase):
         self.new = deepcopy(self.old)
         self.new.update(revision="b", component_tree="new")
 
+
+class ComparisonTests(SeasonFixture, unittest.TestCase):
     def compare(self):
         return compare(self.meta, self.old, self.new)
 
