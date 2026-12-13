@@ -1832,6 +1832,14 @@ async def _async_get_shared_jolpica_client(
                 await initialization.async_close()
 
 
+def _has_runtime_entries(hass: HomeAssistant) -> bool:
+    """Registration flags may outlive entries, including after a failed setup."""
+    root = hass.data.get(DOMAIN, {})
+    return any(
+        entry.entry_id in root for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool:
     """Set up one config entry transactionally."""
     await async_notify_card_data(hass, entry)
@@ -1869,6 +1877,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool:
         async_cancel_f1tv_auth_status_refresh(hass, entry.entry_id)
         unregister_entry_name_settings(entry.entry_id)
         entry.runtime_data = None
+        # A dashboard can request a season before platform setup finishes.
+        if not _has_runtime_entries(hass):
+            await async_close_pit_stop_archive(hass)
         raise
     finally:
         owners.discard(owner)
@@ -9046,12 +9057,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
                 if data_root.get(_NO_SPOILER_SWITCH_ENTRY_KEY) == entry.entry_id:
                     data_root.pop(_NO_SPOILER_SWITCH_ENTRY_KEY, None)
-            # Domain registration flags (including HTTP media views) outlive
-            # entries. Only a configured entry with a runtime mapping owns work.
-            if not any(
-                other.entry_id in data_root
-                for other in hass.config_entries.async_entries(DOMAIN)
-            ):
+            if not _has_runtime_entries(hass):
                 await async_close_pit_stop_archive(hass)
                 stats = data_root.get(_JOLPICA_STATS_KEY)
                 unsub = stats.get("unsub") if isinstance(stats, dict) else None

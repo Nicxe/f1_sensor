@@ -901,7 +901,7 @@ export class F1ModuleView extends LitElement {
     </div>` : ''}
     ${model.session?.cancelled === true ? html`<p class="provenance">${this.w('modular.archive_session_cancelled')}</p>` : ''}
     ${model.alpha ? this.archiveAlphaDetails() : ''}
-    ${errorMessage ? html`${this.empty(errorMessage)}${!model.disconnected ? html`<button @click=${() => this.choose('retry', true)}>${this.w('modular.retry_archive')}</button>` : ''}`
+    ${errorMessage ? html`${this.empty(errorMessage)}${!model.disconnected ? html`<button ?disabled=${model.frozen} @click=${() => this.choose('retry', true)}>${this.w('modular.retry_archive')}</button>` : ''}`
       : model.loading && (!model.alpha || !model.allRows.length) ? this.empty(this.w('modular.loading_archive'))
       : !model.session ? html`${this.empty(this.w('modular.no_session_matches_this_selection_choose_another_event_or_session'))}
         ${!showPicker && model.sessions.length ? html`<button @click=${async () => {
@@ -970,7 +970,7 @@ export class F1ModuleView extends LitElement {
       ${model.resultCoverage?.stale === true ? html`<p class="provenance" role="status">${this.w('modular.archive_alpha_cached')}</p>` : ''}
       ${Number.isFinite(retryAt) && !model.loading && !model.disconnected ? html`
         ${waiting ? html`<p class="provenance" id="archive-retry-after">${this.w('modular.archive_alpha_check_after', { time: dateTime(model.alphaRetryAt, this.settings, dateOptions) })}</p>` : ''}
-        <button data-focus="archive-recheck" aria-describedby=${waiting ? 'archive-retry-after' : ''} ?disabled=${waiting} @click=${() => this.choose('recheck', true)}>${this.w('modular.archive_alpha_recheck')}</button>` : ''}`;
+        <button data-focus="archive-recheck" aria-describedby=${waiting ? 'archive-retry-after' : ''} ?disabled=${waiting || model.frozen} @click=${() => this.choose('recheck', true)}>${this.w('modular.archive_alpha_recheck')}</button>` : ''}`;
   }
   contextLine() {
     const context = this.model.context;

@@ -602,17 +602,36 @@ class PersistentCache:
         *,
         max_bytes: int = PERSISTENT_CACHE_MAX_BYTES,
         max_entries: int = PERSISTENT_CACHE_MAX_ENTRIES,
+        finish_writes: bool = False,
     ) -> None:
         self._hass = hass
         self._entry_id = entry_id
         self._store = Store(hass, version, f"{DOMAIN}_{entry_id}_http_cache_v1")
         self._data: dict[str, Any] = {}
         self._save_task: asyncio.Task | None = None
+        self._finish_writes = finish_writes
         self._max_bytes = max(1, int(max_bytes))
         self._max_entries = max(1, int(max_entries))
         self._estimated_bytes = 0
         self._pruned_entries = 0
         self._last_prune_at: float | None = None
+
+    async def _async_save(self) -> None:
+        """Optionally finish active file writes before propagating cancellation."""
+        if not self._finish_writes:
+            await self._store.async_save(self._data)
+            return
+        # A cancelled coroutine cannot stop a file write already in the
+        # executor. It could otherwise undo a later flush or removal.
+        write = self._hass.async_create_background_task(
+            self._store.async_save(self._data), "F1 Sensor save persistent cache"
+        )
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            with suppress(Exception):
+                await write
+            raise
 
     async def load(self) -> dict[str, Any]:
         try:
@@ -626,7 +645,7 @@ class PersistentCache:
         removed = await self._async_prune()
         if removed:
             with suppress(Exception):
-                await self._store.async_save(self._data)
+                await self._async_save()
         return self._data
 
     def map(self) -> dict[str, Any]:
@@ -641,13 +660,13 @@ class PersistentCache:
                 with suppress(Exception):
                     await asyncio.sleep(delay)
                     await self._async_prune()
-                    await self._store.async_save(self._data)
+                    await self._async_save()
 
             self._save_task = self._hass.loop.create_task(_save_later())
         except Exception:
             # Fallback to immediate save
             with suppress(Exception):
-                self._hass.loop.create_task(self._store.async_save(self._data))
+                self._save_task = self._hass.loop.create_task(self._async_save())
 
     async def async_close(self) -> None:
         """Flush pending cache writes before config-entry unload completes."""
@@ -658,7 +677,7 @@ class PersistentCache:
                 await task
         await self._async_prune()
         with suppress(Exception):
-            await self._store.async_save(self._data)
+            await self._async_save()
 
     async def async_remove(self) -> None:
         """Remove this entry's persistent cache."""

@@ -1768,6 +1768,49 @@ test('historical archive shows lap gaps, inverted positions and accessible data 
   await expect(page.getByRole('combobox', { name: 'Session', exact: true })).toHaveCount(0);
 });
 
+for (const [session, action] of [['race', 'Retry archive'], ['practice', 'Check for updated results']]) {
+  test(`archive classification disables "${action}" until the frozen card resumes`, async ({ page }) => {
+    await page.evaluate(session => {
+      window.mountModular({ config: { context: { show_freeze_control: true }, modules: [{ type: 'archive', options: {
+        year: 2024, round: '1', session_key: `demo:2024:1:${session}`,
+      } }] } });
+      const card = window.fixtureCard, demo = window.fixtureDemo;
+      const connection = new EventTarget(); connection.connected = true;
+      connection.subscribeEvents = async () => () => {};
+      connection.subscribeMessage = async () => () => {};
+      window.resultRequests = 0;
+      card.previewData = null;
+      card.hass = { ...demo.hass, connection, callWS: async query => {
+        if (query.type === 'f1_sensor/entities') return demo.preview.entries;
+        const payload = demo.preview.history(query).data.payload;
+        if (query.type === 'f1_sensor/history/catalog') {
+          payload.meetings[0].sessions[0].coverage = { results: 'on_demand' };
+          return payload;
+        }
+        if (query.type !== 'f1_sensor/history/results') throw new Error('Unexpected request');
+        window.resultRequests++;
+        if (session === 'race' && window.resultRequests === 1) throw new Error('Temporary failure');
+        payload.results[0].driver_name = `Result ${window.resultRequests}`;
+        if (session === 'race') return payload;
+        return { ...payload, year: query.year, round: query.round, session_key: query.session_key, session_type: query.session_type,
+          coverage: { source: 'jolpica_alpha', results: 'available' }, retry_at: '2024-02-14T00:00:00Z' };
+      } };
+    }, session);
+    const refresh = page.getByRole('button', { name: action, exact: true });
+    await expect(refresh).toBeEnabled();
+    await page.getByRole('button', { name: 'Freeze view', exact: true }).click();
+    await expect(refresh).toBeDisabled();
+    await refresh.evaluate(button => button.click());
+    expect(await page.evaluate(() => window.resultRequests)).toBe(1);
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(refresh).toBeEnabled();
+    const count = await page.evaluate(() => window.resultRequests);
+    await refresh.click();
+    await expect(page.getByRole('button', { name: new RegExp(`Result ${count + 1}`) })).toBeVisible();
+    expect(await page.evaluate(() => window.resultRequests)).toBe(count + 1);
+  });
+}
+
 test('archive discards late sessions, retries manually, and clears requests and results under spoiler protection', async ({ page }) => {
   await page.evaluate(() => {
     window.mountModular({ config: { modules: [{ type: 'archive', options: { year: 2024 } }] } });

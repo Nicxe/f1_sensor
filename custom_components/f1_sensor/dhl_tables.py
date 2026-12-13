@@ -110,6 +110,8 @@ class _SeasonPage(HTMLParser):
         ]
         if len(urls) != 1 or not (match := _ELEMENT.fullmatch(urls[0])):
             raise ValueError("Missing or ambiguous season widget")
+        if sum(url == urls[0] for _, _, url in self.widgets) != 1:
+            raise ValueError("Reused season widget identifier")
         return int(match[1])
 
 
@@ -280,6 +282,23 @@ def _check_chart(chart: list, stops: list[dict[str, Any]]) -> None:
             raise ValueError("Chart stop missing from the race table")
 
 
+def _check_positions(positions: list[tuple[int, int]]) -> None:
+    """Allow dense or competition ranking, consistently across the table."""
+    dense = competition = True
+    distinct = previous_rank = previous_ms = 0
+    for index, (rank, time_ms) in enumerate(sorted(positions), 1):
+        if rank == previous_rank:
+            if time_ms != previous_ms:
+                raise ValueError("Conflicting times at the same position")
+            continue
+        distinct += 1
+        dense = dense and rank == distinct
+        competition = competition and rank == index
+        if not (dense or competition):
+            raise ValueError("Missing stop position")
+        previous_rank, previous_ms = rank, time_ms
+
+
 def parse_race(payload: dict[str, Any], event_id: int) -> list[dict[str, Any]]:
     """Read all published services, including those outside the points."""
     envelope = _mapping(payload)
@@ -308,15 +327,26 @@ def parse_race(payload: dict[str, Any], event_id: int) -> list[dict[str, Any]]:
 
     stops = []
     seen = set()
-    for _, team, driver, duration, lap, points in table.rows[1:]:
-        if not team or not driver:
+    positions = []
+    for position, team, driver, duration, lap, points in table.rows[1:]:
+        if any(value in {"", "-", "–", "—"} for value in (team, driver)):
             raise ValueError("Invalid timed stop")
+        rank = _optional_number(position)
+        if not rank:
+            raise ValueError("Missing stop position")
         time_ms = _milliseconds(duration)
         lap_number = _optional_number(lap) or None
-        identity = (team, driver, lap_number, time_ms)
+        # A conflicting team on the same driver/lap is ambiguous too. With
+        # no lap, distinct durations can still represent different services.
+        identity = (
+            (driver.casefold(), lap_number)
+            if lap_number is not None
+            else (team.casefold(), driver.casefold(), time_ms)
+        )
         if not time_ms or identity in seen:
             raise ValueError("Invalid or repeated stop")
         seen.add(identity)
+        positions.append((rank, time_ms))
         stops.append(
             {
                 "team": team,
@@ -326,6 +356,7 @@ def parse_race(payload: dict[str, Any], event_id: int) -> list[dict[str, Any]]:
                 "points": _optional_number(points),
             }
         )
+    _check_positions(positions)
     if chart:
         _check_chart(chart, stops)
     return stops

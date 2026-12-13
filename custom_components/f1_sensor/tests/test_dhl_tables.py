@@ -66,9 +66,11 @@ def _race(body: str, event: int = 855) -> dict:
     }
 
 
-def _row(time: str = "2.14", lap: str = "44", points: str = "0") -> str:
+def _row(
+    time: str = "2.14", lap: str = "44", points: str = "0", *, pos: int = 1
+) -> str:
     return (
-        "<tr><td>12</td><td>McLaren</td><td>Norris</td>"
+        f"<tr><td>{pos}</td><td>McLaren</td><td>Norris</td>"
         f"<td>{time}</td><td>{lap}</td><td><strong>{points}</strong></td></tr>"
     )
 
@@ -108,6 +110,7 @@ def test_archive_uses_exact_season(year: int, element: int, event: int) -> None:
         (_CURRENT.replace("Yas Marina Circuit", ""), 2026),
         (_CURRENT + _CURRENT, 2026),
         (_ARCHIVE.replace("element_event2023", "element_event2024"), 2023),
+        (_ARCHIVE.replace("7594", "7588"), 2023),
     ],
 )
 def test_wrong_or_ambiguous_widget_is_rejected(html: str, year: int) -> None:
@@ -172,8 +175,8 @@ def test_all_published_times_including_zero_points_and_unknown_laps() -> None:
     rows = (
         "<tr><td><strong>1</strong></td><td>McLaren</td><td>Norris</td>"
         "<td>1.80</td><td>27</td><td><strong>25</strong></td></tr>"
-        + _row()
-        + "<tr><td>29</td><td>Alfa Romeo</td><td>Zhou</td>"
+        + _row(pos=2)
+        + "<tr><td>3</td><td>Alfa Romeo</td><td>Zhou</td>"
         "<td>3.00</td><td>0</td><td>0</td></tr>"
     )
     assert parse_race(_race(rows), 855) == [
@@ -275,16 +278,17 @@ def test_interrupted_widget_is_invalid_even_after_a_complete_label():
 
 
 def test_chart_is_a_subset_of_the_detailed_times():
-    body = "".join(_row(f"2.{i:02}", str(i)) for i in range(1, 12))
-    race = _race(body + _row("47.700", "55"))
+    body = "".join(_row(f"2.{i:02}", str(i), pos=i) for i in range(1, 12))
+    race = _race(body + _row("47.700", "55", pos=12))
     chart = [{"duration": 2 + i / 100} for i in range(1, 11)]
     race["data"]["chart"] = chart
     rows = parse_race(race, 855)
     assert len(rows) == 12 and rows[-1]["time_ms"] == 47700
     assert all(row["points"] == 0 for row in rows)
     # The table still has eleven rows for a top ten after losing the fastest.
-    race["htmlList"]["table"] = race["htmlList"]["table"].replace(_row("2.01", "1"), "")
-    with pytest.raises(ValueError):
+    remaining = "".join(_row(f"2.{i:02}", str(i), pos=i - 1) for i in range(2, 12))
+    race["htmlList"] = _race(remaining + _row("47.700", "55", pos=11))["htmlList"]
+    with pytest.raises(ValueError, match="Chart stop"):
         parse_race(race, 855)
 
 
@@ -299,7 +303,7 @@ def test_selector_cannot_use_inputs_from_outside_its_closed_widget():
 def test_tied_time_cannot_hide_a_missing_driver():
     winner = _row("1.91", "16", "25")
     other = _row("1.91", "31").replace("Norris", "Piastri")
-    race = _race(winner + other + _row("2.83"))
+    race = _race(winner + other + _row("2.83", pos=2))
     race["data"]["chart"] = [
         {"team": "McLaren", "lastName": "Norris", "lap": 16, "duration": 1.91}
     ]
@@ -310,7 +314,7 @@ def test_tied_time_cannot_hide_a_missing_driver():
 
 
 def test_different_precision_and_tied_times_match_once_in_any_order():
-    race = _race(_row("2.00", "12") + _row("2.004", "13"))
+    race = _race(_row("2.00", "12") + _row("2.004", "13", pos=2))
     chart = [{"duration": 2.00}, {"duration": 1.999}]
     race["data"]["chart"] = chart
     assert len(parse_race(race, 855)) == 2
@@ -319,3 +323,36 @@ def test_different_precision_and_tied_times_match_once_in_any_order():
     chart[1] = {"duration": 1.999}
     with pytest.raises(ValueError):
         parse_race(race, 855)
+
+
+@pytest.mark.parametrize(("third", "fourth"), [(2, 3), (3, 4)])
+def test_tied_positions_allow_dense_or_competition_ranking(third, fourth):
+    tied = _row("1.80", "11") + _row("1.80", "22")
+    body = _row("2.00", "33", pos=third) + tied + _row("2.40", pos=fourth)
+    assert len(parse_race(_race(body), 855)) == 4
+
+
+def test_tied_positions_cannot_hide_a_later_gap():
+    tied = _row("1.80", "11") + _row("1.80", "22")
+    with pytest.raises(ValueError):
+        parse_race(_race(tied + _row("2.00", "33", pos=2) + _row("2.40", pos=4)), 855)
+
+
+@pytest.mark.parametrize("field", ["McLaren", "Norris"])
+def test_missing_identity_is_not_a_name(field):
+    with pytest.raises(ValueError):
+        parse_race(_race(_row("1.80").replace(field, "—")), 855)
+
+
+def test_positions_and_laps_must_describe_distinct_stops():
+    first = _row("1.80", "11")
+    for bad in [
+        _row("2.00", "12", pos=3),
+        _row("2.00", "11", pos=2),
+        _row("2.00", "11", pos=2).replace("McLaren", "Ferrari"),
+        _row("2.00", "12"),
+    ]:
+        with pytest.raises(ValueError):
+            parse_race(_race(first + bad), 855)
+    unknown = _row("1.80", "0") + _row("2.00", "-", pos=2)
+    assert [row["lap"] for row in parse_race(_race(unknown), 855)] == [None, None]

@@ -47,9 +47,13 @@ Check the stop count and number of Grands Prix represented beside each team. A m
 
 This view requests the selected season from [DHL InMotion](https://inmotion.dhl/en/formula-1/fastest-pit-stop-award/overview) on demand, starting with the 2018 archive. The first request can take a while because Home Assistant reads one table per race. Cards share the local cache across dashboard visits and restarts. For the current season, each race becomes eligible on the day after its scheduled date in UTC.
 
-Each season request has a one-minute limit, including time spent waiting for other seasons. If the limit is reached, the card shows the available results. Use **Check for updated results** to continue from the saved races. Resume a frozen card before checking for updates.
+Each season request has a one-minute limit, including time spent waiting for other seasons. If the limit is reached, the card shows the available results. Use **Check for updated results** to continue from the saved races or **Retry archive** if no results are available. Resume a frozen card before checking for updates.
 
-The card counts races awaiting publication separately from failed requests, even when no times are available. If a calendar drops a published race or a leaderboard time is missing from the detailed table, the card keeps the last verified results and marks them as saved. The duration groups use the published times. A median can include half a millisecond when two middle times are averaged.
+The card counts races awaiting publication separately from failed requests, even when no times are available. The duration groups use the published times. A median can include half a millisecond when two middle times are averaged.
+
+The card keeps the last verified results and marks them as saved if the table skips a position, omits a leaderboard time or gives conflicting times for the same driver on one lap. If an otherwise valid table has fewer stops, the integration waits for a matching response on a later check before accepting the change.
+
+Archived races and races with published times stay in the comparison. If a past race without results disappears from the current calendar, a second matching check must confirm the change. Future races can be rescheduled or removed immediately.
 
 After a rate limit, a network failure or three consecutive invalid race tables, Home Assistant pauses requests for at least 15 minutes. The count continues across requests for different seasons. A valid race table resets it. A longer wait requested by the provider also applies after a restart. Unloading the last F1 Sensor entry cancels active requests. Removing it also clears the shared pit stop cache.
 

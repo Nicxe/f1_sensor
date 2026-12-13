@@ -57,7 +57,7 @@ def _race(event, *times):
     body = "".join(
         f"<tr><td>{index}</td><td>Green</td><td>Driver</td><td>{value}</td>"
         f"<td>{index}</td><td>0</td></tr>"
-        for index, value in enumerate(times)
+        for index, value in enumerate(times, 1)
     )
     table = (
         "<table><tr><th>Pos.</th><th>Team</th><th>Driver</th><th>Time (sec)</th>"
@@ -516,6 +516,67 @@ async def test_archived_calendar_cannot_drop_an_unpublished_race(source):
     assert updated["status"] == "partial"
 
 
+@pytest.mark.parametrize("rollover", [False, True])
+@pytest.mark.parametrize("second", [EMPTY, "invalid response"])
+async def test_missing_elapsed_race_preserves_coverage_until_recovery(
+    source, rollover, second
+):
+    dates = _dates("2026-11-18", "2026-11-28")
+    source.replies = [_page(2026), dates, _race(843, "2"), second]
+    first = await source.client.async_get(2026)
+    assert first["completed_races"] == 2
+    assert first["status"] == "partial"
+
+    source.now += 31 * 86400 if rollover else 86401
+    source.replies = [_page(2026, [843])]
+    if not rollover:
+        source.replies.append(_dates("2026-11-18"))
+    else:
+        source.replies.append(_race(843, "2"))
+    partial = await source.client.async_get(2026)
+    assert partial["status"] == "partial"
+    assert partial["completed_races"] == 2
+    assert partial["published_races"] == 1
+    assert partial["teams"] == first["teams"]
+    assert await source.client.async_get(2026) == partial
+
+    source.now += 901
+    source.replies = [
+        _page(2026),
+        _race(843, "2") if rollover else dates,
+        _race(854, "4"),
+    ]
+    fresh = await source.client.async_get(2026)
+    assert fresh["status"] == "ready"
+    assert fresh["published_races"] == fresh["completed_races"] == 2
+    assert fresh["teams"][0]["median"] == 3
+
+
+@pytest.mark.parametrize("year", [2025, 2026])
+async def test_repeat_calendar_change_only_confirms_unpublished_current_race(
+    source, year
+):
+    current = year == 2026
+    initial = [_page(year)]
+    shorter = [_page(year, [843])]
+    if current:
+        initial.append(_dates("2026-11-18", "2026-11-28"))
+        shorter.append(_dates("2026-11-18"))
+    source.replies = [*initial, _race(843, "2"), EMPTY]
+    assert (await source.client.async_get(year))["pending_races"] == 1
+    source.now += 86401 if current else 31 * 86400
+    source.replies = shorter * 2
+    assert (await source.client.async_get(year))["completed_races"] == 2
+    source.now += 901
+    confirmed = await source.client.async_get(year)
+    if current:
+        assert confirmed["status"] == "ready"
+        assert confirmed["completed_races"] == 1
+    else:
+        assert confirmed["status"] == "partial"
+        assert confirmed["completed_races"] == 2
+
+
 async def test_calendar_allows_removal_of_future_race(source):
     source.replies = [_page(2026), _dates("2026-12-01", "2026-12-15"), _race(843, "2")]
     first = await source.client.async_get(2026)
@@ -566,6 +627,62 @@ async def test_short_chart_detects_lost_winner_and_keeps_median(source):
     assert recovered["status"] == "ready"
     assert recovered["teams"][0]["median"] == 2.2
     assert recovered["teams"][0]["five_or_more"] == 1
+
+
+@pytest.mark.parametrize("loss", ["gap", "conflict", "tail"])
+async def test_refresh_protects_unscored_stops(source, loss):
+    def response(*times):
+        data = _race(843, "1.80", *times)
+        data["data"]["chart"] = [{"duration": 1.8}]
+        return data
+
+    page = _page(2025, [843])
+    source.replies = [page, response("2.20", "3.10", "7.00")]
+    first = await source.client.async_get(2025)
+    assert first["teams"][0]["median"] == 2.65
+    assert first["teams"][0]["five_or_more"] == 1
+    source.now += 31 * 86400
+    reduced = response("2.20", "3.10")
+    if loss == "gap":
+        reduced["htmlList"]["table"] = reduced["htmlList"]["table"].replace(
+            "<td>3</td><td>Green", "<td>4</td><td>Green"
+        )
+    elif loss == "conflict":
+        reduced = response("2.20", "2.30", "7.00")
+        reduced["htmlList"]["table"] = reduced["htmlList"]["table"].replace(
+            "<td>2.30</td><td>3", "<td>2.30</td><td>2"
+        )
+    source.replies = [page, reduced]
+    stale = await source.client.async_get(2025)
+    assert stale["status"] == "stale"
+    assert stale["teams"] == first["teams"]
+    assert await source.client.async_get(2025) == stale
+    source.now += 901
+    source.replies = [response("2.20", "3.80", "7.00")]
+    restored = await source.client.async_get(2025)
+    assert restored["status"] == "ready"
+    assert restored["teams"][0]["median"] == 3
+    assert len(source.calls) == 5
+
+
+async def test_shorter_table_requires_matching_confirmation(source):
+    page = _page(2025, [843])
+    source.replies = [page, _race(843, "2", "3", "7")]
+    await source.client.async_get(2025)
+    source.now += 31 * 86400
+    source.replies = [
+        page,
+        _race(843, "2", "3"),
+        _race(843, "2", "4"),
+        _race(843, "2", "4"),
+    ]
+    for _ in range(2):
+        assert (await source.client.async_get(2025))["status"] == "stale"
+        source.now += 901
+    result = await source.client.async_get(2025)
+    assert result["status"] == "ready"
+    assert result["teams"][0]["stops"] == 2
+    assert result["teams"][0]["median"] == 3
 
 
 async def test_millisecond_thresholds_keep_half_millisecond_median(source):

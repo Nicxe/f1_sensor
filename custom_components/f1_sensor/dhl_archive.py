@@ -119,33 +119,41 @@ class PitStopArchive:
         self._hass = hass
         self._clock = clock
         self._store = PersistentCache(
-            hass, _CACHE_NAME, max_entries=512, max_bytes=4 * 1024 * 1024
+            hass,
+            _CACHE_NAME,
+            max_entries=512,
+            max_bytes=4 * 1024 * 1024,
+            finish_writes=True,
         )
         self._lock = asyncio.Lock()
+        self._close_lock = asyncio.Lock()
         self._pending: dict[int, asyncio.Task] = {}
         self._inflight: dict[str, asyncio.Future] = {}
         self._headers: dict[str, str] = {}
         self._next_request = 0.0
         self._dirty = False
         self._invalid_tables = 0
+        self._unconfirmed: dict[str, list[dict]] = {}
         self._closed = False
         self._unsubscribe = hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STOP, self._async_close
         )
 
     async def _async_close(self, _event: Event) -> None:
-        if self._closed:
-            return
-        self._closed = True
-        if _event is None:
-            self._unsubscribe()
-        tasks = list(self._pending.values())
-        for task in tasks:
-            task.cancel()
-        if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
-        if self._headers:
-            await self._store.async_close()
+        # A second unload must also wait for the first caller's final save.
+        async with self._close_lock:
+            if self._closed:
+                return
+            self._closed = True
+            if _event is None:
+                self._unsubscribe()
+            tasks = list(self._pending.values())
+            for task in tasks:
+                task.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+            if self._headers:
+                await self._store.async_close()
 
     def _read(self, key: str) -> dict:
         item = self._store.map().get(key)
@@ -170,6 +178,13 @@ class PitStopArchive:
     def _cooling_down(self, key: str = "retry") -> bool:
         until = self._read(key).get("until")
         return isinstance(until, (float, int)) and self._clock() < until
+
+    def _confirm_reduction(self, key: str, items: list[dict], *, reduced: bool) -> None:
+        """Require the same plausible correction on a later, paced read."""
+        previous = self._unconfirmed.pop(key, None)
+        if reduced and items != previous:
+            self._unconfirmed[key] = items
+            raise ValueError("Archive coverage decreased without confirmation")
 
     def _backoff(self, key: str, err: Exception) -> None:
         """Stop the batch for transport failures, isolate a single bad table."""
@@ -260,6 +275,9 @@ class PitStopArchive:
                 result = await self._hass.async_add_executor_job(
                     _race_rows, raw, event["id"]
                 )
+                self._confirm_reduction(
+                    key, result, reduced=0 < len(result) < len(rows)
+                )
             except (ClientError, TimeoutError, ValueError, RecursionError) as err:
                 self._backoff(key, err)
             else:
@@ -332,16 +350,20 @@ class PitStopArchive:
                     for event in updated["events"]
                     if not current or event["date"] < now.date().isoformat()
                 }
+                missing_elapsed = False
                 for event in calendar.get("events", ()):
                     if (event["id"], event["venue"]) in eligible:
                         continue
-                    # An archive has no scheduled future events. Keep its known
-                    # coverage even when some results have yet to be published.
-                    if not current and event["date"] is None:
+                    # Preserve archive coverage even at rollover, when the
+                    # prior current-season calendar still contains dates.
+                    if not current:
                         raise ValueError("Archived race missing from calendar")
+                    if event["date"] < now.date().isoformat():
+                        missing_elapsed = True
                     cached = self._read(f"race:{year}:{event['id']}")
                     if cached.get("rows") and _valid_rows(cached["rows"]):
                         raise ValueError("Calendar omits a published race")
+                self._confirm_reduction(key, updated["events"], reduced=missing_elapsed)
             except (ClientError, TimeoutError, ValueError, RecursionError) as err:
                 self._backoff(key, err)
             else:
@@ -440,8 +462,12 @@ async def async_pit_stop_statistics(hass: HomeAssistant, year: int) -> dict:
 
 async def async_close_pit_stop_archive(hass: HomeAssistant) -> None:
     """Cancel any remaining batch when the last integration entry unloads."""
-    if (archive := hass.data.pop(_KEY, None)) is not None:
+    # Keep the closed archive visible until Retry-After is on disk. A new
+    # reader gets unavailable instead of starting from an older cache.
+    if (archive := hass.data.get(_KEY)) is not None:
         await archive._async_close(None)
+        if hass.data.get(_KEY) is archive:
+            del hass.data[_KEY]
 
 
 async def async_remove_pit_stop_archive(hass: HomeAssistant) -> None:
