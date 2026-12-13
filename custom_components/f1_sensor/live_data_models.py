@@ -1408,7 +1408,14 @@ def incident_key(case: dict) -> str:
 
 
 def _take_incident(
-    collections, drivers, location, reason, *, update=False, penalty=False
+    collections,
+    drivers,
+    location,
+    reason,
+    *,
+    update=False,
+    penalty=False,
+    warning=False,
 ):
     """Match one case using the incident time printed by the stewards.
 
@@ -1422,11 +1429,6 @@ def _take_incident(
     for cases in collections:
         for key, case in cases.items():
             involved = set(case.get("drivers") or [])
-            if involved != participants and not (
-                (penalty and participants < involved)
-                or (update and (participants < involved or involved < participants))
-            ):
-                continue
             turn = case.get("location")
             if turn and location and turn != location:
                 continue
@@ -1442,10 +1444,22 @@ def _take_incident(
                 ),
                 bool(location and location == turn),
             )
+            if warning:
+                if not (participants <= involved and matches[0] and matches[1]):
+                    continue
+            elif involved != participants and not (
+                (penalty and participants < involved)
+                or (update and (participants < involved or involved < participants))
+                # A replacement driver needs a unique, fully identified event.
+                or (update and all(matches))
+            ):
+                continue
             if penalty and description and original and not any(matches):
                 # An unrelated sanction alone cannot resolve an open case.
                 continue
-            candidates.append((matches, cases, key))
+            candidates.append(
+                ((*matches, update and involved == participants), cases, key)
+            )
     if not candidates:
         return None
     best = max(rank for rank, _, _ in candidates)
@@ -1454,6 +1468,7 @@ def _take_incident(
     # A generic penalty must never clear multiple or unrelated cases.
     if len(choices) > 1 and (
         penalty
+        or warning
         or len(
             {
                 (
@@ -1595,6 +1610,7 @@ class InvestigationsModel(LiveProjectionModel):
                 "INVESTIGATED",
                 "PENALTY",
                 "REPRIMAND",
+                "WARNING FOR CAR",
                 "NO FURTHER",
             ]
         ):
@@ -1611,6 +1627,19 @@ class InvestigationsModel(LiveProjectionModel):
         reason = self._extract_reason(message_text)
         driver_tlas = [d[1] for d in drivers]
         racing_numbers = [d[0] for d in drivers]
+        if message_upper.startswith("FIA STEWARDS: WARNING FOR CAR ") and drivers:
+            # A warning concludes the matching investigation without creating
+            # a penalty to serve or a no-further-action decision.
+            return (
+                _take_incident(
+                    (self._noted, self._under_investigation),
+                    driver_tlas,
+                    location,
+                    message_upper.partition(" - ")[2],
+                    warning=True,
+                )
+                is not None
+            )
         if served := _PENALTY_SERVED.search(message_text):
             # A served notice identifies one sanction, not every penalty held
             # by that driver. Keep ambiguous candidates, but stop presenting

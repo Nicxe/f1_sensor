@@ -613,3 +613,85 @@ async def test_restart_repeated_notices_and_receipts_belong_to_one_session():
         sensor = restored
     restored._clear_state()
     assert not restored._processed_ids
+
+
+def test_corrected_driver_and_warning_resolve_one_incident():
+    """Monza FP3: the correction and ruling share the original incident time."""
+    sensor = _build_sensor()
+    reason = "ESCAPE ROAD INSTRUCTIONS (12:41:57)"
+    for index, (text, driver) in enumerate(
+        (
+            ("TURN 4 INCIDENT INVOLVING CAR 22 (TSU) NOTED", "TSU"),
+            ("UPDATE: TURN 4 INCIDENT INVOLVING CAR 23 (ALB) NOTED", "ALB"),
+            (
+                "FIA STEWARDS: UPDATE: TURN 4 INCIDENT INVOLVING CAR 23 (ALB) UNDER INVESTIGATION",
+                "ALB",
+            ),
+        )
+    ):
+        _process_messages(
+            sensor,
+            [{"Message": f"{text} - {reason}", "Utc": f"2026-09-05T10:4{index}:00"}],
+        )
+        attrs = sensor.extra_state_attributes
+        (active,) = attrs["noted"] + attrs["under_investigation"]
+        assert active["drivers"] == [driver]
+        assert active["utc"] == "2026-09-05T10:40:00"
+    warning = {"Message": f"FIA STEWARDS: WARNING FOR CAR 23 (ALB) - {reason}"}
+    _process_messages(sensor, [warning, warning])
+    assert sensor.state == 0
+    assert sensor.extra_state_attributes["no_further_action"] == []
+    assert sensor.extra_state_attributes["penalties"] == []
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "TURN 4 INCIDENT INVOLVING CAR 23 (ALB) NOTED - SPEEDING (12:41:57)",
+        "UPDATE: TURN 4 INCIDENT INVOLVING CAR 23 (ALB) NOTED - SPEEDING (12:41:58)",
+        "UPDATE: TURN 4 INCIDENT INVOLVING CAR 23 (ALB) NOTED - COLLISION (12:41:57)",
+        "UPDATE: TURN 5 INCIDENT INVOLVING CAR 23 (ALB) NOTED - SPEEDING (12:41:57)",
+    ],
+)
+def test_distinct_incidents_remain_separate(second):
+    sensor = _build_sensor()
+    _process_messages(
+        sensor,
+        [
+            {
+                "Message": "TURN 4 INCIDENT INVOLVING CAR 22 (TSU) NOTED - SPEEDING (12:41:57)"
+            },
+            {"Message": second},
+            {
+                "Message": "FIA STEWARDS: WARNING FOR CAR 22 (TSU) - COLLISION (12:41:57)"
+            },
+            {"Message": "FIA STEWARDS: WARNING FOR CAR 22 (TSU) - SPEEDING (12:41:58)"},
+        ],
+    )
+    assert sensor.state == 2
+
+
+def test_warning_concludes_a_shared_case_only_with_matching_evidence():
+    sensor = _build_sensor()
+    _process_messages(
+        sensor,
+        [
+            {
+                "Message": "INCIDENT INVOLVING CARS 55 (SAI) AND 77 (BOT) NOTED - STARTING PROCEDURE (12:02:45)"
+            },
+            {
+                "Message": "FIA STEWARDS: INCIDENT INVOLVING CARS 55 (SAI) AND 77 (BOT) UNDER INVESTIGATION - STARTING PROCEDURE (12:02:45)"
+            },
+            {"Message": "FIA STEWARDS: WARNING FOR CAR 55 (SAI) - STARTING PROCEDURE"},
+        ],
+    )
+    assert sensor.state == 1
+    _process_messages(
+        sensor,
+        [
+            {
+                "Message": "FIA STEWARDS: WARNING FOR CAR 55 (SAI) - STARTING PROCEDURE (12:02:45)"
+            }
+        ],
+    )
+    assert sensor.state == 0

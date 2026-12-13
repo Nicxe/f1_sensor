@@ -156,6 +156,29 @@ class OfficialsReferenceTests(unittest.TestCase):
             [["noted", ["12"], "2026-06-07T13:00:01", None]],
         )
 
+    def test_driver_correction_and_warning_are_one_complete_case(self):
+        points = self.rulings(
+            "TURN 4 INCIDENT INVOLVING CAR 22 (TSU) NOTED - ESCAPE ROAD (12:41:57)",
+            "UPDATE: TURN 4 INCIDENT INVOLVING CAR 23 (ALB) NOTED - ESCAPE ROAD (12:41:57)",
+            "FIA STEWARDS: UPDATE: TURN 4 INCIDENT INVOLVING CAR 23 (ALB) UNDER INVESTIGATION - ESCAPE ROAD (12:41:57)",
+            "FIA STEWARDS: WARNING FOR CAR 23 (ALB) - ESCAPE ROAD (12:41:57)",
+        )
+        self.assertEqual([p["state"] for p in points], ["1", "1", "1", "0"])
+        self.assertEqual(
+            points[2]["attrs"]["active"],
+            [["under_investigation", ["23"], "2026-06-07T13:00:00", None]],
+        )
+
+    def test_warning_only_resolves_the_matching_case(self):
+        points = self.rulings(
+            "INCIDENT INVOLVING CARS 55 (SAI) AND 77 (BOT) NOTED - STARTING PROCEDURE (12:02:45)",
+            "INCIDENT INVOLVING CAR 23 (ALB) NOTED - STARTING PROCEDURE (12:02:45)",
+            "FIA STEWARDS: WARNING FOR CAR 55 (SAI) - SPEEDING (12:02:45)",
+            "FIA STEWARDS: WARNING FOR CAR 55 (SAI) - STARTING PROCEDURE (12:02:45)",
+        )
+        self.assertEqual([p["state"] for p in points], ["1", "2", "2", "1"])
+        self.assertEqual(points[-1]["attrs"]["active"][0][1], ["23"])
+
     def test_corrected_time_and_additional_driver_keep_the_first_note(self):
         points = self.rulings(
             "TURN 17 INCIDENT INVOLVING CAR 10 (GAS) NOTED (15:03:43)",
