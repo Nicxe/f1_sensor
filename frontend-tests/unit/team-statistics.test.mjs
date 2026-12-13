@@ -123,6 +123,30 @@ test('GP windows sort by round, include only matching weekends and never use the
   }
 });
 
+test('a missing opening GP makes season totals incomplete but leaves an explicit later range usable', () => {
+  const { model, races, sprints } = setup(['team_points', 'team_gp_points'], { selected: ['a'], show_drivers: true });
+  const firstGP = races.shift(), firstSprint = sprints.shift();
+  const season = model();
+  assert.deepEqual(season.incompleteGroups, [gp]);
+  const { stats, drivers } = season.rows[0];
+  assert.equal(stats.team_points, 70);
+  assert.equal(stats.team_gp_points, null);
+  assert.ok(drivers.length && drivers.every(driver => driver.points === null && driver.share === null));
+
+  const later = model({ period: 'custom', start_round: '2', end_round: '3' });
+  assert.deepEqual(later.incompleteGroups, []);
+  assert.equal(later.rows[0].stats.team_gp_points, 15);
+  assert.equal(later.rows[0].stats.team_points, 15);
+  assert.deepEqual(later.rows[0].drivers.map(driver => driver.points), [15, 0]);
+
+  races.unshift(firstGP);
+  sprints.unshift(firstSprint);
+  const recovered = model();
+  assert.deepEqual(recovered.incompleteGroups, []);
+  assert.equal(recovered.rows[0].stats.team_gp_points, 58);
+  assert.deepEqual(recovered.rows[0].drivers.map(driver => driver.points), [47, 26, 0]);
+});
+
 test('unknowns cannot turn into zeroes, missing sprint coverage differs from a non-sprint weekend', () => {
   const { model, entry, races } = setup(full, { selected: ['a'], period: 'last_3' });
   entry.card_data[sprint].data.status = 'stale';
