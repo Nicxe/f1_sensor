@@ -24,9 +24,39 @@ def _seconds(value: str) -> float | None:
     try:
         minutes, _, seconds = value.rpartition(":")
         total = int(minutes or 0) * 60 + float(seconds)
-        return total if math.isfinite(total) and total > 0 else None
+        return total if math.isfinite(total * 1000) and total > 0 else None
     except (ValueError, OverflowError):
         return None
+
+
+def completed_sector_lap(row: dict) -> int | None:
+    """Identify a complete lap in one timing row, never across mixed deltas."""
+    last = row.get("LastLapTime")
+    if not isinstance(last, dict) or not isinstance(last.get("Value"), str):
+        return None
+    lap = lap_count(row.get("NumberOfLaps"))
+    sectors = row.get("Sectors")
+    if not lap or not isinstance(sectors, (list, dict)) or len(sectors) != 3:
+        return None
+    total = _seconds(last["Value"])
+    if total is None:
+        return None
+    elapsed_ms = 0
+    for i in range(3):
+        split = sectors[i] if isinstance(sectors, list) else sectors.get(str(i))
+        if (
+            not isinstance(split, dict)
+            or split.get("Stopped")
+            or split.get("Status") == 2048
+            or split.get("Deleted") is True
+            or not isinstance(split.get("Value"), str)
+        ):
+            return None
+        seconds = _seconds(split["Value"])
+        if seconds is None:
+            return None
+        elapsed_ms += round(seconds * 1000)
+    return lap if elapsed_ms == round(total * 1000) else None
 
 
 class SectorBests:
@@ -81,7 +111,12 @@ class SectorBests:
                     self.observe_lap(rn, row)
                     if "Sectors" in row:
                         done = self.completed.get(rn, 0)
-                        self.merge(rn, row["Sectors"], lambda _idx, lap=done + 1: lap)
+                        self.merge(
+                            rn,
+                            row["Sectors"],
+                            lambda _idx, lap=done + 1: lap,
+                            completed_lap=completed_sector_lap(row),
+                        )
                     self.confirm_replacement(rn, row)
         return set()
 
@@ -175,7 +210,14 @@ class SectorBests:
                     rows.remove(max(backups, key=lambda r: r["time"]))
         return bool(deleted)
 
-    def merge(self, rn: str, sectors: object, lap_for: Callable) -> tuple[dict, dict]:
+    def merge(
+        self,
+        rn: str,
+        sectors: object,
+        lap_for: Callable,
+        *,
+        completed_lap: int | None = None,
+    ) -> tuple[dict, dict]:
         """Process value and flag deltas once, independently of live visibility."""
         if isinstance(sectors, list):
             items = enumerate(sectors)
@@ -221,7 +263,7 @@ class SectorBests:
                 candidate = {
                     "value": value,
                     "time": seconds,
-                    "lap": lap,
+                    "lap": completed_lap or lap,
                     "source": "current",
                 }
                 target = updates
@@ -239,11 +281,24 @@ class SectorBests:
             }
             slot["candidate"] = target[idx] = data
             if data["personal_fastest"]:
-                self._record(rn, idx, data)
+                self._record(rn, idx, data, confirmed_lap=completed_lap)
         return updates, flags
 
-    def _record(self, rn: str, idx: int, data: dict) -> None:
+    def _record(
+        self, rn: str, idx: int, data: dict, *, confirmed_lap: int | None = None
+    ) -> None:
         records = self.records.setdefault(rn, {}).setdefault(idx, [])
+        if confirmed_lap is not None:
+            # A partial first row can have provisionally placed this exact
+            # split on the next lap. Keep genuine ties on earlier laps.
+            for i, record in enumerate(records):
+                if (
+                    record["personal_fastest"]
+                    and record["lap"] == confirmed_lap + 1
+                    and record["time"] == data["time"]
+                ):
+                    records[i] = data
+                    return
         deleted = self.deleted.get(rn, ())
         if any(
             r["personal_fastest"]
