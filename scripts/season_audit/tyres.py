@@ -161,6 +161,7 @@ async def _scan(root, folders, engine, hass):
     counts = Counter()
     anomalies = Counter()
     samples = defaultdict(list)
+    findings = []
     affected = defaultdict(set)
 
     per_session = {}
@@ -170,8 +171,10 @@ async def _scan(root, folders, engine, hass):
         def issue(key, **data):
             anomalies[key] += 1
             affected[key].add(folder.name)
+            row = {"session": folder.relative_to(root).as_posix(), **data}
+            findings.append({"code": key, **row})
             if len(samples[key]) < 5:
-                samples[key].append(dict(session=str(folder.relative_to(root)), **data))
+                samples[key].append(row)
 
         race = folder.name.endswith(("_Race", "_Sprint"))
         quali = folder.name.endswith("_Qualifying")
@@ -236,6 +239,7 @@ async def _scan(root, folders, engine, hass):
         "deviations": dict(anomalies),
         "affected_sessions": {k: len(v) for k, v in affected.items()},
         "examples": dict(samples),
+        "findings": findings,
         "per_session": per_session,
         "sector_evidence": sector_evidence,
         "interpretation": "TimingStats and stop-count differences are leads, not verdicts. Excluded track status windows, corrections, absent data and different source semantics can explain a discrepancy.",

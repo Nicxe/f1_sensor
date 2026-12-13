@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from custom_components.f1_sensor.card_data_websocket import _ws_subscribe_card_data
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.data_catalog import LIVE_PRODUCTS
 from custom_components.f1_sensor.replay_mode import (
@@ -25,11 +26,32 @@ from custom_components.f1_sensor.replay_mode import (
     ReplaySession,
     ReplayState,
 )
-from custom_components.f1_sensor.tests.test_replay_card_seek import subscribe
 from scripts.season_audit import OBSERVED_ATTRIBUTES, REPLAY_MODES
 from scripts.season_audit.archive import race_start_ms, records
+from scripts.season_audit.boundaries import measure, targets as ordered_targets
+from scripts.season_audit.reference import CHANNELS, CHECKPOINTS, details
 
-SEEK_SECONDS = (120, 748, 60)
+SEEK_SECONDS = CHECKPOINTS
+
+
+def subscribe(hass, entry, keys):
+    """Exercise the same subscription protocol on versions predating the seek tests."""
+    messages = []
+    connection = Mock(subscriptions={})
+    connection.send_message.side_effect = lambda wire: messages.append(wire["event"])
+    _ws_subscribe_card_data(
+        hass,
+        connection,
+        {
+            "id": 1,
+            "type": "f1_sensor/data/subscribe",
+            "entry_id": entry.entry_id,
+            "protocol_version": 1,
+            "data_keys": keys,
+        },
+    )
+    connection.send_result.assert_called_once_with(1)
+    return messages, connection.subscriptions[1]
 
 
 def _frames(folder, stream, end):
@@ -39,7 +61,7 @@ def _frames(folder, stream, end):
         yield {"t": ms, "s": stream, "p": payload}
 
 
-def _index(folder, manager, tmp_path):
+def _index(folder, manager, tmp_path, until_ms):
     """Feed the production seek indexer from the archive, without downloading it."""
     info = next(records(folder, "SessionInfo"))[3]
     offset = info["GmtOffset"]
@@ -59,7 +81,7 @@ def _index(folder, manager, tmp_path):
     )
     start = race_start_ms(folder, scheduled)
     streams = [
-        _frames(folder, stream, start + 780000)
+        _frames(folder, stream, start + until_ms + 32000)
         for stream in REPLAY_STREAMS
         if stream != "Position.z" and (folder / f"{stream}.txt").is_file()
     ]
@@ -72,7 +94,7 @@ def _index(folder, manager, tmp_path):
     data = manager._scan_merged_frames_sync(frames, None, session)
     assert data["session_started_at_ms"] == start
     index = manager._index_from_cache(session, data, frames, tmp_path / "index.json")
-    assert index.duration_ms > start + max(SEEK_SECONDS) * 1000, "Replay ends too early"
+    assert index.duration_ms > start + until_ms, "Replay ends too early"
     return index, stamps
 
 
@@ -104,10 +126,10 @@ async def _play_until(controller, stamps, target_ms):
         remove()
 
 
-def _compare(hass, entry, messages):
+def _compare(hass, entry, messages, product=None):
     latest = {m["dataset"]: m for m in messages}
     rows = {}
-    for key in LIVE_PRODUCTS:
+    for key in (product,) if product else LIVE_PRODUCTS:
         entity_id = er.async_get(hass).async_get_entity_id(
             "sensor", DOMAIN, f"{entry.entry_id}_{key}"
         )
@@ -123,6 +145,13 @@ def _compare(hass, entry, messages):
             sensor.attributes if sensor else {},
             payload.get("attributes") or {},
         )
+        if product:
+            rows[key]["raw"] = attributes
+            continue
+        rows[key]["details"] = [
+            details(key, attrs, channel)
+            for attrs, channel in zip(attributes, CHANNELS, strict=True)
+        ]
         for field in OBSERVED_ATTRIBUTES.get(key, ()):
             rows[key][field] = [attrs.get(field) for attrs in attributes]
         if key == "driver_positions":
@@ -149,6 +178,11 @@ async def test_archive_replay(
     hass, enable_custom_integrations, aioclient_mock, monkeypatch, tmp_path, mode
 ):
     """Use separate config entries so early subscribers cannot prime late probes."""
+    from custom_components import f1_sensor
+
+    assert Path(f1_sensor.__file__).resolve().parent == (
+        Path(__file__).resolve().parents[2] / "custom_components/f1_sensor"
+    )
     folder = Path(os.environ["F1_AUDIT_RACE"])
     monkeypatch.setattr(
         "custom_components.f1_sensor.signalr.SignalRCoreClient.ensure_connection",
@@ -158,7 +192,8 @@ async def test_archive_replay(
         re.compile(r"https://.*"),
         json={"Meetings": [], "MRData": {"RaceTable": {"Races": []}}},
     )
-    keys = sorted(LIVE_PRODUCTS)
+    probes = json.loads(os.environ.get("F1_AUDIT_PROBES", "[]"))
+    keys = sorted({p["product"] for p in probes} if probes else LIVE_PRODUCTS)
     entry = MockConfigEntry(
         domain=DOMAIN,
         version=4,
@@ -184,11 +219,15 @@ async def test_archive_replay(
         clock, "_replay_now_utc", lambda: clock._last_heartbeat_utc or read_time()
     )
     manager = controller.session_manager
-    result = {}
+    result = [] if probes else {}
     stop = None
     try:
         index, stamps = await hass.async_add_executor_job(
-            _index, folder, manager, tmp_path
+            _index,
+            folder,
+            manager,
+            tmp_path,
+            max(p["offset_ms"] for p in probes) if probes else max(SEEK_SECONDS) * 1000,
         )
         manager._loaded_index = index
         manager._state = ReplayState.READY
@@ -200,7 +239,7 @@ async def test_archive_replay(
         )
         if mode != "late":
             messages, stop = subscribe(hass, entry, keys)
-        targets = SEEK_SECONDS
+        targets = probes or [{"offset_ms": s * 1000} for s in SEEK_SECONDS]
         if mode == "continuous":
             # Skip wall-clock delays only. Keep the replay reader, bus and listeners.
             monkeypatch.setattr(
@@ -208,18 +247,33 @@ async def test_archive_replay(
                 "_get_elapsed_playback_time",
                 lambda: index.duration_ms / 1000,
             )
-            targets = sorted(SEEK_SECONDS)
-        for seconds in targets:
+            # Repeated points exercise rewind only in the two seek modes.
+            targets = ordered_targets(targets, mode)
+        for point in targets:
+            ms = point["offset_ms"]
             if mode == "continuous":
-                await _play_until(
-                    controller, stamps, index.session_started_at_ms + seconds * 1000
-                )
+                await _play_until(controller, stamps, index.session_started_at_ms + ms)
             else:
-                await controller.async_seek_to_position(seconds)
+                await controller.async_seek_to_position(ms / 1000)
             if mode == "late":
                 messages, stop = subscribe(hass, entry, keys)
+            # Drain coordinator call_soon deliveries before advancing HA publication timers.
+            await asyncio.sleep(0)
             async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
             await asyncio.sleep(0)
+            if probes:
+                key = point["product"]
+                result.append(
+                    {
+                        **point,
+                        **measure(_compare(hass, entry, messages, key)[key], point),
+                    }
+                )
+                if mode == "late":
+                    stop()
+                    stop = None
+                continue
+            seconds = ms // 1000
             result[seconds] = _compare(hass, entry, messages)
             # Public times are truncated to seconds. Retain the full timestamps
             # to distinguish an incorrect race start from a rounding boundary.

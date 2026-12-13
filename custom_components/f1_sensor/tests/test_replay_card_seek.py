@@ -158,12 +158,66 @@ async def test_rewind_before_first_stop_publishes_zero_in_home_assistant(
         stop()
 
 
+@pytest.mark.parametrize("replay_entry", ["replay_driver_identity.json"], indirect=True)
+async def test_driver_list_identity_follows_replay_position(hass, replay_entry):
+    """Late team data must be visible after seek and disappear on rewind."""
+    entry, controller = replay_entry
+    for target, team in ((120, None), (748, "Haas F1 Team"), (120, None)):
+        await controller.async_seek_to_position(target)
+        await asyncio.sleep(0)
+        state = sensor_state(hass, entry, "driver_list")
+        assert state.state == "1"
+        messages, stop = subscribe(hass, entry, ["driver_list"])
+        try:
+            for attrs in (messages[-1]["payload"]["attributes"], state.attributes):
+                (driver,) = attrs["drivers"]
+                assert driver["racing_number"] == "50"
+                assert driver["tla"] == "HIR"
+                assert driver["team"] == team
+                assert driver["reference"] == ("RYOHIR01" if team else None)
+        finally:
+            stop()
+
+
+@pytest.mark.parametrize("replay_entry", ["replay_driver_identity.json"], indirect=True)
+async def test_replay_claims_an_identical_pending_driver_update(hass, replay_entry):
+    """The live publication delay must not leak into or out of a replay."""
+    entry, controller = replay_entry
+    index = controller.session_manager.get_loaded_index()
+    await controller.async_stop()
+    bus = hass.data[DOMAIN][entry.entry_id]["live_bus"]
+    bus.inject_message("DriverList", {"50": {"RacingNumber": "50", "Tla": "OLD"}})
+    bus.inject_message("DriverList", {"50": {"Tla": "HIR", "FullName": "Ryo HIRAKAWA"}})
+    state = sensor_state(hass, entry, "driver_list")
+    assert state.attributes["drivers"][0]["tla"] == "OLD"
+
+    controller.session_manager._loaded_index = index
+    controller.session_manager._state = ReplayState.READY
+    await controller.async_play()
+    await controller.async_pause()
+    await asyncio.sleep(0)
+    assert (
+        sensor_state(hass, entry, "driver_list").attributes["drivers"][0]["tla"]
+        == "HIR"
+    )
+    entity = hass.data["sensor"].get_entity(state.entity_id)
+    assert entity._cancel_write is None
+
+    await controller.async_stop()
+    bus.inject_message("DriverList", {"50": {"RacingNumber": "50", "Tla": "NEW"}})
+    assert (
+        sensor_state(hass, entry, "driver_list").attributes["drivers"][0]["tla"]
+        == "NEW"
+    )
+
+
 @pytest.mark.parametrize("remove", [False, True])
 async def test_driver_list_coalesces_identity_changes_only_while_attached(
     hass, replay_entry, remove
 ):
     """A delayed identity update must not write after entity removal."""
     entry, controller = replay_entry
+    await controller.async_stop()
     bus = hass.data[DOMAIN][entry.entry_id]["live_bus"]
     bus.inject_message("DriverList", {"50": {"RacingNumber": "50", "Tla": "HIR"}})
     state = sensor_state(hass, entry, "driver_list")
@@ -175,7 +229,6 @@ async def test_driver_list_coalesces_identity_changes_only_while_attached(
         sensor_state(hass, entry, "driver_list").attributes["drivers"][0]["team"]
         is None
     )
-    await controller.async_stop()
     if remove:
         await entity.async_remove()
     with patch.object(
