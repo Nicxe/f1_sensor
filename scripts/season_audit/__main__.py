@@ -305,6 +305,13 @@ def main():
         )
     from . import feeds, positions, session, tyres
 
+    if not args.collect_timers:
+        from scripts.compare_seasons import session_hashes
+        from scripts.season_quality.assessment import assess, review_for_year, run_deep
+
+        labels = [p.relative_to(root).as_posix() for p in sessions(root)]
+        hashes = session_hashes(root, labels)
+        report["session_sha256"] = hashes
     flagged = False
     for name, run in (
         ("session", session.audit),
@@ -362,6 +369,40 @@ def main():
             report["errors"][name] = str(exc)
             print(f"Incomplete {name} check: {exc}", file=sys.stderr)
     required_missing = any(set(missing) - {"TeamRadio"} for missing in gaps.values())
+    # Paired comparisons run the extended probes once inside the candidate.
+    # A standalone scan measures the local component and its selected replays.
+    if not args.collect_timers:
+        try:
+            report["probes"] = run_deep(root, labels)
+            if hashes != session_hashes(
+                root, [p.relative_to(root).as_posix() for p in sessions(root)]
+            ):
+                raise ValueError("Recordings changed during probes")
+            report["assessment"] = assess(
+                hashes,
+                gaps,
+                report["checks"] | report["probes"],
+                review_for_year(args.year),
+                full=True,
+                incomplete=bool(report["errors"]),
+            )
+            flagged |= report["assessment"]["status"] != "pass"
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            OSError,
+            RuntimeError,
+            ImportError,
+            subprocess.CalledProcessError,
+        ) as exc:
+            report["errors"]["quality"] = str(exc)
+            report["assessment"] = {
+                "status": "fail",
+                "failures": {"incomplete measurement": 1},
+            }
+        print("Assessment", report["assessment"], flush=True)
     incomplete = bool(report["errors"]) or required_missing
     report["result"] = (
         "incomplete"

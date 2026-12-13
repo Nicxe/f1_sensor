@@ -5,11 +5,16 @@ from pathlib import Path
 
 from scripts.season_audit.reference import CHANNELS
 
+from .assessment import assess, validate_deep
 from .history import history
 from .timing import select_races
 
 
 def _validate(meta, probes, replay):
+    if "session_sha256" in meta:
+        if set(meta["session_sha256"]) != set(meta["sessions"]):
+            raise ValueError("Incomplete recording fingerprints")
+        validate_deep(meta["sessions"], probes)
     restart = probes["restart"]
     totals = Counter(sessions=len(meta["sessions"]))
     for row in restart["per_session"].values():
@@ -88,17 +93,40 @@ def quality_report(comparison, candidate, probes, previous):
         for group, data in (candidate["checks"] | probes).items()
     }
     refs = comparison["reference_checks"]
-    review = (
-        comparison["result"] == "review"
-        or any(findings.values())
-        or gaps
-        or trend["status"] == "not comparable"
+    changes = (
+        trend["status"] == "not comparable"
         or trend.get("probes") == "not comparable"
         or trend.get("readings")
         or trend.get("coverage_changes")
         or trend.get("findings", {}).get("changes")
     )
+    extended = {}
+    if "session_sha256" in meta:
+        losses = any(
+            comparison["replay"]["counts"].get(key)
+            for key in ("sensor_lost", "card_lost", "dataset_removed")
+        )
+        extended["assessment"] = assess(
+            meta["session_sha256"],
+            coverage["missing_streams"],
+            candidate["checks"] | probes,
+            meta["reviewed_sources"],
+            full=True,
+            changes=changes
+            or losses
+            or trend.get("probes") == "not measured previously",
+        )
+        for name in ("sector_laps", "radio"):
+            extended[name] = probes[name]["counts"]
+    review = (
+        comparison["result"] == "review"
+        or any(findings.values())
+        or gaps
+        or changes
+        or extended.get("assessment", {}).get("status") in ("fail", "review")
+    )
     return {
+        **extended,
         "result": "review" if review else "no differences observed",
         "year": meta["year"],
         "revision": candidate["revision"],
@@ -166,7 +194,7 @@ def render(report):
     if trend["status"] == "compared":
         counts = trend["findings"]["counts"]
         lines += [
-            f"Compared with `{trend['revision']}`. Restart and timing probes were {trend['probes']}.",
+            f"Compared with `{trend['revision']}`. Additional probes were {trend['probes']}.",
             "",
             "| New | Returned | Changed | Unchanged | Cleared |",
             "|---:|---:|---:|---:|---:|",
@@ -232,9 +260,34 @@ def render(report):
         "",
         f"Compared with `{report['baseline']}` — {_counts(report['stable_findings'])}. An improvement can also trigger review.",
         "",
-        "[Quality details](quality.json) · [Restart and timing evidence](probes.json) · [Release comparison](comparison.md) · [Candidate](candidate.json) · [Inputs](inputs.json)",
+        "[Quality details](quality.json) · [Probe evidence](probes.json) · [Release comparison](comparison.md) · [Candidate](candidate.json) · [Inputs](inputs.json)",
         "",
         "Offline checks cover selected fields. Live transport, audio playback and browser rendering require separate verification.",
         "",
     ]
+    if "assessment" in report:
+        assessment = report["assessment"]
+        sector, radio = report["sector_laps"], report["radio"]
+        lines[:1] = [
+            f"# Season quality {report['year']} · {assessment['status'].upper()}",
+            "",
+            f"Raw comparison **{report['result'].upper()}**",
+            "",
+            *[
+                f"- {key.title()} — {_counts(assessment[key])}"
+                for key in ("failures", "review", "known")
+            ],
+            "",
+            f"Sector laps · {sector['checked_splits']:,} checked of {sector['source_splits']:,} splits · {sector['sensor_checks']:,} sensor checks · {sector['checkpoint_checks']:,} restored checkpoints",
+            "",
+            f"Radio · {radio['captures']:,} source clips · {radio['matched']:,} normalized matches · {radio['visible_expected']:,} expected after deduplication · {radio['media_source_checks']:,} media requests checked · {radio['sensor_matches']:,} sensor matches · {radio['card_matches']:,} card matches · {radio['session_info_changes']} active session changes · {radio['handovers']} stop and restart checks · {radio['restores']} restores",
+            *(
+                []
+                if radio["captures"]
+                else [
+                    "",
+                    "No positive radio control in this selection. Session carryover and restore were not measured.",
+                ]
+            ),
+        ]
     return "\n".join(lines)
