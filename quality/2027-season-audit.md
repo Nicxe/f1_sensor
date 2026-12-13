@@ -19,6 +19,38 @@ Read `test-results/season-audit-2026.json` before the next run replaces it. Chec
 
 For a change, isolate the first wrong output, check the same input on a second weekend and put a small regression test in the normal suite. Before beta and stable, repeat the archive check on the candidate and compare with the last published version. After a race weekend, inventory the new recordings and add its race. Keep the full archive out of PR jobs. Record confirmed causes, dismissed signals, run time and defects reported after publication.
 
+## Assess the candidate
+
+Read `assessment.status` together with the original findings and the measured scope. The raw comparison still reports release differences, including improvements. The existing strict exit flags still flag those differences. A clean sample only applies to the inputs and fields it covered.
+
+| Assessment | Meaning | Next action |
+|---|---|---|
+| `pass` | All measured checks passed in scope | Retain the report with the tested revision |
+| `pass_with_known_limits` | Only previously reviewed limitations match | State which inputs could not be verified |
+| `review` | Evidence changed or a signal lacks a conclusion | Inspect the first changed row and compare another session |
+| `fail` | A checked contract failed or the measurement was incomplete | Hold delivery, inspect the evidence and repeat the affected controls after correction |
+
+Both commands check sector laps and radio across the entire selected archive. In a release comparison these additional checks run on the candidate. The single-checkout command still samples fixed race replays. The full comparison includes every recorded race plus the restore and timing checks below.
+
+The comparison uses the current runner's root `conftest.py` and `pyproject.toml` in both temporary clones. This lets older releases use the same Home Assistant test plugin. The report records the profile fingerprint. A different profile requires a fresh review. Each integration tree stays at its pinned revision.
+
+- **Sector laps** follow timing deltas in source order. The probe checks completed laps, time and lap labels against the live and replay reducers, the sensor and the nested fields used by the modular card. It checks delayed finishes, pit exit clears, changes at the same timestamp and selected restored checkpoints. When a split cannot be assigned reliably, it is excluded from the match count. A discrepancy between playback paths does not by itself establish the correct lap.
+- **Team radio** reads the original captures independently of the replay index. It checks identity, time, order, the clip link and history through the HA sensor and card subscription, including rewinds and late subscriptions. The index retains repeated captures. The visible history exposes each clip once in its latest twenty deliveries. A mocked media request checks the session path and filename without storing signed links. With a positive control the probe also changes the active session, stops and starts replay, restores the old state and tests access to the prior clip. An all-empty sample cannot establish carryover behaviour. Include another session with clips. Audio quality, a live connection and browser rendering require separate checks.
+
+### Review a source limitation
+
+Keep the year-specific record under `quality/season-reviews/`. It includes reviewed relative session names, per-session recording hashes, hashes of the measured coverage and sector evidence, explicitly missing radio feeds and the exact reviewed sector rows. For 2026 the recorded absence of radio was cross-checked against the saved provider session indexes. Source gaps never count as successful clip or replay comparisons. The 188 ambiguous split labels remain outside the checked total.
+
+1. Keep the original report. Check the calendar and source index, the original timestamped rows and a healthy control before accepting a new limitation. A full year with missing reviewed sessions fails. Additional sessions or changed recordings reopen review.
+2. Compare `inputs.json`, `candidate.json` and `probes.json`. Check the expected and actual contents, including missing and repeated values. For a merged source change, inspect the changed evidence even if the totals match. Use `session_sha256` from the measured inputs and `evidence_digest(label, candidate["checks"] | probes)` from `scripts.season_quality.assessment` only after review.
+3. Keep changes to the record explicit and independently reviewed. Only `sector_source_gap`, `ideal_slower_than_segment_best` and verified missing TeamRadio can be listed as source exceptions. The evidence digest also binds the unassigned splits to their source coordinates. It excludes product failures. Never regenerate the record just to clear a failing run.
+
+### Test the detector
+
+Run the portable controls with `.venv-ci/bin/python -B -m unittest discover -s ci_tests -p 'test_season*.py'`. They include equal-count substitutions, changed coverage, reordered history, delayed sector updates, session transitions and faulty restored state. Tests requiring HA run in the project environment. Keep the full recordings private.
+
+To repeat the historical controls, use the same local archive and runner in isolated exports of the revisions. Run `scripts.season_quality.assessment.run_deep(root, labels)` with the relative session labels from the reviewed inputs. Compare raw rows and fingerprints before counting changes. On the 2026 recordings, `c77fb3e` loses 28 radio captures in Mexico City and mislabels 692 sector updates in the replay reducer. `a881d1a` corrected those cases. Separate pit exit and restored checkpoint findings must remain visible until verified fixes clear them.
+
 ## Cross-checks after the first audit
 
 Use the same runner files on both revisions. The recorded revision and dirty flag refer to the checkout being evaluated. When testing an earlier component, export it intact with its test setup and add only the audit scripts. Record the runner revision or patch separately. Run the small controls without an archive with `python3 -m unittest discover -s ci_tests -p 'test_season*.py'`.

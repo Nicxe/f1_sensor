@@ -15,6 +15,7 @@ from .season_audit.archive import inventory, sessions
 from .season_audit.boundaries import plan
 from .season_audit.tyre_reference import race_origin
 from .season_comparison import compare, markdown
+from .season_quality.assessment import review_for_year
 from .season_quality.history import evidence, load_previous
 from .season_quality.report import quality_report, render
 from .season_track_limits import reference
@@ -23,6 +24,7 @@ REPO = Path(__file__).resolve().parents[1]
 RUNNER = Path("scripts/season_audit")
 QUALITY = Path("scripts/season_quality")
 COMPONENT = "custom_components/f1_sensor"
+TEST_PROFILE = ("conftest.py", "pyproject.toml")
 
 
 def _git(*args, cwd=REPO):
@@ -67,12 +69,21 @@ def _event_plan(root, labels):
     }
 
 
+def _copy_test_profile(source, target):
+    """Keep pytest fixtures and plugin selection paired with the current runner."""
+    for name in TEST_PROFILE:
+        shutil.copyfile(source / name, target / name)
+
+
 def _scan(tmp, sha, year, races, quality=None):
     checkout = tmp / "source"
     _git(
         "clone", "--shared", "--quiet", "--no-checkout", "--", str(REPO), str(checkout)
     )
     _git("checkout", "--quiet", "--detach", sha, cwd=checkout)
+    # Older revisions select a different HA pytest plugin. Only replace
+    # runner configuration inside this disposable clone.
+    _copy_test_profile(tmp / "profile", checkout)
     if (checkout / RUNNER).exists():
         shutil.rmtree(checkout / RUNNER)
     shutil.copytree(tmp / "runner", checkout / RUNNER)
@@ -149,13 +160,17 @@ def _write(path, data):
 
 
 def _probe_digest(tools):
-    return _digest(
-        tools,
-        [
-            tools / name
-            for name in ("__init__.py", "__main__.py", "restart.py", "timing.py")
-        ],
-    )
+    return _digest(tools, tools.rglob("*.py"))
+
+
+def session_hashes(root, labels):
+    return {
+        label: _digest(
+            root,
+            (p for p in (root / label).glob("*.txt") if not p.name.startswith("._")),
+        )
+        for label in labels
+    }
 
 
 def run(args, output):
@@ -164,6 +179,9 @@ def run(args, output):
     previous = load_previous(args.previous.expanduser()) if args.previous else None
     with tempfile.TemporaryDirectory(prefix="season-compare-") as work:
         tmp = Path(work)
+        profile = tmp / "profile"
+        profile.mkdir()
+        _copy_test_profile(REPO, profile)
         runner = tmp / "runner"
         shutil.copytree(
             REPO / RUNNER, runner, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
@@ -188,12 +206,15 @@ def run(args, output):
             "revisions": pins,
             "coverage": coverage,
             "sessions": labels,
+            "session_sha256": session_hashes(streams, labels),
+            "reviewed_sources": review_for_year(args.year),
             "event_plan": _event_plan(streams, labels),
             "track_limits": {
                 s: reference(streams / s) for s in labels if s.endswith("_Race")
             },
             "recordings_sha256": _digest(streams, streams.rglob("*.txt")),
             "runner_sha256": _digest(runner, runner.rglob("*.py")),
+            "test_profile_sha256": _digest(profile, profile.iterdir()),
             "quality": {
                 "sha256": _probe_digest(tools),
                 "repeats": args.timing_repeats,
@@ -237,7 +258,10 @@ def write_comparison(output, meta, reports, fail_on_review, *, probes, previous)
     quality["evidence_sha256"] = evidence(output)
     _write(output / "quality.json", quality)
     (output / "quality.md").write_text(render(quality), encoding="utf-8")
-    print(f"{quality['result'].upper()} | {output / 'quality.md'}")
+    verdict = quality.get("assessment", {}).get("status", "unassessed")
+    print(
+        f"{verdict.upper()} | raw {quality['result'].upper()} | {output / 'quality.md'}"
+    )
     return int(quality["result"] == "review" and fail_on_review)
 
 
@@ -306,7 +330,14 @@ def main():
         IndexError,
         subprocess.CalledProcessError,
     ) as exc:
-        _write(output / "incomplete.json", {"result": "incomplete", "error": str(exc)})
+        _write(
+            output / "incomplete.json",
+            {
+                "result": "incomplete",
+                "assessment": {"status": "fail"},
+                "error": str(exc),
+            },
+        )
         print(f"INCOMPLETE | {exc}", file=sys.stderr)
         return 2
 

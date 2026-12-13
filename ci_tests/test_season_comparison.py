@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.compare_seasons import _digest, _snapshot
+from scripts.compare_seasons import _copy_test_profile, _digest, _snapshot
 from scripts.season_audit import REPLAY_MODES
 from scripts.season_audit.__main__ import _timer_errors
 from scripts.season_audit.archive import COMMON, RACE_ONLY
@@ -15,6 +15,24 @@ from scripts.season_track_limits import compare_limits, reference
 
 RACE = "2026-03-06_Australian_Grand_Prix/2026-03-08_Race"
 OTHER = "2026-03-06_Australian_Grand_Prix/2026-03-07_Qualifying"
+
+
+class ProfileTests(unittest.TestCase):
+    def test_a_legacy_checkout_uses_the_runner_fixtures_without_changing_product(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            clone = root / "legacy"
+            clone.mkdir()
+            component = clone / "custom_components"
+            component.mkdir()
+            (component / "example.py").write_text("legacy")
+            for name in ("conftest.py", "pyproject.toml"):
+                (root / name).write_text("current")
+                (clone / name).write_text("legacy")
+            _copy_test_profile(root, clone)
+            self.assertEqual((clone / "conftest.py").read_text(), "current")
+            self.assertEqual((clone / "pyproject.toml").read_text(), "current")
+            self.assertEqual((component / "example.py").read_text(), "legacy")
 
 
 class SeasonFixture:
