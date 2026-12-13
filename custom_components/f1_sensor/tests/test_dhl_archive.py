@@ -328,6 +328,52 @@ async def test_repeated_invalid_tables_pause_requests_and_keep_cached_races(
     assert (await source.client.async_get(2025))["status"] == "ready"
 
 
+@pytest.mark.parametrize("recovered", [False, True])
+async def test_bad_archive_allows_refresh_of_other_races_and_years(source, recovered):
+    """Retrying three broken tables first must not starve other requests."""
+    source.replies = [_page(2022, [1, 2, 3]), "bad", "bad", "bad"]
+    assert (await source.client.async_get(2022))["failed_races"] == 3
+    source.now += 899
+    assert (await source.client.async_get(2026))["status"] == "unavailable"
+    assert len(source.calls) == 4
+
+    source.now += 1
+    source.replies = ["bad", _race(2, "2.3") if recovered else "bad", "bad"]
+    older = await source.client.async_get(2022)
+    assert older["published_races"] == int(recovered)
+    assert len(source.calls) == 7
+    if not recovered:
+        assert (await source.client.async_get(2026))["status"] == "unavailable"
+        source.now += 900
+        assert await source.client.async_get(2022) == older
+        assert len(source.calls) == 7
+
+    source.replies = [_page(2026, [843]), _dates("2026-12-06"), _race(843, "2.4")]
+    current = await source.client.async_get(2026)
+    assert current["status"] == "ready"
+    assert current["teams"][0]["median"] == 2.4
+    source.now += 1800
+    source.replies = [_race(i, "2.3") for i in [1, 2, 3] if i != 2 or not recovered]
+    assert (await source.client.async_get(2022))["published_races"] == 3
+
+
+async def test_two_failing_seasons_leave_room_for_new_results(source):
+    """Retry each old season before the latest one after every global pause."""
+    for attempt in range(5):
+        if attempt in (0, 2):
+            source.replies.append(_page(2022 if attempt == 0 else 2023, [1, 2, 3]))
+        source.replies.extend(["bad"] * 3)
+        for old in (2022, 2023):
+            assert (await source.client.async_get(old))["status"] == "unavailable"
+        assert not source.replies
+        assert (await source.client.async_get(2026))["status"] == "unavailable"
+        source.now += 900
+    source.replies = [_page(2026, [843]), _dates("2026-12-06"), _race(843, "2.4")]
+    for old in (2022, 2023):
+        assert (await source.client.async_get(old))["status"] == "unavailable"
+    assert (await source.client.async_get(2026))["status"] == "ready"
+
+
 async def test_valid_table_resets_consecutive_failures(source):
     source.replies = [
         _page(2025, range(1, 7)),

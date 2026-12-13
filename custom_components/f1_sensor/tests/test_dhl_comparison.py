@@ -180,8 +180,9 @@ async def test_weekend_start_needs_consistent_stop_dates(source, race, second, s
     assert len(source.calls) == 3
 
 
-async def test_missing_service_day_preserves_verified_weekend_until_recovery(
-    hass, source, race
+@pytest.mark.parametrize("day", [None, "0021-09-06", "2026-09-04", "2026-09-05"])
+async def test_service_day_preserves_verified_weekend_until_recovery(
+    hass, source, race, day
 ):
     """Losing a timestamp must not drop a published round from the comparison."""
     hass.data[archive._KEY] = source.client
@@ -193,7 +194,11 @@ async def test_missing_service_day_preserves_verified_weekend_until_recovery(
         {"duration": "2.61", "startTime": {"date": "2026-09-06", "timezone": "UTC"}},
     ]
     broken = deepcopy(table)
-    del broken["data"]["chart"][1]["startTime"]
+    if day is None:
+        del broken["data"]["chart"][1]["startTime"]
+    else:
+        for stop in broken["data"]["chart"]:
+            stop["startTime"]["date"] = day
     source.replies = [_page(2026, [843]), _dates("2026-09-04"), table, broken, table]
 
     async def read():
@@ -210,6 +215,37 @@ async def test_missing_service_day_preserves_verified_weekend_until_recovery(
     source.now += 60
     assert await read() == first
     assert len(source.calls) == 5
+
+
+async def test_corrected_weekend_day_requires_matching_dates_and_rows(source, race):
+    """Allow a bad first timestamp to recover after a confirmed correction."""
+    source.now = datetime(2026, 9, 6, 16, tzinfo=UTC).timestamp()
+    race.update(date="2026-09-06", Circuit={"circuitName": "Raceway"})
+    saturday = _mercedes_table()
+    saturday["data"]["chart"] = [
+        {"duration": value, "startTime": {"date": "2026-09-05", "timezone": "UTC"}}
+        for value in ("2.50", "2.61")
+    ]
+    sunday = deepcopy(saturday)
+    for stop in sunday["data"]["chart"]:
+        stop["startTime"]["date"] = "2026-09-06"
+    source.replies = [
+        _page(2026, [843]),
+        _dates("2026-09-04"),
+        saturday,
+        sunday,
+        sunday,
+    ]
+
+    async def read():
+        result = await source.client.async_get(2026, results={13: race})
+        return result["rounds"][0]["state"]
+
+    assert await read() == "unmatched"
+    source.now += 21600
+    assert await read() == "unmatched"
+    source.now += 900
+    assert await read() == "ready"
 
 
 async def test_shared_cache_retains_stale_rows_and_unpublished_entrants(
