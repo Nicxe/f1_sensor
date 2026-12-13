@@ -142,7 +142,7 @@ def _radio(msg, radio, sensor, history, counts):
     return None
 
 
-def _subscriptions(store, mini, radio, counts, problems):
+def _subscriptions(store, mini, radio, counts, record):
     """Check that resets notify only current listeners and cancellation releases them."""
     for name, add, reset in (
         ("position", store.add_listener, store.reset_session),
@@ -150,17 +150,17 @@ def _subscriptions(store, mini, radio, counts, problems):
         ("radio", radio.async_add_listener, radio._reset_store),
     ):
         events = []
-        for _ in range(100):
+        for cycle in range(1, 101):
             stop = add(lambda events=events: events.append(1))
             before = len(events)
             reset()
             if len(events) != before + 1:
-                problems[name + "_missing_or_duplicate_callback"] += 1
+                record(name + "_missing_or_duplicate_callback", cycle=cycle)
             stop()
             before = len(events)
             reset()
             if len(events) != before:
-                problems[name + "_callback_after_cancel"] += 1
+                record(name + "_callback_after_cancel", cycle=cycle)
         counts[name + "_listener_cycles"] = 100
         counts[name + "_notifications"] = len(events)
         count = len(
@@ -168,7 +168,7 @@ def _subscriptions(store, mini, radio, counts, problems):
         )
         counts[name + "_listeners_remaining"] = count
         if count:
-            problems[name + "_listener_leak"] += 1
+            record(name + "_listener_leak", remaining=count)
 
 
 def audit(root: Path, component: Path) -> dict:
@@ -180,6 +180,12 @@ def audit(root: Path, component: Path) -> dict:
     counts = Counter()
     problems = Counter()
     examples = defaultdict(list)
+    findings = []
+    scanned = []
+
+    def record(code, session="", **detail):
+        problems[code] += 1
+        findings.append({"session": session, "code": code, **detail})
 
     async def run(tmp):
         hass = HomeAssistant(tmp)
@@ -188,8 +194,9 @@ def audit(root: Path, component: Path) -> dict:
         radio = f1.TeamRadioCoordinator(hass, SimpleNamespace(data={}))
         sensor = F1TeamRadioSensor(radio, "radio", "audit", "F1")
         sensor.hass = hass
-        _subscriptions(store, mini, radio, counts, problems)
+        _subscriptions(store, mini, radio, counts, record)
         for folder in folders:
+            label = folder.relative_to(root).as_posix()
             positions, segments, clips = await asyncio.to_thread(_load, folder)
             counts["sessions"] += 1
             history = deque(maxlen=20)
@@ -219,14 +226,10 @@ def audit(root: Path, component: Path) -> dict:
                     except (KeyError, ValueError, TypeError, zlib.error) as exc:
                         error = name + "_source_or_decode_" + type(exc).__name__
                     if error:
-                        problems[error] += 1
+                        stamp = line.split(chr(34), 1)[0].split("{", 1)[0]
+                        record(error, label, time=stamp, stream=name, sample=used)
                         if len(examples[error]) < 3:
-                            examples[error].append(
-                                [
-                                    str(folder.relative_to(root)),
-                                    line.split(chr(34), 1)[0].split("{", 1)[0],
-                                ]
-                            )
+                            examples[error].append([label, stamp])
                 counts[name + "_frames"] += used
                 counts[name + "_sessions_with_data"] += bool(used)
             counts["reset_checks"] += 1
@@ -238,7 +241,8 @@ def audit(root: Path, component: Path) -> dict:
                 or mini.snapshot()["drivers"]
                 or sensor._build_history()
             ):
-                problems["retained_after_reset"] += 1
+                record("retained_after_reset", label)
+            scanned.append(label)
         mini.close()
         await store.async_close()
         await radio.async_close()
@@ -249,5 +253,7 @@ def audit(root: Path, component: Path) -> dict:
         "counts": dict(counts),
         "deviations": dict(problems),
         "examples": dict(examples),
+        "findings": findings,
+        "scanned": scanned,
         "scope": "All Grand Prix sessions. Driver numbers 1-99 only. Up to 3 Position.z rows and 24 TimingData segment rows per file third. Full TeamRadio metadata and local history lookup. Store/coordinator subscriptions. No audio, network, frontend, actual WebSocket or live transport.",
     }

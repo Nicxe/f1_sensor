@@ -2,6 +2,8 @@
 
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from importlib.metadata import version
 import json
 import os
 from pathlib import Path
@@ -9,8 +11,9 @@ import subprocess
 import sys
 import tempfile
 from time import monotonic
+from xml.etree import ElementTree
 
-from . import OBSERVED_ATTRIBUTES, REPLAY_MODES
+from . import OBSERVED_ATTRIBUTES, REPLAY_MODES, boundaries, reference
 from .archive import inventory, sessions
 
 REPO = Path(__file__).resolve().parents[2]
@@ -21,21 +24,66 @@ def _git(*args):
     return subprocess.check_output(["git", *args], cwd=REPO, text=True).strip()
 
 
-def _replay(folder):
+def _timer_errors(path):
+    """Only accept completed probes with the known driver-list teardown error."""
+    cases = ElementTree.parse(path).findall(".//testcase")
+    modes = {f"test_archive_replay[{mode}]": mode for mode in REPLAY_MODES}
+    if sorted(row.get("name", "") for row in cases) != sorted(modes):
+        return []
+    timers = []
+    for case in cases:
+        for error in case:
+            message = error.get("message", "")
+            if (
+                error.tag != "error"
+                or not message.startswith(
+                    'failed on teardown with "Failed: Lingering timer after job <Job call_later '
+                )
+                or "F1DriverListSensor._handle_coordinator_update.<locals>._do_write"
+                not in message
+            ):
+                return []
+            timers.append(modes[case.get("name")])
+    return timers
+
+
+def _replay(folder, *, collect_timers, probes=()):
     with tempfile.TemporaryDirectory() as output:
-        subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "scripts/season_audit/replay.py"],
+        junit = Path(output) / "probe.xml"
+        probe = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "--tb=short",
+                "--show-capture=no",
+                f"--junitxml={junit}",
+                "scripts/season_audit/replay.py",
+            ],
             cwd=REPO,
-            env={**os.environ, "F1_AUDIT_RACE": str(folder), "F1_AUDIT_OUTPUT": output},
-            check=True,
+            env={
+                **os.environ,
+                "F1_AUDIT_RACE": str(folder),
+                "F1_AUDIT_OUTPUT": output,
+                "F1_AUDIT_PROBES": json.dumps(probes),
+            },
+            check=False,
         )
+        timers = (
+            _timer_errors(junit)
+            if collect_timers and probe.returncode == 1 and junit.exists()
+            else []
+        )
+        if not timers:
+            probe.check_returncode()
         return {
             key: json.loads((Path(output) / f"{key}.json").read_text())
             for key in REPLAY_MODES
-        }
+        }, timers
 
 
-def compare_replay(data):
+def compare_replay(data, findings=None, session=""):
     """Check each subscription against HA, then compare the same point across paths."""
     issues = Counter()
     compared = Counter()
@@ -43,6 +91,14 @@ def compare_replay(data):
         **OBSERVED_ATTRIBUTES,
         "driver_positions": ("grid_position", "best_sectors"),
     }
+
+    def record(code):
+        issues[code] += 1
+        if findings is not None:
+            findings.append(
+                {"session": session, "seconds": seconds, "dataset": key, "code": code}
+            )
+
     connected = data["connected"]
     for mode in REPLAY_MODES:
         if data[mode].keys() != connected.keys():
@@ -60,28 +116,28 @@ def compare_replay(data):
                 compared[mode] += 1
                 sensors[mode] = {key: row["sensor"]}
                 if row["status"] != "ready" or row["card"] != row["sensor"]:
-                    issues[f"{mode}_vs_sensor.{key}"] += 1
+                    record(f"{mode}_vs_sensor.{key}")
                 for field in fields.get(key, ()):
                     sensor, card = row[field]
                     sensors[mode][field] = sensor
                     if row["status"] == "ready" and sensor != card:
-                        issues[f"{mode}_vs_sensor.{field}"] += 1
+                        record(f"{mode}_vs_sensor.{field}")
             for mode, availability, mismatch in (
                 ("late", "availability_changed", "sensor_changed_between_runs"),
                 ("continuous", "continuous_vs_seek_availability", "continuous_vs_seek"),
             ):
                 if ("connected" in sensors) != (mode in sensors):
-                    issues[f"{availability}.{key}"] += 1
+                    record(f"{availability}.{key}")
                 elif mode in sensors:
                     for field, value in sensors[mode].items():
                         if value != sensors["connected"][field]:
-                            issues[f"{mismatch}.{field}"] += 1
+                            record(f"{mismatch}.{field}")
     if not compared:
         raise ValueError("No comparable replay sensor values")
     return issues, compared
 
 
-def replay(root, extra_races):
+def replay(root, extra_races, *, collect_timers=False):
     races = [p for p in sessions(root) if p.name.endswith("_Race")]
     selected = [
         p
@@ -100,18 +156,90 @@ def replay(root, extra_races):
         if match[0] not in selected:
             selected.extend(match)
     details = {}
-    issues = Counter()
     counts = Counter()
-    for folder in selected:
-        data = _replay(folder)
-        details[str(folder.relative_to(root))] = data
-        problems, compared = compare_replay(data)
-        issues.update(problems)
-        counts.update(compared)
+    findings = []
+    source_counts = Counter()
+    gaps = []
+    event_counts = Counter()
+    events = {}
+    tasks = [(folder, ()) for folder in selected]
+    for folder in sessions(root):
+        if folder.name.endswith(("_Race", "_Sprint")):
+            points = boundaries.plan(folder, reference.race_origin(folder))
+            if points:
+                tasks.append((folder, points))
+
+    def probe(task):
+        folder, points = task
+        label = folder.relative_to(root).as_posix()
+        print(
+            f"Events {label} ({len(points)} points)" if points else f"Replay {label}",
+            flush=True,
+        )
+        return _replay(folder, collect_timers=collect_timers, probes=points)
+
+    # Each worker only launches a separate, isolated HA process. Reduce results
+    # in recording order regardless of when a probe finishes.
+    workers = int(os.environ.get("F1_AUDIT_WORKERS", "1"))
+    if workers not in (1, 2, 3):
+        raise ValueError("F1_AUDIT_WORKERS must be 1, 2 or 3")
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for (folder, points), (data, timers) in zip(
+            tasks, pool.map(probe, tasks), strict=True
+        ):
+            label = folder.relative_to(root).as_posix()
+            for mode in timers:
+                findings.append(
+                    {
+                        "session": label,
+                        "mode": mode,
+                        "code": "driver_list_timer_after_unload",
+                        **({"phase": "events"} if points else {}),
+                    }
+                )
+            if points:
+                start = reference.race_origin(folder)
+                event_counts.update(
+                    boundaries.compare(folder, start, label, points, data, findings)
+                )
+                events[label] = data
+                continue
+            details[label] = data
+            _, compared = compare_replay(data, findings, label)
+            counts.update(compared)
+            matched, missing = reference.compare(folder, label, data, findings)
+            source_counts.update(matched)
+            gaps.extend(missing)
+    issues = Counter(row["code"] for row in findings)
     return {
+        "source_counts": dict(source_counts),
+        "source_gaps": gaps,
+        "boundary_counts": dict(event_counts),
+        "boundaries": events,
         "deviations": dict(issues),
+        "findings": findings,
         "comparable_values": dict(counts),
         "sessions": details,
+    }
+
+
+def _resources():
+    """Measure the audit process and its completed children, including HA pytest."""
+    if sys.platform not in {"darwin", "linux"}:
+        return None
+    import resource
+
+    rows = [
+        resource.getrusage(who)
+        for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN)
+    ]
+    return {
+        "cpu_seconds": round(sum(r.ru_utime + r.ru_stime for r in rows), 3),
+        "peak_process_mib": round(
+            max(r.ru_maxrss for r in rows)
+            / (1048576 if sys.platform == "darwin" else 1024),
+            2,
+        ),
     }
 
 
@@ -136,6 +264,7 @@ def main():
         metavar="YYYY-MM-DD_Race",
         help="Include an additional recording in the replay checks. Repeat for more races.",
     )
+    parser.add_argument("--collect-timers", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     root = args.root
     if root is None:
@@ -186,7 +315,11 @@ def main():
     ):
         print(f"Checking {name}...", flush=True)
         try:
-            result = run(root, COMPONENT) if run else replay(root, args.add_race)
+            result = (
+                run(root, COMPONENT)
+                if run
+                else replay(root, args.add_race, collect_timers=args.collect_timers)
+            )
             report["checks"][name] = result
             deltas = result.get("deviations", {})
             if name == "session":
@@ -205,6 +338,13 @@ def main():
                 report["errors"][name] = "Incomplete tyre and timing scan"
             if name == "replay" and not result["sessions"]:
                 report["errors"][name] = "No race available for replay"
+            if name == "replay" and result["source_gaps"]:
+                flagged = True
+                print(
+                    "Missing replay evidence",
+                    dict(Counter(x["reason"] for x in result["source_gaps"])),
+                    flush=True,
+                )
             if deltas:
                 flagged = True
                 print("Review", deltas, flush=True)
@@ -230,6 +370,8 @@ def main():
         if flagged
         else "no differences observed"
     )
+    report["resources"] = _resources()
+    report["ha_version"] = version("homeassistant")
     report["elapsed_seconds"] = round(monotonic() - start, 2)
     out.write_text(
         json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

@@ -32,9 +32,46 @@ npm run verify:season -- --year 2026 --root "/path/to/2026/import_requests/Strea
 - **Sectors.** Replay Race Control between TimingData and TimingAppData on tied timestamps. Outside qualifying, inspect `checks.tyres.sector_evidence` for the driver, sector, source row and disposition. Require a unique matching split. Match a deletion to the driver’s own lap and exact sum of three splits, a unique lap duration, or an explicitly numbered lap with pit entry evidence. Respect reinstatements. Keep missing evidence, unsupported replacements and faster complete alternatives visible. Check for retained deleted sectors even when TimingStats agrees. In qualifying, compare the ideal time with a completed lap in the same part separately.
 - **Replay.** Each race uses three isolated Home Assistant entries. The continuous run delivers recorded frames in order with wall-clock waits skipped. It samples at 60, 120 and 748 seconds after the start. When several starts are present, match the first dated race start to the scheduled local day and verify the production index uses the same point. Use the latest recorded heartbeat without adding host processing time. Retain the precise heartbeat and start anchor alongside the displayed clock values. The other two runs seek to 120, then 748, then back to 60 seconds. One client stays subscribed and the other joins after each seek. Compare the same timestamps across runs, including availability, weather attributes, grid slots, best sectors and the three-hour clock anchors. See `checks.replay.sessions` for the actual sensor and card values. An unavailable sensor and a zero count are distinct.
 
-The following evidence describes the **original** run, before these additional checks or subsequent fixes. Do not compare raw difference totals across runner versions.
+## Check the recorded values independently
+
+Use the season check after changing a data stream, replay or card delivery. Run the full comparison below on the actual candidate before each beta. For a live-only change, also plan a check during the next relevant session.
+
+- At 60, 120 and 748 seconds after the first start, compare the HA sensor and the card subscription separately with the recorded fields. All 22 products have a reference. Check `source_counts` and `source_gaps` for actual coverage. A missing feed never earns a match. The separate live starting grid should remain empty during these replays. Historical grid slots belong to driver positions.
+- Read `source_mismatch.*` by recording, mode, time, channel and field. These include weather and session status, clocks, lap count, Straight Mode, driver identities and positions, compounds, the three fastest drivers on each compound, Race Control, steward cases, violations, radio metadata, pit stops and championship predictions. The checks use selected fields. They do not prove every attribute, audio playback or browser rendering.
+- Each race and sprint also contributes event probes even when omitted from `--add-race`. For Track Limits, inspect the instant before, at and after each violation in the first 748 seconds. For tyres, follow pit entry and exit, an unknown set, the first named compound, a delayed confirmation and subsequent lap data. Verify starting laps against pit exit and tyre age, including used sets. Check both channels and the individual driver's stint history after rewinding. The 2026 archive has 13 such changes, including Australia car 30, China car 31 and the Canadian sprint. Other revisions of an already named set are covered by the separate timing model checks.
+- Review `boundary_counts`, the ordered `boundaries` rows and the per-channel findings. An earlier mismatch remains visible when a later reading is correct. The comparison rejects missing observations or a different probe plan. A repeated point after a seek is intentional. Continuous playback samples each driver at each distinct event instant.
+- The full-session checks also follow the history of investigations and Track Limits decisions. A separate deletion of the following lap does not create another offence. Pit entry and a different location on the same lap can be two offences. Check the pit stop and prediction coordinators on each recorded update, including changes below first place.
+
+Run `python3 -m unittest discover -s ci_tests -p 'test_season*.py'` without an archive to exercise the references and negative controls. One control puts the same wrong first lap on both channels while both show 22 drivers. Another removes a repeated probe. Both must be detected. For a timing-sensitive issue, vary connection, pause, rewind or restart and retain the first failure. Repeating an unchanged deterministic check adds no coverage.
+
+The default uses one isolated replay process at a time. With sufficient memory, set `F1_AUDIT_WORKERS=2` or `3` for parallel recordings. Keep the setting and machine load comparable for cost measurements.
+
+## Compare a candidate with the published version
+
+Before a beta, confirm the latest published stable tag and the exact candidate SHA. Fetch both before going offline. Use only trusted revisions from this repository. For example, after CI setup run
+
+```sh
+npm run compare:season -- --year 2026 --root "/path/to/2026/import_requests/Streams" \
+  --baseline v6.3.2 --candidate origin/dev --fail-on-review
+```
+
+Replace the example refs for each release. The command resolves both local Git refs once. It ignores uncommitted product changes. It runs the current working copy of the audit tools against each pinned integration in a separate temporary clone using the same Python environment. No existing checkout is switched. The baseline can predate the audit and its card subscription helper. Both probes subscribe directly through the same protocol. The driver list timer left behind after unload on older releases counts as a finding only when all three replay probes produced results and that specific teardown error was the only failure. Other failed probes make the comparison incomplete. The ordinary single-version check keeps its strict teardown behavior.
+
+The command copies the selected text recordings into a temporary directory, scans every available race in all three modes and verifies the recording and runner fingerprints. Allow space for a copy of the selected streams and a checkout. Confirm the session inventory against the expected calendar. Files absent from both runs cannot establish coverage.
+
+Open the printed `comparison.md` under `test-results/season-compare-*`. Each run uses a separate directory. Keep all five files local.
+
+- `inputs.json` identifies the two commits, recorded sessions, missing feeds, Python environment and SHA-256 fingerprints. `baseline.json` and `candidate.json` contain the complete audit results.
+- `comparison.json` pairs observations by session, check, source event or checkpoint and retains repeated occurrences. Review new and changed cases first. A cleared observation can reflect a change in coverage. Check the source before concluding a fix or regression.
+- Check every lost sensor or card value, including zero becoming unavailable. Changed sensor readings and attributes are also counted when card availability changed at the same time. Values absent from both versions are separate from matching readings. Use the paired rows to find the race, second, playback mode and dataset to reproduce.
+- Compare track limits separately against Race Control. At each checkpoint the command counts distinct violations and warned cars. It excludes individual events dated before the scheduled one-hour connection window, including repeated messages in later batches. Penalties do not increase the count. Missing dates and unsupported wording require review. The report separates shared errors from correct readings that became wrong. Check the original messages before treating a difference as a product defect.
+- Elapsed time, CPU seconds and peak process memory describe the entire offline audit including pytest. CPU and memory are available on macOS and Linux. Repeat on an idle host before investigating a cost increase. Live Home Assistant load needs separate evidence.
+
+Exit 2 means the comparison is incomplete. Exit 1 with `--fail-on-review` means observations, coverage counters or replay output need review, including improvements. Otherwise a completed run exits 0. Review missing feeds and resource measurements separately even on a clean result. This local command does not run in public CI.
 
 ## Evidence on 12 December 2026
+
+The following evidence describes the **original** run, before these additional checks or subsequent fixes. Do not compare raw difference totals across runner versions.
 
 The primary run on `6c3d10a` used Home Assistant Core 2026.9.0. It took about 72 seconds locally. It covered 23 GP weekends, 57 practices, 23 qualifying sessions, 6 sprint qualifying sessions, 6 sprints and 23 races. The runner reads relevant deltas across all 115 sessions. It uses isolated models, coordinators and state writes. Only the replay sample sets up full configuration entries. Additional focused probes below used selected streams, isolated HA entities or the modular card model.
 

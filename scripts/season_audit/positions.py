@@ -208,6 +208,7 @@ def audit(root: Path, component: Path) -> dict:
     totals = Counter()
     differences = Counter()
     cases = defaultdict(list)
+    findings = []
     affected = defaultdict(set)
     per_session = {}
     folders = sorted(
@@ -233,18 +234,18 @@ def audit(root: Path, component: Path) -> dict:
         def deviation(kind, **values):
             differences[kind] += 1
             affected[kind].add(label)
+            row = {
+                "session": label,
+                "time": stamp,
+                "stream": key,
+                "line": line,
+                **values,
+            }
+            findings.append({"code": kind, **row})
             if len(cases[kind]) < 3 and not any(
                 c["session"] == label for c in cases[kind]
             ):
-                cases[kind].append(
-                    {
-                        "session": label,
-                        "time": stamp,
-                        "stream": key,
-                        "line": line,
-                        **values,
-                    }
-                )
+                cases[kind].append(row)
 
         stats["sprints" if label.endswith("_Sprint") else "races"] += 1
         sess = SimpleNamespace(data={})
@@ -462,6 +463,7 @@ def audit(root: Path, component: Path) -> dict:
         "deviations": dict(differences),
         "affected_sessions": {k: len(v) for k, v in affected.items()},
         "examples": dict(cases),
+        "findings": findings,
         "per_session": per_session,
         "scope": "Race and sprint archive. Ordered callbacks with SessionInfo, SessionStatus, DriverList, TimingAppData (Line/GridPos), TimingData (Position/NumberOfLaps), ChampionshipPrediction. Grid is compared before session teardown. Only uncontested pre-start lines can correct a duplicate GridPos. Predictions compare cumulative position/points, sensor projections and isolated Home Assistant state machine writes on nonempty group patches. An aligned source clock models possible suppressed notifications. A previous State changing after publication does not depend on clock alignment. No network, full entity setup, WebSocket, dashboard or live delivery.",
     }
