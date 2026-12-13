@@ -1,0 +1,462 @@
+"""Verify the archive boundary with local table responses and real HA storage."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime
+from email.utils import formatdate
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+from aiohttp import ClientResponseError
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components import f1_sensor
+from custom_components.f1_sensor import dhl_archive as archive
+
+PAGE = "https://inmotion.dhl/en/formula-1/fastest-pit-stop-award"
+API = "https://inmotion.dhl/api/f1-award-element-data"
+
+
+def _page(year, ids=(843, 854)):
+    # Two distinct events at the same circuit.
+    selectors = "".join(
+        f'<input type="radio" name="f1-award-form-31" id="f1-award-form-31_{i}" value="{i}">'
+        f'<label for="f1-award-form-31_{i}">Raceway</label>'
+        for i in ids
+    )
+    return (
+        f'<h2>{year}</h2><section data-url="/api/f1-award-element-data/31" '
+        f'data-type="pit_stop" data-statistic="event_info">{selectors}</section>'
+        '<section data-url="/api/f1-award-element-data/74" data-type="pit_stop" '
+        'data-statistic="season_average"></section>'
+    )
+
+
+def _dates(*dates):
+    return {
+        "data": {
+            "chart": {
+                "events": [
+                    {"id": i, "date": {"date": dt, "timezone": "UTC"}}
+                    for i, dt in zip((843, 854), dates, strict=False)
+                ]
+            }
+        }
+    }
+
+
+def _race(event, *times):
+    body = "".join(
+        f"<tr><td>{index}</td><td>Green</td><td>Driver</td><td>{value}</td>"
+        f"<td>{index}</td><td>0</td></tr>"
+        for index, value in enumerate(times)
+    )
+    table = (
+        "<table><tr><th>Pos.</th><th>Team</th><th>Driver</th><th>Time (sec)</th>"
+        f"<th>Lap</th><th>Points</th></tr>{body}</table>"
+    )
+    return {"data": {"event_id": event}, "htmlList": {"table": table}}
+
+
+EMPTY = {"data": {"chart": []}, "htmlList": {"table": ""}}
+
+
+class _Response:
+    status = 200
+    request_info = None
+    history = ()
+    headers = None
+
+    def __init__(self, value):
+        self.body = (value if isinstance(value, str) else json.dumps(value)).encode()
+        self.content = self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return None
+
+    def raise_for_status(self):
+        pass
+
+    async def iter_chunked(self, size):
+        for start in range(0, len(self.body), size):
+            yield self.body[start : start + size]
+
+
+@pytest.fixture
+def source(hass, monkeypatch):
+    state = SimpleNamespace(
+        now=datetime(2026, 12, 6, 18, tzinfo=UTC).timestamp(), calls=[], replies=[]
+    )
+
+    def get(url, *, headers, params, allow_redirects):
+        assert headers == {"User-Agent": "Test integration"}
+        assert not allow_redirects
+        state.calls.append(url)
+        result = state.replies.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        if isinstance(result, _Response):
+            return result
+        return _Response(result)
+
+    monkeypatch.setattr(archive, "_REQUEST_SPACING", 0)
+    monkeypatch.setattr(
+        archive, "async_get_clientsession", lambda _: SimpleNamespace(get=get)
+    )
+    monkeypatch.setattr(
+        archive, "build_user_agent", AsyncMock(return_value="Test integration")
+    )
+    state.client = archive.PitStopArchive(hass, clock=lambda: state.now)
+    return state
+
+
+async def test_bulk_load_shares_work_and_survives_restart(hass, source, freezer):
+    freezer.move_to("2026-12-06 18:00:00+00:00")
+    source.replies = [
+        _page(2025),
+        _race(843, "2.00", "2.33", "3.00"),
+        _race(854, "5.00"),
+    ]
+    result, other = await asyncio.gather(
+        *(source.client.async_get(2025) for _ in range(2))
+    )
+    assert result == other == await source.client.async_get(2025)
+    assert source.calls == [
+        f"{PAGE}/overview",
+        f"{API}/31?event=843",
+        f"{API}/31?event=854",
+    ]
+    assert result["status"] == "ready"
+    assert result["teams"] == [
+        {
+            "team": "Green",
+            "median": 2.665,
+            "races": 2,
+            "stops": 4,
+            "fastest": 2,
+            "under_three": 2,
+            "five_or_more": 1,
+        }
+    ]
+    await source.client._async_close(None)
+    restored = archive.PitStopArchive(hass, clock=lambda: source.now + 1)
+    assert await restored.async_get(2025) == result
+    assert len(source.calls) == 3
+
+
+async def test_bulk_24_race_season_uses_one_request_per_race(source, monkeypatch):
+    schedule = Mock(wraps=source.client._store.schedule_save)
+    monkeypatch.setattr(source.client._store, "schedule_save", schedule)
+    ids = list(range(75, 51, -1))
+    source.replies = [_page(2025, ids), *(_race(i, "3.01") for i in ids)]
+    result = await source.client.async_get(2025)
+    assert result["completed_races"] == result["published_races"] == 24
+    assert result["teams"][0]["stops"] == 24
+    assert len(source.calls) == 25
+    assert await source.client.async_get(2025) == result
+    assert len(source.calls) == 25
+    schedule.assert_called_once()
+
+
+async def test_current_season_only_fetches_past_dates_then_new_round(source):
+    source.replies = [
+        _page(2026),
+        _dates("2026-12-06", "2026-11-29"),
+        _race(854, "2.53"),
+    ]
+    result = await source.client.async_get(2026)
+    assert result["status"] == "ready"
+    assert result["completed_races"] == 1
+    assert source.calls == [PAGE, f"{API}/74", f"{API}/31?event=854"]
+    source.now += 7 * 3600
+    source.replies = [EMPTY]
+    result = await source.client.async_get(2026)
+    assert result["status"] == "partial"
+    assert result["pending_races"] == 1
+    assert result["published_races"] == 1
+    assert result["failed_races"] == 0
+    assert await source.client.async_get(2026) == result
+    source.now += 6 * 3600
+    source.replies = [_race(843, "3.00")]
+    result = await source.client.async_get(2026)
+    assert result["status"] == "ready"
+    assert result["teams"][0]["median"] == 2.765
+    assert source.calls[3:] == [f"{API}/31?event=843"] * 2
+
+
+async def test_unpublished_race_is_not_a_provider_error(source):
+    source.replies = [_page(2025, [843]), EMPTY]
+    result = await source.client.async_get(2025)
+    assert result["status"] == "pending"
+    assert result["pending_races"] == 1
+    assert result["failed_races"] == 0
+    assert result["teams"] == []
+
+
+@pytest.mark.parametrize(
+    "response", [EMPTY, TimeoutError(), _race(855, "3.1"), "not json"]
+)
+async def test_refresh_failure_preserves_last_verified_race(source, response):
+    source.replies = [_page(2026, [843]), _dates("2026-12-05"), _race(843, "2.55")]
+    first = await source.client.async_get(2026)
+    source.now += 6 * 3600
+    source.replies = [response]
+    stale = await source.client.async_get(2026)
+    assert stale["status"] == "stale"
+    assert stale["stale_races"] == 1
+    assert stale["teams"] == first["teams"]
+    assert await source.client.async_get(2026) == stale
+    source.now += 901
+    source.replies = [_race(843, "2.45")]
+    fresh = await source.client.async_get(2026)
+    assert fresh["status"] == "ready"
+    assert fresh["teams"][0]["median"] == 2.45
+
+
+async def test_rate_limit_stops_batch_and_survives_new_request(source):
+    limited = ClientResponseError(None, (), status=429, headers={"Retry-After": "3600"})
+    source.replies = [_page(2025), limited]
+    failed = await source.client.async_get(2025)
+    assert failed["failed_races"] == 2
+    assert failed["status"] == "unavailable"
+    source.now += 3599
+    assert await source.client.async_get(2025) == failed
+    assert (await source.client.async_get(2024))["status"] == "unavailable"
+    assert len(source.calls) == 2
+    source.now += 2
+    source.replies = [_race(843, "2.53"), _race(854, "2.45")]
+    assert (await source.client.async_get(2025))["status"] == "ready"
+    assert len(source.calls) == 4
+
+
+@pytest.mark.parametrize("status", [302, 404, 429, 503])
+async def test_retry_after_applies_to_all_years_and_survives_restart(
+    hass, source, status, freezer
+):
+    freezer.move_to("2026-12-06 18:00:00+00:00")
+    headers = {"Retry-After": formatdate(source.now + 3600, usegmt=True)}
+    if status == 302:
+        failure = _Response("redirect")
+        failure.status = status
+        failure.headers = headers
+    else:
+        failure = ClientResponseError(None, (), status=status, headers=headers)
+    source.replies = [_page(2025), failure, _race(854, "2.20")]
+    assert (await source.client.async_get(2025))["status"] == "unavailable"
+    await source.client._async_close(None)
+    restored = archive.PitStopArchive(hass, clock=lambda: source.now)
+    source.now += 3599
+    assert (await restored.async_get(2024))["status"] == "unavailable"
+    assert len(source.calls) == 2
+    source.now += 2
+    source.replies = [_race(843, "2.50"), _race(854, "2.60")]
+    assert (await restored.async_get(2025))["status"] == "ready"
+    assert len(source.calls) == 4
+
+
+@pytest.mark.parametrize(
+    "failure", ["<html>Maintenance</html>", ClientResponseError(None, (), status=404)]
+)
+async def test_repeated_invalid_tables_pause_requests_and_keep_cached_races(
+    source, failure
+):
+    ids = list(range(1, 25))
+    page = _page(2025, ids)
+    source.replies = [page, *(_race(i, "2.30") for i in ids)]
+    first = await source.client.async_get(2025)
+    source.now += 31 * 86400
+    source.calls.clear()
+    source.replies = [page, *([failure] * 24)]
+    stale = await source.client.async_get(2025)
+    assert stale["status"] == "stale"
+    assert stale["teams"] == first["teams"]
+    assert len(source.calls) == 4
+    assert (await source.client.async_get(2024))["status"] == "unavailable"
+    assert len(source.calls) == 4
+    source.now += 901
+    source.replies = [_race(i, "2.40") for i in ids]
+    assert (await source.client.async_get(2025))["status"] == "ready"
+
+
+async def test_valid_table_resets_consecutive_failures(source):
+    source.replies = [
+        _page(2025, range(1, 7)),
+        "invalid",
+        "invalid",
+        _race(3, "2.50"),
+        "invalid",
+        "invalid",
+        _race(6, "2.30"),
+    ]
+    result = await source.client.async_get(2025)
+    assert result["status"] == "partial"
+    assert result["published_races"] == 2
+    assert result["failed_races"] == 4
+    assert len(source.calls) == 7
+
+
+async def test_slow_batch_returns_progress_and_resumes_from_cache(source, monkeypatch):
+    monkeypatch.setattr(archive, "_BATCH_TIMEOUT", 0.25)
+    source.replies = [_page(2025), _race(843, "2.20"), _race(854, "2.40")]
+    fetch = source.client._text
+
+    async def stalled(url):
+        if url.endswith("=854"):
+            await asyncio.Event().wait()
+        return await fetch(url)
+
+    monkeypatch.setattr(source.client, "_text", stalled)
+    partial = await asyncio.wait_for(source.client.async_get(2025), 1)
+    assert partial["status"] == "partial"
+    assert partial["published_races"] == 1
+    assert partial["failed_races"] == 1
+    assert partial["teams"][0]["median"] == 2.20
+    monkeypatch.setattr(source.client, "_text", fetch)
+    assert (await source.client.async_get(2025))["status"] == "ready"
+    assert len(source.calls) == 3
+
+
+async def test_calendar_failure_shows_saved_results_as_stale(source):
+    source.replies = [_page(2025), _race(843, "3"), _race(854, "4")]
+    first = await source.client.async_get(2025)
+    source.now += 31 * 86400
+    source.replies = ["<html>Not the season page</html>"]
+    result = await source.client.async_get(2025)
+    assert result["status"] == "stale"
+    assert result["teams"] == first["teams"]
+    assert result["stale_races"] == 2
+    assert len(source.calls) == 4
+
+
+@pytest.mark.parametrize(
+    "page",
+    ["X" * (3 * 1024 * 1024 + 1), _page(2025), _page(2026)],
+    ids=["oversize", "wrong_year", "missing_date"],
+)
+async def test_calendar_rejects_unverified_season(source, page):
+    source.replies = [page, _dates("2026-03-08")]
+    assert (await source.client.async_get(2026))["status"] == "unavailable"
+    assert all("?event=" not in url for url in source.calls)
+
+
+async def test_close_cancels_pending_work_and_does_not_reopen(source, monkeypatch):
+    started = asyncio.Event()
+
+    async def delay(*_):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(source.client, "_text", delay)
+    task = asyncio.create_task(source.client.async_get(2025))
+    await started.wait()
+    await source.client._async_close(None)
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert (await source.client.async_get(2025))["status"] == "unavailable"
+    assert (await source.client.async_get(2027))["status"] == "unsupported"
+
+
+async def test_slow_season_does_not_block_startup_or_cancel_other_readers(
+    hass, source, monkeypatch
+):
+    started = asyncio.Event()
+    release = asyncio.Event()
+    fetch = source.client._text
+
+    async def paused(url):
+        started.set()
+        await release.wait()
+        return await fetch(url)
+
+    monkeypatch.setattr(source.client, "_text", paused)
+    hass.data[archive._KEY] = source.client
+    source.replies = [_page(2025, [843]), _race(843, "2.00")]
+    first, second = [
+        asyncio.create_task(archive.async_pit_stop_statistics(hass, 2025))
+        for _ in range(2)
+    ]
+    await started.wait()
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    try:
+        await asyncio.wait_for(hass.async_block_till_done(), 1)
+    finally:
+        release.set()
+        await second
+    assert second.result()["status"] == "ready"
+    assert len(source.calls) == 2
+
+
+async def test_removal_keeps_archive_only_while_another_entry_exists(
+    hass, source, hass_storage
+):
+    first = MockConfigEntry(domain=archive.DOMAIN)
+    second = MockConfigEntry(domain=archive.DOMAIN)
+    second.add_to_hass(hass)
+    source.replies = [_page(2025, [843]), _race(843, "2.20")]
+    await source.client.async_get(2025)
+    await source.client._async_close(None)
+    key = source.client._store._store.key
+    await f1_sensor.async_remove_entry(hass, first)
+    assert key in hass_storage
+    await f1_sensor.async_remove_entry(hass, second)
+    assert key not in hass_storage
+    fresh = archive.PitStopArchive(hass, clock=lambda: source.now)
+    assert not await fresh._store.load()
+
+
+async def test_bad_race_does_not_block_later_races_or_poison_cache(source):
+    source.replies = [
+        _page(2025, [843, 844, 854]),
+        _race(843, "2.20"),
+        _race(999, "1.7"),
+        _race(854, "2.5"),
+    ]
+    result = await source.client.async_get(2025)
+    assert result["status"] == "partial"
+    assert result["failed_races"] == 1
+    assert result["teams"][0]["median"] == 2.35
+    assert await source.client.async_get(2025) == result
+    assert len(source.calls) == 4
+    source.now += 901
+    source.replies = [_race(844, "2.3")]
+    assert (await source.client.async_get(2025))["status"] == "ready"
+    assert source.calls[4:] == [f"{API}/31?event=844"]
+
+
+async def test_prior_season_remains_available_during_rollover(source):
+    source.replies = [_page(2026, [843]), _dates("2026-12-05"), _race(843, "2.80")]
+    first = await source.client.async_get(2026)
+    source.now += 30 * 86400
+    source.replies = [_page(2025)]
+    previous = await source.client.async_get(2026)
+    assert previous["status"] == "stale"
+    assert previous["teams"] == first["teams"]
+    assert len(source.calls) == 4
+
+
+async def test_last_unload_closes_shared_archive_and_reuses_data(
+    hass, source, monkeypatch, freezer
+):
+    freezer.move_to("2026-12-06 18:00:00+00:00")
+    source.replies = [_page(2025, [843]), _race(843, "2.80")]
+    entries = [SimpleNamespace(entry_id=name, runtime_data=None) for name in ("a", "b")]
+    hass.data[archive.DOMAIN] = {e.entry_id: {} for e in entries}
+    monkeypatch.setattr(
+        hass.config_entries, "async_unload_platforms", AsyncMock(return_value=True)
+    )
+    result = await archive.async_pit_stop_statistics(hass, 2025)
+    assert result["status"] == "ready"
+    assert await f1_sensor.async_unload_entry(hass, entries[0])
+    assert archive._KEY in hass.data
+    assert await f1_sensor.async_unload_entry(hass, entries[1])
+    assert archive._KEY not in hass.data
+    assert await archive.async_pit_stop_statistics(hass, 2025) == result
+    assert len(source.calls) == 2

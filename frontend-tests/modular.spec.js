@@ -1911,6 +1911,77 @@ test('Alpha archive reads only a visible selected session and presents practice 
   expect(await page.evaluate(() => window.fixtureCard.history.resources.size)).toBe(0);
 });
 
+test('season pit stops request only a visible year and show coverage and saved results on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 900 });
+  await page.evaluate(() => {
+    window.mountModular({ config: { layout: 'tabs', modules: [{ type: 'overview' }, { type: 'archive', options: {
+      year: 2024, content: 'pit_stop_statistics',
+    } }] } });
+    const card = window.fixtureCard, demo = window.fixtureDemo;
+    const connection = new EventTarget(); connection.connected = true;
+    connection.subscribeEvents = async () => () => {};
+    connection.subscribeMessage = async () => () => {};
+    window.pitRequests = [];
+    card.previewData = null;
+    card.hass = { ...demo.hass, connection, callWS: async query => {
+      if (query.type === 'f1_sensor/entities') return demo.preview.entries;
+      window.pitRequests.push(query);
+      if (query.type !== 'f1_sensor/history/pit_stops') throw new Error('Unexpected request');
+      const payload = demo.preview.history(query).data.payload;
+      if (query.year === 2023) return { ...payload, status: 'pending', teams: [], published_races: 0 };
+      return window.pitRequests.length === 1
+        ? { ...payload, status: 'partial', completed_races: 5, stale_races: 1, failed_races: 1, pending_races: 1 }
+        : payload;
+    } };
+  });
+  const tab = page.getByRole('button', { name: 'Pit stops by team', exact: true });
+  await expect(tab).toBeVisible();
+  expect(await page.evaluate(() => window.pitRequests)).toEqual([]);
+  await tab.click();
+  const table = page.getByRole('table', { name: 'Pit stops by team' });
+  await expect(table).toContainText('Demo Racing');
+  await expect(table).toContainText('2.515 s');
+  await expect(table).toContainText('2.12 s');
+  await expect(table).toContainText('Stops: 7 · 2/5 GP');
+  await expect(page.getByText('Stationary time · 2024 · DHL InMotion')).toBeVisible();
+  await expect(page.getByText('Grands Prix using saved times after a failed update: 1')).toBeVisible();
+  await expect(page.getByText('Grands Prix without published times: 1')).toBeVisible();
+  await expect(page.getByText('Unavailable Grands Prix: 1')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Grand Prix' })).toHaveCount(0);
+  await page.locator('summary').filter({ hasText: 'Stops by duration' }).click();
+  const counts = page.getByRole('table', { name: 'Stops by duration' });
+  await expect(counts).toContainText('80%');
+  await expect(counts).toContainText('0/10');
+  expect(await page.locator('f1-module-view:not([hidden]) table').evaluateAll(tables =>
+    tables.length === 2 && tables.every(t => [...t.querySelectorAll('th,td')].every(cell => cell.scrollWidth <= cell.clientWidth + 1)))).toBe(true);
+  await page.getByRole('button', { name: 'Check for updated results' }).click();
+  await expect(table).toContainText('Stops: 7 · 2/3 GP');
+  await page.getByRole('combobox', { name: 'Year' }).selectOption('2023');
+  await expect(page.getByText('No stationary times have been published for this season yet.')).toBeVisible();
+  await expect(table).toHaveCount(0);
+  expect(await page.evaluate(() => window.pitRequests.map(request => request.year))).toEqual([2024, 2024, 2023]);
+  await page.evaluate(() => { const card = window.fixtureCard; card.hass = { ...card.hass, states: { ...card.hass.states, 'switch.f1_demo_spoilers': { state: 'on', attributes: {} } } }; });
+  await expect(page.getByText('Spoiler protection is active.')).toBeVisible();
+  expect(await page.evaluate(() => window.fixtureCard.history.resources.size)).toBe(0);
+});
+
+test('season pit stops editor hides session options and preserves the custom classification', async ({ page }) => {
+  await page.evaluate(() => window.mountModular({ editor: true, config: { modules: [{
+    type: 'archive', fields: ['driver', 'points'], options: { year: 2024, round: '1' },
+  }] } }));
+  const settings = page.getByRole('region', { name: 'Selected module' });
+  await settings.getByText('Module options', { exact: true }).click();
+  const view = settings.getByRole('combobox', { name: 'Archive view', exact: true });
+  await view.selectOption({ label: 'Pit stops by team' });
+  await expect(settings.getByRole('combobox', { name: 'Grand Prix', exact: true })).toHaveCount(0);
+  await expect(settings.getByText(/Loads stationary stop times/)).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Pit stops by team' })).toBeVisible();
+  await view.selectOption('classification');
+  expect(await page.evaluate(() => window.savedConfig.modules[0])).toMatchObject({
+    fields: ['driver', 'points'], options: { year: 2024, round: '1', profile: 'custom' },
+  });
+});
+
 test('archive editor saves source choices and fields, resetting dependent choices only when the context changes', async ({ page }) => {
   await page.evaluate(() => {
     window.mountModular({ editor: true, config: { modules: [{ type: 'archive', options: { year: 2024 } }] } });

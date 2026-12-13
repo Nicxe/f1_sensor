@@ -2,7 +2,7 @@
 
 This catalog is generated from the delivered module registry. It records the source path, data capability, supported modes and sessions, identity boundary, time provenance, freshness rule, unit and presentation for every field in every content-dependent module variant.
 
-Configuration version: 3. Modules: 25. Base field IDs: 208. Resolved sources: 42.
+Configuration version: 3. Modules: 25. Base field IDs: 208. Resolved sources: 43.
 
 A source path describes the contract consumed by the card; it is not a promise that the value is available in every session. `identity` lists the values that must still describe the same observation before fields may be combined. `timestamps` distinguishes source time, receipt time, entity update time and display snapshot time where the source supplies them.
 
@@ -39,6 +39,18 @@ Declared sources: `history`.
 | Field | Source and path | Coverage | Identity and time | Presentation |
 | --- | --- | --- | --- | --- |
 | `lap_series` — Recorded lap history | `history/laps` → `laps[].lap_number + lap_duration + position` | Capability: history; modes: history; sessions: all; freshness: published; spoiler-protected | Identity: entry, season, round, session, driver, lap; generation: archive_selection; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: series; chart, table |
+
+### content=pit_stop_statistics
+
+| Field | Source and path | Coverage | Identity and time | Presentation |
+| --- | --- | --- | --- | --- |
+| `team` — Team | `history/pit_stops` → `teams[].team` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, team; generation: season; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: text; table |
+| `stops` — modular.archive_pits_stops | `history/pit_stops` → `teams[].stops` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, team; generation: season; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: integer; table |
+| `races` — modular.archive_pits_races | `history/pit_stops` → `teams[].races` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, team; generation: season; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: integer; table |
+| `median` — modular.archive_pits_median | `history/pit_stops` → `teams[].median` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, team; generation: season; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: duration; unit: s; table |
+| `fastest` — modular.archive_pits_fastest | `history/pit_stops` → `teams[].fastest` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, team; generation: season; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: duration; unit: s; table |
+| `under_three` — modular.archive_pits_quick | `history/pit_stops` → `teams[].under_three` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, team; generation: season; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: integer; table |
+| `five_or_more` — modular.archive_pits_slow | `history/pit_stops` → `teams[].five_or_more` | Capability: history; modes: history; sessions: race; freshness: published; spoiler-protected | Identity: entry, season, team; generation: season; time: source: not_provided; received: request.received_at; displayed: snapshot | Type: integer; table |
 
 ## Battles and position changes (`battles`)
 

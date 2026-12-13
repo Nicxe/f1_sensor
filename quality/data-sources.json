@@ -20,6 +20,15 @@
       "review_by": "2027-02-23"
     },
     {
+      "name": "DHL InMotion",
+      "purpose": "Stationary pit stop statistics for a season selected in Historical archive",
+      "url": "https://inmotion.dhl/en/formula-1/fastest-pit-stop-award/overview",
+      "terms_url": "https://inmotion.dhl/en/terms-of-use",
+      "license_or_terms": "The saved website terms cover unmodified non-commercial informational copies with copyright attribution. The site robots policy disallows /api/ for crawlers. Automated bulk access, caching and display of derived statistics in a distributed integration remain unconfirmed.",
+      "reviewed_on": "2026-12-11",
+      "review_by": "2027-02-23"
+    },
+    {
       "name": "Open-Meteo",
       "purpose": "Race-start weather forecast",
       "url": "https://api.open-meteo.com/v1/forecast",

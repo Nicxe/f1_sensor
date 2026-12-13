@@ -176,6 +176,14 @@ export function makeDemo(scene = 'race', language = 'en', entryId = 'demo') {
     drivers: active ? people.map((person, index) => ({ ...person, team_name: person.team, timestamp: new Date(now).toISOString(), x: [70, 40, 100, 60, 0][index], y: [0, 0, 40, 75, 60][index], status: 'OnTrack', stale: index === 4 })) : [],
   };
   const history = query => {
+    if (query.type === 'f1_sensor/history/pit_stops') return { status: 'ready', data: { payload: {
+      year: query.year, provider: 'dhl', status: 'ready', completed_races: 3, published_races: 3,
+      stale_races: 0, pending_races: 0, failed_races: 0,
+      teams: [
+        { team: 'Demo Racing', stops: 10, races: 3, median: 2.515, fastest: 2.12, under_three: 8, five_or_more: 0 },
+        { team: 'Demo Motorsport', stops: 7, races: 2, median: 2.84, fastest: 2.35, under_three: 4, five_or_more: 1 },
+      ],
+    } } };
     if (query.type === 'f1_sensor/teammate_duels/details') return { status: 'ready', data: { payload: {
       season: query.season, constructor_id: query.constructor_id, revision: query.revision, driver_ids: query.driver_ids,
       results: [

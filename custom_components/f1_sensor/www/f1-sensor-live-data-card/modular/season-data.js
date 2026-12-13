@@ -312,6 +312,10 @@ export function chartAxis(values, discrete = false, zeroBaseline = true) {
 export function archivePlan(module, entryId, read, now = Date.now()) {
   const options = module.options, pinned = module.selection?.mode === 'pinned' && module.selection.source === 'archive' ? module.selection : null;
   const year = pinned?.season ?? options.year;
+  if (options.content === 'pit_stop_statistics') {
+    const pitQuery = { type: 'f1_sensor/history/pit_stops', entry_id: entryId, year };
+    return { year, pinnedSeason: Boolean(pinned), pitQuery, requests: module.enabled ? [pitQuery] : [] };
+  }
   const catalogQuery = { type: 'f1_sensor/history/catalog', entry_id: entryId, year };
   const catalogState = read(catalogQuery), catalog = catalogState.status === 'ready' ? catalogState.data?.payload : null;
   const meetings = number(catalog?.year) === year ? records(catalog.meetings).filter(item => positiveInteger(item.round) && Number(item.round) <= 99) : [];
@@ -340,6 +344,18 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
   const plan = archivePlan(module, entryId, read, now), { meeting, session, resultQuery, lapQuery } = plan, options = module.options;
   const states = plan.requests.map(read), error = states.some(state => state.status === 'error' || state.data?.failed), disconnected = states.some(state => state.status === 'disconnected');
   const loading = states.some(state => ['loading', 'refreshing'].includes(state.status));
+  if (plan.pitQuery) {
+    const payload = states[0]?.data?.payload;
+    const valid = payload?.year === plan.year && payload.provider === 'dhl'
+      && ['ready', 'partial', 'stale', 'pending', 'unsupported', 'unavailable'].includes(payload.status);
+    const statistics = valid && !error && !disconnected ? payload : null;
+    const rows = ['ready', 'partial', 'stale'].includes(statistics?.status)
+      ? records(statistics.teams).filter(row => text(row.team) && positiveInteger(row.stops))
+        .toSorted((a, b) => (number(a.median) ?? Infinity) - (number(b.median) ?? Infinity))
+      : [];
+    return { ...plan, disconnected, loading, statistics, rows,
+      error: error || (!loading && !disconnected && !valid) };
+  }
   const resultState = resultQuery ? read(resultQuery) : null, lapState = lapQuery ? read(lapQuery) : null;
   const ready = state => state?.status === 'ready' && !state.data?.failed ? state.data?.payload : null;
   const candidate = plan.alpha && resultState?.status === 'refreshing' ? resultState.data?.payload : ready(resultState);

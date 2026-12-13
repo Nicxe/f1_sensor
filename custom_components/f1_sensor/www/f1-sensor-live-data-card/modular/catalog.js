@@ -449,7 +449,7 @@ export const MODULES = {
     round: { type: 'source_choice', default: '', label: 'Grand Prix' },
     session_key: { type: 'source_choice', default: '', label: 'Session' },
     profile: { type: 'enum', values: ['auto', 'custom'], default: 'auto', label: 'Column profile' },
-    content: { type: 'enum', values: ['classification', 'lap_time', 'lap_position'], default: 'classification', label: 'Archive view' },
+    content: { type: 'enum', values: ['classification', 'lap_time', 'lap_position', 'pit_stop_statistics'], default: 'classification', label: 'Archive view' },
     selected: { type: 'source_list', default: [], label: 'Drivers (empty = classification order)' },
     presentation: { type: 'enum', values: ['chart', 'table', 'both'], default: 'chart', label: 'Presentation' },
     show_session_selector: { type: 'boolean', default: true, label: 'Show archive selectors' },
@@ -681,7 +681,20 @@ export const STRATEGY_PROFILES = {
   stints: ['driver', 'tyre', 'stint_first_lap', 'stint_last_lap', 'clean_pace', 'clean_samples', 'analysis_quality'],
   compound_comparison: ['tyre', 'clean_pace', 'compound_gap', 'clean_samples', 'analysis_quality'],
 };
+// The archive's season comparison has fixed, linked columns. Keep the saved
+// classification fields intact when the user switches between archive views.
+const pitStopFields = {
+  team: ['Team', 'text'],
+  stops: ['modular.archive_pits_stops', 'integer'],
+  races: ['modular.archive_pits_races', 'integer'],
+  median: ['modular.archive_pits_median', 'duration'],
+  fastest: ['modular.archive_pits_fastest', 'duration'],
+  under_three: ['modular.archive_pits_quick', 'integer'],
+  five_or_more: ['modular.archive_pits_slow', 'integer'],
+};
+
 export function defaultFields(module) {
+  if (module.type === 'archive' && module.options?.content === 'pit_stop_statistics') return [];
   const definition = MODULES[module.type];
   if (module.type === 'archive' && module.options?.content && module.options.content !== 'classification') return ['lap_series'];
   const profiles = module.type === 'incidents' ? INCIDENT_PROFILES : module.type === 'weather' ? WEATHER_PROFILES : module.type === 'results' ? RESULT_PROFILES : module.type === 'tyres' ? TYRE_PROFILES : module.type === 'strategy' ? STRATEGY_PROFILES : module.type === 'battles' ? BATTLE_PROFILES : null;
@@ -710,6 +723,7 @@ export function teamStatisticsSources(module) {
   return [...sources];
 }
 export function moduleFields(module) {
+  if (module.type === 'archive' && module.options?.content === 'pit_stop_statistics') return Object.keys(pitStopFields);
   if (module.type === 'archive') return module.options?.content === 'classification' ? MODULES.archive.fields.filter(id => id !== 'lap_series') : ['lap_series'];
   if (module.type === 'incidents') return module.options?.content === 'track_limits_summary'
     ? ['driver', 'team', 'track_limit_deletions', 'track_limit_warning', 'track_limit_penalty', 'event_time'] : INCIDENT_PROFILES.investigations;
@@ -733,6 +747,14 @@ export function moduleFields(module) {
   return (MODULES[module.type]?.fields ?? []).filter(id => !(module.type === 'standings' && module.options?.competitors === 'teams' && id === 'driver'));
 }
 export function fieldDefinition(module, id) {
+  if (module.type === 'archive' && module.options?.content === 'pit_stop_statistics' && Object.hasOwn(pitStopFields, id)) {
+    const [name, type] = pitStopFields[id];
+    return basic(id, name, 'history/pit_stops', `teams[].${id}`, type, {
+      capability: 'history', modes: ['history'], sessions: ['race'], generation: 'season', freshness: 'published',
+      identity: ['entry', 'season', 'team'], presentations: ['table'], unit: type === 'duration' ? 's' : null,
+      timestamps: { source: 'not_provided', received: 'request.received_at', displayed: 'snapshot' }, spoiler: true,
+    });
+  }
   let field = MODULES[module.type]?.fieldDefinitions?.[id] ?? FIELDS[id];
   if (module.type === 'archive' && field) return { ...field, source: id === 'lap_series' ? 'history/laps' : 'history/results', capability: 'history', modes: ['history'], freshness: 'published', generation: 'archive_selection', spoiler: true, identity: ['entry', 'season', 'round', 'session', 'driver', ...(id === 'lap_series' ? ['lap'] : [])], timestamps: { source: 'not_provided', received: 'request.received_at', displayed: 'snapshot' },
     path: id === 'lap_series' ? 'laps[].lap_number + lap_duration + position' : `results[].${({ result_position: 'position', grid_position: 'grid', driver: 'driver_id', team: 'constructor_name', result_time: 'duration', result_status: 'status_detail', best_lap: 'fastest_lap_time', q1_time: 'q1', q2_time: 'q2', q3_time: 'q3', position_change: 'grid - position' })[id] ?? id}`,
@@ -791,7 +813,7 @@ export const PRESETS = {
   custom: { label: 'Build your own', modules: [] },
 };
 
-const CONTENT_TITLES = { tyres: { history: 'modular.tyre_history' }, incidents: { investigations: 'Incidents', track_limits: 'Track limits events', track_limits_summary: 'Track limits by driver' }, weather: { automatic_conditions: 'Automatic current weather', weather_overview: 'Weather overview', current_conditions: 'Current circuit weather', race_forecast: 'Race-start forecast', track_conditions: 'Track weather observations' }, strategy: { stints: 'Stint pace and quality', compound_comparison: 'Compound pace comparison', teammates: 'Teammate comparison', crossover: 'Compound crossover estimates', pit_outcomes: 'Observed pit-cycle outcomes' }, battles: { active_battles: 'Current battles', battle_history: 'Battle history', position_exchanges: 'Position exchanges' } };
+const CONTENT_TITLES = { archive: { pit_stop_statistics: 'modular.archive_pits_title' }, tyres: { history: 'modular.tyre_history' }, incidents: { investigations: 'Incidents', track_limits: 'Track limits events', track_limits_summary: 'Track limits by driver' }, weather: { automatic_conditions: 'Automatic current weather', weather_overview: 'Weather overview', current_conditions: 'Current circuit weather', race_forecast: 'Race-start forecast', track_conditions: 'Track weather observations' }, strategy: { stints: 'Stint pace and quality', compound_comparison: 'Compound pace comparison', teammates: 'Teammate comparison', crossover: 'Compound crossover estimates', pit_outcomes: 'Observed pit-cycle outcomes' }, battles: { active_battles: 'Current battles', battle_history: 'Battle history', position_exchanges: 'Position exchanges' } };
 export function moduleTitle(module, language = 'en') {
   if (module.title) return module.title;
   const content = module.options?.content ?? MODULES[module.type]?.options?.content?.default;

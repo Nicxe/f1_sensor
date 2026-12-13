@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 import voluptuous as vol
 
 from .const import DOMAIN
+from .dhl_archive import async_pit_stop_statistics
 from .jolpica import JolpicaError
 from .jolpica_pagination import JolpicaPaginationError
 from .runtime import F1RuntimeData, runtime_from_hass
@@ -18,6 +19,7 @@ HISTORY_CATALOG_WS_TYPE = f"{DOMAIN}/history/catalog"
 HISTORY_RESULTS_WS_TYPE = f"{DOMAIN}/history/results"
 HISTORY_LAPS_WS_TYPE = f"{DOMAIN}/history/laps"
 HISTORY_LIVE_LAPS_WS_TYPE = f"{DOMAIN}/history/live_laps"
+HISTORY_PIT_STOPS_WS_TYPE = f"{DOMAIN}/history/pit_stops"
 
 
 def async_register_history_websocket(hass: HomeAssistant) -> None:
@@ -29,7 +31,28 @@ def async_register_history_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_get_history_results)
     websocket_api.async_register_command(hass, _ws_get_history_laps)
     websocket_api.async_register_command(hass, _ws_get_live_laps)
+    websocket_api.async_register_command(hass, _ws_get_pit_stops)
     root[HISTORY_WS_MARKER] = True
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): HISTORY_PIT_STOPS_WS_TYPE,
+        vol.Required("year"): vol.All(int, vol.Range(min=1950, max=2200)),
+        vol.Optional("entry_id"): vol.All(str, vol.Length(min=1)),
+    }
+)
+@websocket_api.async_response
+async def _ws_get_pit_stops(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any]
+) -> None:
+    """Compare the published stationary times for one selected season."""
+    if _resolve_runtime(hass, msg.get("entry_id")) is None:
+        connection.send_error(msg["id"], "not_loaded", "F1 Sensor is not loaded")
+        return
+    await _send_async_result(
+        connection, msg, async_pit_stop_statistics(hass, msg["year"])
+    )
 
 
 @websocket_api.websocket_command(

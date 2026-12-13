@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlencode, urljoin, urlparse
 import zlib
 
+from aiohttp import ClientPayloadError, ClientResponseError
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
@@ -466,10 +467,13 @@ async def fetch_text(
     persist_map: dict[str, Any] | None = None,
     persist_save: Callable[[], None] | None = None,
     force_refresh: bool = False,
+    max_bytes: int | None = None,
 ) -> str:
-    """Fetch raw text with TTL cache and in-flight de-duplication."""
+    """Fetch text, optionally bounding same-endpoint responses before decoding."""
     base_key = _make_cache_key(url, params)
     key = f"text::{base_key}"
+    if max_bytes is not None:
+        key = f"bounded:{max_bytes}:{key}"
     now = time.monotonic()
     cache_map: dict[str, tuple[float, Any]] = cache if isinstance(cache, dict) else {}
     inflight_map: dict[str, asyncio.Future] = (
@@ -519,6 +523,28 @@ async def fetch_text(
             if client is None:
                 raise RuntimeError("Shared Jolpica client is not initialized")
             text = await client.async_get_text(url, params=params, timeout=30)
+        elif max_bytes is not None:
+            async with asyncio.timeout(15):
+                async with session.get(
+                    url, params=params, headers=headers, allow_redirects=False
+                ) as resp:
+                    resp.raise_for_status()
+                    if resp.status != 200:
+                        # raise_for_status accepts redirects. Keep Retry-After
+                        # available to the caller without following Location.
+                        raise ClientResponseError(
+                            resp.request_info,
+                            resp.history,
+                            status=resp.status,
+                            headers=resp.headers,
+                            message="Unexpected archive response",
+                        )
+                    body = bytearray()
+                    async for chunk in resp.content.iter_chunked(65536):
+                        if len(body) + len(chunk) > max_bytes:
+                            raise ClientPayloadError("Archive response too large")
+                        body.extend(chunk)
+            text = body.decode("utf-8-sig")
         else:
             async with asyncio.timeout(30):
                 async with session.get(url, params=params, headers=headers) as resp:
