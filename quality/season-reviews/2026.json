@@ -1,0 +1,546 @@
+{
+  "year": 2026,
+  "reviewed_revision": "a881d1a801e0a191ff34fcff7008ac051c6d2d31",
+  "sessions": {
+    "2026-03-06_Australian_Grand_Prix/2026-03-06_Practice_1": {
+      "sha256": "aa64224f7019eaae0304cf5499677bd77c952af4966eb5aff81fd1a83af9f0a2",
+      "missing_radio": true,
+      "evidence_sha256": "1d5c380f1436c5a1af0927cb4caf678d2d9e4ea5b0232afdfbc90dbcb750f573"
+    },
+    "2026-03-06_Australian_Grand_Prix/2026-03-06_Practice_2": {
+      "sha256": "330ad570bab586cc9c32b20119afb7133db835ece85b853902c88cdb844aa8f7",
+      "evidence_sha256": "8eaa4f4b332cf5135fab605ea0273e9adaee21800bbb682de6541dd7caca3009"
+    },
+    "2026-03-06_Australian_Grand_Prix/2026-03-07_Practice_3": {
+      "sha256": "f74a350bd823e3898cf2de94020df7e272a4fa391a5021d6f6ca56075596c765",
+      "evidence_sha256": "184bacbb817573f427aba6e285ba7c8d9a3896a13f87fcf8f03dc3a57d578f19"
+    },
+    "2026-03-06_Australian_Grand_Prix/2026-03-07_Qualifying": {
+      "sha256": "38fc9307d73f292745187196971f8a48d51192faf463259b3329f71617b0dd17",
+      "missing_radio": true,
+      "evidence_sha256": "8798871292813e9aeb2901cbc182dddb6298672c765d832436522ef566ac6d2d"
+    },
+    "2026-03-06_Australian_Grand_Prix/2026-03-08_Race": {
+      "sha256": "0ad86e38469ad5b3997fd93eb3504d8cc2dc915773ee786604ab5a21382e72a5",
+      "missing_radio": true,
+      "evidence_sha256": "8001054cd48f5e6b478cc52d554aa552815f928b1a50ff6be56694531dcdb3b9"
+    },
+    "2026-03-13_Chinese_Grand_Prix/2026-03-13_Practice_1": {
+      "sha256": "112002be7209166f8e9d78e5b047cf5a8e219dfb5c246f52d53f75ccd99ef705",
+      "missing_radio": true,
+      "evidence_sha256": "265f4b4c560ac34c4fbd860fafe01436f92f12426b9b731da2b4f0b7cf88d313"
+    },
+    "2026-03-13_Chinese_Grand_Prix/2026-03-13_Sprint_Qualifying": {
+      "sha256": "fed353c4ece6092e6a38a736b8a6cd1bdc9df58e6cf45d79e9258823042cd882",
+      "missing_radio": true,
+      "evidence_sha256": "25465bbad960bdb656c41131426e2ef396580e216563d6bfb7269798d8b2f02a"
+    },
+    "2026-03-13_Chinese_Grand_Prix/2026-03-14_Qualifying": {
+      "sha256": "276c8ec4681aff7dd3b9e2508413494d2f6bcb8f5354ccb344520f4a38a2b506",
+      "missing_radio": true,
+      "evidence_sha256": "068d40977c31eb71cc9e62ba69e6710c354e7b4fead9be7ad3d1dd2d0b5c3586"
+    },
+    "2026-03-13_Chinese_Grand_Prix/2026-03-14_Sprint": {
+      "sha256": "c8a5ad543df49c99e6a5ade7d8d96598774c160177dd639f2a5173aa3b5aa2fc",
+      "missing_radio": true,
+      "evidence_sha256": "ea913142c05ba7c0c970eb01c5ddbcc03ff9c57177f63d05a5e44c603103034f"
+    },
+    "2026-03-13_Chinese_Grand_Prix/2026-03-15_Race": {
+      "sha256": "8c2a763431f50fda338451b53801265a63966ddf200e8a2c551273fc71c0ffea",
+      "missing_radio": true,
+      "evidence_sha256": "47bcfbc1a11e0303e313a407b879b6b5cfe102120e839754581f1f7be6063cf0"
+    },
+    "2026-03-27_Japanese_Grand_Prix/2026-03-27_Practice_1": {
+      "sha256": "eb5c87808a74a80e850268b060ec7198582db6ad1e585384318c7a4b70cf1b86",
+      "missing_radio": true,
+      "evidence_sha256": "0bf759f3d9b39b91aaa9d34ea518c7d0a1ad54447f278cfa0f14a075100f3684"
+    },
+    "2026-03-27_Japanese_Grand_Prix/2026-03-27_Practice_2": {
+      "sha256": "cd8594b2db8b33b5dda2fd8aa14ef99007fc9258e2c6c308c3d89320c2277cf4",
+      "missing_radio": true,
+      "evidence_sha256": "543a75d96ef5ba2f55177278a08137337ffdc6d5da10c0dcade75bd18613e70b"
+    },
+    "2026-03-27_Japanese_Grand_Prix/2026-03-28_Practice_3": {
+      "sha256": "eeee1b84402a32e22501bc802d914437bba1f4d8e90c61f838800b295b4cace9",
+      "missing_radio": true,
+      "sectors": [
+        {
+          "code": "sector_source_gap",
+          "driver": "30",
+          "sector": 1,
+          "stats": "32.853",
+          "reported": "33.061",
+          "lap": 19,
+          "reason": "source_gap"
+        }
+      ],
+      "evidence_sha256": "8203a3c421319cebd37bf1a82824cf2cf16336c4b634aa948ee8b22cafc1024e"
+    },
+    "2026-03-27_Japanese_Grand_Prix/2026-03-28_Qualifying": {
+      "sha256": "11d01b8d8beab453778bfa0ea917537c105f71d06c9067016b5e8086e9b60772",
+      "missing_radio": true,
+      "evidence_sha256": "fd05a33b2cfe3031e6650b5cacc281bdacd3b4a38384f25587ef67d5b0644a72"
+    },
+    "2026-03-27_Japanese_Grand_Prix/2026-03-29_Race": {
+      "sha256": "58ca48a21c415c3fb97a501162bf4214b406115d41d1711d9d14f34ab8996dc0",
+      "missing_radio": true,
+      "evidence_sha256": "9feb1c248a45afc6fd5d7bd220e5828844622997868865963b22d4ff14745d37"
+    },
+    "2026-05-01_Miami_Grand_Prix/2026-05-01_Practice_1": {
+      "sha256": "362d2d33b7a4054183b176334c7ed30809313fcd027e2972018155139ead3e5b",
+      "missing_radio": true,
+      "evidence_sha256": "26a88807875ce03cbb2a2c3308fd8e988c88ea933ab4d40f3f6f9651da99ca85"
+    },
+    "2026-05-01_Miami_Grand_Prix/2026-05-01_Sprint_Qualifying": {
+      "sha256": "d391dcd9f08bc9dcf75d989be5a4a84f3c2791b7118500792d0440c1996c55c1",
+      "missing_radio": true,
+      "evidence_sha256": "d4695737adeab1711484641cb4845b395321adbd57ad1b0baa033f3e0bf55d1a"
+    },
+    "2026-05-01_Miami_Grand_Prix/2026-05-02_Qualifying": {
+      "sha256": "3c162890eef5df2f1df59e368d91cde60d56096ea46e7bd462d313cdd60e21d8",
+      "missing_radio": true,
+      "evidence_sha256": "8345708c3f81978deb1df1c090290cdcb33dade76450633ac308846039f2cfdf"
+    },
+    "2026-05-01_Miami_Grand_Prix/2026-05-02_Sprint": {
+      "sha256": "f1535f0d454ff65012462d138beee4e0516992ea12ba7963ea691cb23bbc8919",
+      "missing_radio": true,
+      "evidence_sha256": "903070cce3d879d1c9b349685e57336a3ab7e2a1abaac8828de639e81030206d"
+    },
+    "2026-05-01_Miami_Grand_Prix/2026-05-03_Race": {
+      "sha256": "2f4113b6891e00c37cbac00a333712054a0914d8ce97a8edb04ba09c247e6d04",
+      "missing_radio": true,
+      "evidence_sha256": "fa3cfe3adaaa513727c7a243a4becf1ba755fd377f03ed4a4beb8e247cf75582"
+    },
+    "2026-05-22_Canadian_Grand_Prix/2026-05-22_Practice_1": {
+      "sha256": "22623335e4561d6de4c31d5b79a511a16a74594bbcb4bc7e94362e19be0318dc",
+      "missing_radio": true,
+      "evidence_sha256": "3ee3d66b4bec17c1e194636af0931325d0559df21dbd2e500d86226770eff672"
+    },
+    "2026-05-22_Canadian_Grand_Prix/2026-05-22_Sprint_Qualifying": {
+      "sha256": "f2fd29da19ad4f5ec87eb242ad625e0c4070ea9bdd09dc240cf5a3d40ca8e4f2",
+      "missing_radio": true,
+      "evidence_sha256": "159b4661da992e2e8531aebc9564570b06548466b5aa23ad21aab075afce77df"
+    },
+    "2026-05-22_Canadian_Grand_Prix/2026-05-23_Qualifying": {
+      "sha256": "00bb98359c71e4502fd7f2e59f3c6c77b8b0203c9c42351f84750051a257b827",
+      "evidence_sha256": "b5391d37979a51a96fb0e05cf972ff604ff55a9aa6f4a80402758ef3254b9c00"
+    },
+    "2026-05-22_Canadian_Grand_Prix/2026-05-23_Sprint": {
+      "sha256": "1c4cf8cf9d509ae4d311103697ec85e6fbd4f94047d1a616df277341a71b58e1",
+      "evidence_sha256": "9e87ef71b7751a5314fd3da850eb79b32acbb0a5a9056574abc688d63ca63292"
+    },
+    "2026-05-22_Canadian_Grand_Prix/2026-05-24_Race": {
+      "sha256": "91da75513a2d747078659e36a59b099abecbac8badf745506f8526f0505dce4a",
+      "evidence_sha256": "eee0a81f414e75cb0bf84223862c70e3456333e80ef496a533d55794cb4ae0e3"
+    },
+    "2026-06-05_Monaco_Grand_Prix/2026-06-05_Practice_1": {
+      "sha256": "9b010f4cab3cddb91bd8193c936c6fcceaefdeb600bb52fb5962b22b136f4551",
+      "missing_radio": true,
+      "evidence_sha256": "62b8a410ff053177481dc8f2b6ea84ee03dee6eb95934bc3a97aea0951d50c3e"
+    },
+    "2026-06-05_Monaco_Grand_Prix/2026-06-05_Practice_2": {
+      "sha256": "89bfb437aa6a552cf624a599ad600b8151c862613ae63f2070fbc9324d7d7d6b",
+      "missing_radio": true,
+      "evidence_sha256": "20fa7a2d0ee66c27d8a51de928521cebb13aa216a50a59fc9cb566721fb788c1"
+    },
+    "2026-06-05_Monaco_Grand_Prix/2026-06-06_Practice_3": {
+      "sha256": "338dfb00f68e483e721ae0c2756adc89ee96cf1156c1a4ba75d9c23783cd5ce6",
+      "evidence_sha256": "428d8d70842decc94897d6019c57fcd9dc893a1635edd71b60a77873921af642"
+    },
+    "2026-06-05_Monaco_Grand_Prix/2026-06-06_Qualifying": {
+      "sha256": "165469cf88969a17db4cfdbb54795fea32e122139e6bb63e0b86cc05953b731e",
+      "evidence_sha256": "e8bf4660f8b63a15dcb3a1fe4f6d1fe08ce61f66fb41cf7f0472c94967de5294"
+    },
+    "2026-06-05_Monaco_Grand_Prix/2026-06-07_Race": {
+      "sha256": "469cd4682b2bde22a25fa88a2417b2c57d109fae99a9e2f7e095cedce3dcd16d",
+      "evidence_sha256": "a30e68b0c21f50755c86f098fb1de79306761e3e6780d1da5d39806894b5e51e"
+    },
+    "2026-06-12_Barcelona_Grand_Prix/2026-06-12_Practice_1": {
+      "sha256": "d8ae4d6bc131d946bcb457b8d6369c79f729eada954f1a0a0073851d5c11a11b",
+      "evidence_sha256": "2116f76ba097852d80b26740d5ea43a1c27baa7f9f41674d7c3c40ffb53532e3"
+    },
+    "2026-06-12_Barcelona_Grand_Prix/2026-06-12_Practice_2": {
+      "sha256": "71c1c98d53c67dfb4465732524ce15486b211c20e09bac648e3edd5201033f18",
+      "evidence_sha256": "2c264b5a9e185cd8afed21ec68c5a6c5eaa299fa7701c8386805bb476d0c2984"
+    },
+    "2026-06-12_Barcelona_Grand_Prix/2026-06-13_Practice_3": {
+      "sha256": "ba9743c8e48758c739e84cc809a878715edc55b394f72f8f528f388f0bea7d16",
+      "evidence_sha256": "9507794b07121a3de09e1a8d274b409c2770bf0adb2e68eb12c6cb8302ab136e"
+    },
+    "2026-06-12_Barcelona_Grand_Prix/2026-06-13_Qualifying": {
+      "sha256": "acc20a932b436ce169c18bd9404081b91dbe468165b645f7ba4d24f7026400b6",
+      "evidence_sha256": "c05fe376444b8f63301f41a403caaf1d7c40894970a04a9849a2c7320daa49e0"
+    },
+    "2026-06-12_Barcelona_Grand_Prix/2026-06-14_Race": {
+      "sha256": "91eeb99aeda5d58dccbb48bd1dacfca60e45282c69d958d1b7c918f0caf65b49",
+      "evidence_sha256": "0a8d44f00966c23d839cea425a0907e393ac1d0672cdb30e1a789074c515eb91"
+    },
+    "2026-06-26_Austrian_Grand_Prix/2026-06-26_Practice_1": {
+      "sha256": "1defbb88ebcfa059c8ce403e9201c57d03894b0e15048dee6ed141feb9d027ee",
+      "evidence_sha256": "eb52b5d138cde762eea8f001221966acd50fec9cd71ab1124ce9684deb2cdf55"
+    },
+    "2026-06-26_Austrian_Grand_Prix/2026-06-26_Practice_2": {
+      "sha256": "0cd3792ea603fefad68d166e58fb1936fd18dc2fd6d5de36c89c6a88b371da8d",
+      "missing_radio": true,
+      "evidence_sha256": "77ccaff7a6aea1da5dd6c2c65d90d0d49772dd6f8a69d26041764229f7b68543"
+    },
+    "2026-06-26_Austrian_Grand_Prix/2026-06-27_Practice_3": {
+      "sha256": "0e2b3dbe44db93ba46016107db5d454a86e5e84555f07e094d6e450c688f6241",
+      "evidence_sha256": "3eb309c71a0cadd887b5f25c2992bdddcc981d366efc83bc57386d3f7af7b9cf"
+    },
+    "2026-06-26_Austrian_Grand_Prix/2026-06-27_Qualifying": {
+      "sha256": "d40e920caed5c48c2dfdab2f175638682cddece901e895e91ee3fc01462d5895",
+      "evidence_sha256": "7f22a7ea8d4530d277d7b04c20c6ac22070cc7031105cb746b66f5b90c2ef0cb"
+    },
+    "2026-06-26_Austrian_Grand_Prix/2026-06-28_Race": {
+      "sha256": "f6843b4628aa8d977a3e1536d1dda672063b6d52a5102d6517b346b0567e0c55",
+      "evidence_sha256": "67f1f8dc6e72143f9c71ad082e32fabece3807a69b7f375ecaa17ce3783e1e42"
+    },
+    "2026-07-03_British_Grand_Prix/2026-07-03_Practice_1": {
+      "sha256": "5b41df46c5f051d2e3eed1dcce599f329d55a5e2030a93eae454220f2f448269",
+      "evidence_sha256": "1ea4e06114f6332239edce995d821512a026d50fdefbfcd8d7c37193e0da82f4"
+    },
+    "2026-07-03_British_Grand_Prix/2026-07-03_Sprint_Qualifying": {
+      "sha256": "540d85d76fb73419d20f97207744a1de8478b76db6a03aebb009b70a17cad47e",
+      "evidence_sha256": "637344d7f25ef34ee2382ef3803abce39d19cf014fb98cb15362e063a3cb020d"
+    },
+    "2026-07-03_British_Grand_Prix/2026-07-04_Qualifying": {
+      "sha256": "be79e375d4d894b5762da2015b025e080effd695fafeff50c923d5b2408901a3",
+      "evidence_sha256": "9fc0b7ca359c07bb71363b6c4f64e5f81823fa55c4afc2ccecc9d2107eeeb23d"
+    },
+    "2026-07-03_British_Grand_Prix/2026-07-04_Sprint": {
+      "sha256": "1d96c7acd6130f1e4fbeeda89b9ef62c96e5061b2a07a1df12a9dfa65e0b92f6",
+      "evidence_sha256": "4f55c75af1377897e5e0d1dd5473bb277731f2781a7debba80be4263bb2cec87"
+    },
+    "2026-07-03_British_Grand_Prix/2026-07-05_Race": {
+      "sha256": "668004f81074d4ae099c10e85b2d849aa192f298a2477ca59f530099371fea9f",
+      "evidence_sha256": "517c8baff17fe43cd1bccab7d4e4efcb556b6ecd2c5974998a3918c234a4a23d"
+    },
+    "2026-07-17_Belgian_Grand_Prix/2026-07-17_Practice_1": {
+      "sha256": "4c6fab06c813c33a6b1d9e0092fb5f46ab249076933d6a100d8abc7079d63aa6",
+      "evidence_sha256": "9ee8446145f71c63915947680c7e22a83c5ac0aaaa2fc37c7ed60b4d1aee0f70"
+    },
+    "2026-07-17_Belgian_Grand_Prix/2026-07-17_Practice_2": {
+      "sha256": "5fa46d7d1069306b78b53e08e8b00b84e858511ed1f641467efa1395fc641d36",
+      "evidence_sha256": "1f9562b8b276ef34304c533bf9ce374bea3161efca79276cb07e5a7b5063a5c1"
+    },
+    "2026-07-17_Belgian_Grand_Prix/2026-07-18_Practice_3": {
+      "sha256": "7c47e6740887eba0d0697efa99c8a2583d46c7d0ffb4b4fc357f83d67932f3d7",
+      "evidence_sha256": "bba51d95fd10af6604bd2fdd4b0ed8e155d4802f8c799ce18c9ac13745640600"
+    },
+    "2026-07-17_Belgian_Grand_Prix/2026-07-18_Qualifying": {
+      "sha256": "723a222c5f7258edf0f0e19287ebe03c18d5b45149a32f421f65d9bf3bf64001",
+      "evidence_sha256": "cc22a4e5ff3c6e1b3a762636acbc732dcb77e833b8386c088dbb9196740f4054"
+    },
+    "2026-07-17_Belgian_Grand_Prix/2026-07-19_Race": {
+      "sha256": "9a476c1284012bd857c135e50b9f6e0eb6548909b00d145fbbf2648e9b290562",
+      "evidence_sha256": "ab775ac8c945c9e2525935f7d5fb9928a6ca2cdc1691b8a62b2f8907dbc4ccf9"
+    },
+    "2026-07-24_Hungarian_Grand_Prix/2026-07-24_Practice_1": {
+      "sha256": "1ed608b853c126cf4c13b93d7871efa7c7fcba77e10a5e21ac4e0fa40ccbaa25",
+      "evidence_sha256": "193f7aa1a7bc909cd4e01402d9ae686cada0c670709e50f68f47ec767b82077f"
+    },
+    "2026-07-24_Hungarian_Grand_Prix/2026-07-24_Practice_2": {
+      "sha256": "3b7b45a5b980aab3bd095f3366298045b4cf9c80c73324a220bfc28cd0fca8b1",
+      "evidence_sha256": "837fca27ce103e40b91bc849a35933cf6544035084b2d6d0effd7709a7c89e0f"
+    },
+    "2026-07-24_Hungarian_Grand_Prix/2026-07-25_Practice_3": {
+      "sha256": "09e0f8e1a74de4aa04c8e61f6e537ad989fc91ad82b65b77ffbdffb45166bdb4",
+      "evidence_sha256": "e9d9edd9cec42cc798f3282a0b74d14381ab12cab9054a3a6e43ceee851c3347"
+    },
+    "2026-07-24_Hungarian_Grand_Prix/2026-07-25_Qualifying": {
+      "sha256": "d8e64bbf0bc58c907d860ff7274ded8f1aa94e432418cbbabe0f8b78196f7aee",
+      "evidence_sha256": "506bfbbe3a36cc6626c8d92d843915ae8e14d9336ae2ed0e9d7722671ae26b2b"
+    },
+    "2026-07-24_Hungarian_Grand_Prix/2026-07-26_Race": {
+      "sha256": "3fdda2812e868be954f2dd666774b6dc895569c4c5e27b163996c2551b78667e",
+      "evidence_sha256": "8290496cf427671e1280fe48ba21dd50133b0af8bacc78993343957b51c6587b"
+    },
+    "2026-08-21_Dutch_Grand_Prix/2026-08-21_Practice_1": {
+      "sha256": "3a169f656251ba4e82e56e5cb86a1f567446f4b562d518122d30a0ef40e6c482",
+      "evidence_sha256": "ced72beab47c058c34e56d06188b57fe59d76be34da8e781bff50feade5fe559"
+    },
+    "2026-08-21_Dutch_Grand_Prix/2026-08-21_Sprint_Qualifying": {
+      "sha256": "4beb77058fc59c34c4e214d39a90bc4be61e696aeceb0f3397662ab0d5eff640",
+      "evidence_sha256": "c79f75c3292673373e13a90bc24c773d93d2cea9df60058c79980c76f7e658d5"
+    },
+    "2026-08-21_Dutch_Grand_Prix/2026-08-22_Qualifying": {
+      "sha256": "ac4e93ffe99fcc3599f1c727bd75c4b4bab0efdc89e6dcd290c2dac0f7a09303",
+      "evidence_sha256": "6c113c6116f95f111776b640f9468005df8dd1e6f9363e509f9b3ea3823774d7"
+    },
+    "2026-08-21_Dutch_Grand_Prix/2026-08-22_Sprint": {
+      "sha256": "cafd7879c821d0ee0a5bfaa211c2f9835787a9fa09eee05dfa58e5ee6a721750",
+      "evidence_sha256": "e9332e5cb979b5c74e1297e964c3860b988cd155007930c70cf9548da7545caf"
+    },
+    "2026-08-21_Dutch_Grand_Prix/2026-08-23_Race": {
+      "sha256": "9c01c0e8a4b2d0faa6669de1c779e27bb1c80a4cb8fa51e479df70401973ee40",
+      "evidence_sha256": "3ac336df9510895d6eb2147977d30d312b789ead3b5c8f697e2fe3d9f2728134"
+    },
+    "2026-09-04_Italian_Grand_Prix/2026-09-04_Practice_1": {
+      "sha256": "25e389c22a9f5c598c582e3743f7a84a311e0d82cdfebf3bc9ff2dc88d25e94b",
+      "evidence_sha256": "b3e87dc7e924b27959b68605f2851f04c9d27698cbd83d457dd590beba4de177"
+    },
+    "2026-09-04_Italian_Grand_Prix/2026-09-04_Practice_2": {
+      "sha256": "bc608b86940530a671cb7a22da691a433e01b76df1824c56ad978b07a4375e1d",
+      "evidence_sha256": "0f0f81b5d008df15f3028512b8b4c21a89e0d3a50305085ccc10d92b64a87fea"
+    },
+    "2026-09-04_Italian_Grand_Prix/2026-09-05_Practice_3": {
+      "sha256": "ec112c71ba836a099ad55d2c79eebcad0e5a9469928f892d932f6d384582c6c6",
+      "evidence_sha256": "909f6f5b885ab2e3a3c31fdc4458b00e0933277cfe87d818210c50edafcb68ac"
+    },
+    "2026-09-04_Italian_Grand_Prix/2026-09-05_Qualifying": {
+      "sha256": "7e98be4928fc6cbd68dbda9990ba330138cf0ef37913cde941b358e91ff9214c",
+      "evidence_sha256": "36af43e16a4f23d25032a89ce1a95dbc05c1a28d10acc60f22cfcf3518b860c3"
+    },
+    "2026-09-04_Italian_Grand_Prix/2026-09-06_Race": {
+      "sha256": "694d106e4383085430a765131743d53ed15e054f0050acea3476ce7615859d99",
+      "evidence_sha256": "d3106899c4dc8c82c61795c812fa429eb40958574807759e7af2d3435cf3bf1b"
+    },
+    "2026-09-11_Spanish_Grand_Prix/2026-09-11_Practice_1": {
+      "sha256": "68f35a87d4d61038344811193358a8509bf0201679817295bc39920faf6c927f",
+      "evidence_sha256": "e6ade70dd555cf9de84d031d40e2c0b2408fd95adbf32e5a8604e0a8e00aa6f2"
+    },
+    "2026-09-11_Spanish_Grand_Prix/2026-09-11_Practice_2": {
+      "sha256": "76add26d645810d28fd370036dd91566b037cec76dc05a7d0b414b006cfb9878",
+      "evidence_sha256": "54ddb4e83edf0bd3b093022a3f5bfca151fbc2bea9800e14cba6c132ec3d6d5e"
+    },
+    "2026-09-11_Spanish_Grand_Prix/2026-09-12_Practice_3": {
+      "sha256": "ed04acf566eb7304f8f2fb666e1bdb78ce0e7f96ed6466b20003ecb23e23d9ba",
+      "evidence_sha256": "777559c16c480de566a828d8cd5c94b974156361fe2ad0281732ee2c62ac3724"
+    },
+    "2026-09-11_Spanish_Grand_Prix/2026-09-12_Qualifying": {
+      "sha256": "2dc071420daf0b308588343d4cff751db6cff860f34dd4bbb731499aa12ed6ac",
+      "evidence_sha256": "a62956e1f52e9109572e920cde99d852890cf7b35c4a3c5f4fae16a7184a8855"
+    },
+    "2026-09-11_Spanish_Grand_Prix/2026-09-13_Race": {
+      "sha256": "76d5535ce331a6c692c99cd7689f27978042a709334282b09e8499d57a17fab1",
+      "evidence_sha256": "10cbc45deb96bf677370fb580514d04a1cc979a44223cbf89ac0cba0c03405af"
+    },
+    "2026-09-24_Azerbaijan_Grand_Prix/2026-09-24_Practice_1": {
+      "sha256": "403b888d933be55f026136ae90836a67f83292cfd4fe495e973bec421a371112",
+      "evidence_sha256": "eafa5c7808f6605a62e8beff6e1ff62ff7037555e9a1a08d676510189ef36c78"
+    },
+    "2026-09-24_Azerbaijan_Grand_Prix/2026-09-24_Practice_2": {
+      "sha256": "d968cb81c63a4cc04377b79d2d8cf2d221f49bd2973d00250eee8facab1b447b",
+      "evidence_sha256": "a8c0de5110ba5937c107a90cd606b3e98480263a88d426d987cc381dd2612f88"
+    },
+    "2026-09-24_Azerbaijan_Grand_Prix/2026-09-25_Practice_3": {
+      "sha256": "189de5a68d136c81ad674b59435779272c8d932cf3f580f665854b1b86cbf049",
+      "evidence_sha256": "79f61d62eb1b3edfe9a72b8d83c2c55aa3ef1ae028b21cf59b2ae0da48771f28"
+    },
+    "2026-09-24_Azerbaijan_Grand_Prix/2026-09-25_Qualifying": {
+      "sha256": "e40f5cc517d338a556e9bc98c38764cb98c1720c526d52f537118f12ce1bcd60",
+      "evidence_sha256": "bf150746e417716e2aebc86bdd450ecdeb5249cbb039efdc0829f4e2812d0bdf"
+    },
+    "2026-09-24_Azerbaijan_Grand_Prix/2026-09-26_Race": {
+      "sha256": "7a4fb43c8444066dee249d48714b8b95986b7cc06b3afb514065f2ee6d339915",
+      "evidence_sha256": "a05c15434ca37c4bb0fd7df60416c87ffe5d2ea850e1b1a9b2b528a98962457f"
+    },
+    "2026-10-02_Bahrain_Grand_Prix/2026-10-02_Practice_1": {
+      "sha256": "cc86681b98b8abf9536d29ca19b48242ffcaf4c693de7e338c456d5a0e778e66",
+      "evidence_sha256": "62be13704052ae5c50f1194bb8fb17a4ea970f91e6278d998af0354db16dbbd6"
+    },
+    "2026-10-02_Bahrain_Grand_Prix/2026-10-02_Practice_2": {
+      "sha256": "146ed4b7d463b8fe368a28d71e01aa4aac8eb46f30cc9a19083395da73a229f5",
+      "evidence_sha256": "85bfbab65341a3754081658e4fc8c92b4ebd4a755a321efee8576a1a7a7a6376"
+    },
+    "2026-10-02_Bahrain_Grand_Prix/2026-10-03_Practice_3": {
+      "sha256": "efc2ba642587eb6c68d6e361bcf8693208c48f014e7f1e5f78e8ccf3537b907f",
+      "evidence_sha256": "cdf7189b6789ce1c541302915def6bcca5cbe917997b254de9dc5589f7710c87"
+    },
+    "2026-10-02_Bahrain_Grand_Prix/2026-10-03_Qualifying": {
+      "sha256": "6ab5ee64935065589fb2358a9d3ba296962d85612747796e220144b17ff38635",
+      "evidence_sha256": "5674da6f269c936dd75fd15e622a63b1e6069e618df89a01679fac537f9f6a11"
+    },
+    "2026-10-02_Bahrain_Grand_Prix/2026-10-04_Race": {
+      "sha256": "2440a647132884800247d673622e7e8811c3b62e511d1ddb8dd3692c3f498d7d",
+      "evidence_sha256": "457f14aabeb9df7ebd61cd7110409a83aca6e612cbe98be98fb64a26597c3163"
+    },
+    "2026-10-09_Singapore_Grand_Prix/2026-10-09_Practice_1": {
+      "sha256": "3a28cefe82a783d60cd055248e8814d5c97387e1bc1e7a8e70acab2398da7311",
+      "evidence_sha256": "7ab388605f27231961c97c11c329094adaad3d57661132e95a36d42918e6a217"
+    },
+    "2026-10-09_Singapore_Grand_Prix/2026-10-09_Sprint_Qualifying": {
+      "sha256": "866108618afb6f5f87633688caefcb7c94ac3069abc5af2fe13d9452578315f6",
+      "sectors": [
+        {
+          "code": "ideal_slower_than_segment_best",
+          "driver": "5",
+          "part": 1,
+          "best": "1:34.690",
+          "sectors": [
+            27.997,
+            39.989,
+            26.989
+          ]
+        },
+        {
+          "code": "ideal_slower_than_segment_best",
+          "driver": "27",
+          "part": 1,
+          "best": "1:34.128",
+          "sectors": [
+            28.015,
+            39.689,
+            26.524
+          ]
+        },
+        {
+          "code": "ideal_slower_than_segment_best",
+          "driver": "11",
+          "part": 1,
+          "best": "1:36.760",
+          "sectors": [
+            28.744,
+            40.754,
+            27.53
+          ]
+        }
+      ],
+      "evidence_sha256": "39a6c7c86f97fd4456bb21a74b127ef98285daba04ad0d7d6d4027ba3665d58d"
+    },
+    "2026-10-09_Singapore_Grand_Prix/2026-10-10_Qualifying": {
+      "sha256": "07f6d3c237f7c68029b902d62eafc7c81134516a4dbe931d3577e25f21f0692e",
+      "evidence_sha256": "8c73d6e0bed989f0527b6b42042da7ca324e6436011d0367cbb7f96ae7f2cc4e"
+    },
+    "2026-10-09_Singapore_Grand_Prix/2026-10-10_Sprint": {
+      "sha256": "c2198f56e8b80195e3d7619ea25d74c2bb05b3f34e766af180a0c1d28d4d0bd1",
+      "evidence_sha256": "94d11f54d119bcbcfd2ce2b111fffd8402ff6ae0ab5edab053f91e1383a40608"
+    },
+    "2026-10-09_Singapore_Grand_Prix/2026-10-11_Race": {
+      "sha256": "6d4a59701438796d64048872a9efdc823134c6cafb4b2289f763349f16b0dd99",
+      "evidence_sha256": "04c5f242c5c1ba0fd01cf51e33313a64c8bccc1aa5c17e2305c41b28cc9e5e09"
+    },
+    "2026-10-23_United_States_Grand_Prix/2026-10-23_Practice_1": {
+      "sha256": "fae28d13e15e1ed554744830033340848c3105306e5f5aceaa8616b15f2e4014",
+      "evidence_sha256": "48e1f8578a7e93199331776b50cd5278027c7a99a6cd72d955a50dd3de65c348"
+    },
+    "2026-10-23_United_States_Grand_Prix/2026-10-23_Practice_2": {
+      "sha256": "1087a9f8486ff60afb7f2f1a744994f75a25a6143f54d86af703cfb93eca79fd",
+      "evidence_sha256": "27da4bb37388c9b33ecf40981766187409c6157626441982d5749c3894508c92"
+    },
+    "2026-10-23_United_States_Grand_Prix/2026-10-24_Practice_3": {
+      "sha256": "f526ed7013623203b5e064d7bc59b02471649ef863322fba351db9003be9b442",
+      "evidence_sha256": "9dd711a95fd9f6f3248bb6650d7fb33af889a80ef4983aee2977b91c09e088c8"
+    },
+    "2026-10-23_United_States_Grand_Prix/2026-10-24_Qualifying": {
+      "sha256": "729b92f1dc565c15d80663a4185d938dbeaf7fa9e198c166d3b03a5a92e19325",
+      "evidence_sha256": "2aad8690031982a3bcc6165746d9a434e49cf2903a6bfbd0be94ccc2e5fe1793"
+    },
+    "2026-10-23_United_States_Grand_Prix/2026-10-25_Race": {
+      "sha256": "1eb8cd99f05e8a0098523ca8e268bfb7e9d3b18b8b246baaf1d8e6411c0a93a0",
+      "evidence_sha256": "41335acba64d132b051c85a5fd392fccf68bfff5cdb376872e8faa6b9fed1adc"
+    },
+    "2026-10-30_Mexico_City_Grand_Prix/2026-10-30_Practice_1": {
+      "sha256": "2a767d836816caa0ed9b0c0f760dcc73bc729d094d51675986a0ae3143037f9e",
+      "evidence_sha256": "feb9bc68d7fedbe55c3098ca73ca320e089e234287aef8dd88f15bb0fab947bc"
+    },
+    "2026-10-30_Mexico_City_Grand_Prix/2026-10-30_Practice_2": {
+      "sha256": "de5822b1291e38395a27a2c288ab4cb45cf58e2e08b924043d0d7bec966771d1",
+      "evidence_sha256": "49883d75e06d8421afa5d698f8f8c8f0d61fee265b90ccfb186a4e24f7535c83"
+    },
+    "2026-10-30_Mexico_City_Grand_Prix/2026-10-31_Practice_3": {
+      "sha256": "171cdc2f2af610b1b7e11cebd433a454fb4b538f2af7ea81370a9390398cd156",
+      "sectors": [
+        {
+          "code": "sector_source_gap",
+          "driver": "5",
+          "sector": 3,
+          "stats": "23.127",
+          "reported": null,
+          "lap": null,
+          "reason": "source_gap"
+        }
+      ],
+      "evidence_sha256": "46e758426674a8cefdcf56a8c7c3e9875f42423e77265d1b29529e787e30203c"
+    },
+    "2026-10-30_Mexico_City_Grand_Prix/2026-10-31_Qualifying": {
+      "sha256": "d511478311da76d07d8c5e4de4e0b874dc3b3f47a836972f9d703e4541d4add0",
+      "evidence_sha256": "382fed1a06703de50a54db2b3ea403018ab3ca06364bd5724232425efcfb7e94"
+    },
+    "2026-10-30_Mexico_City_Grand_Prix/2026-11-01_Race": {
+      "sha256": "e3fdd5982684a2dc17dab5689e9db28fc5914c6232f4b7d641249a17dcd8ce59",
+      "evidence_sha256": "5c2459f384e30624a3ad13b07613619bfaa7cc1b30700eafbcb435be2e611d10"
+    },
+    "2026-11-06_S_o_Paulo_Grand_Prix/2026-11-06_Practice_1": {
+      "sha256": "56d7f58f44600dfd861d79952a584d2595df5870e6827e3c54d6623e4e9b2fb9",
+      "evidence_sha256": "02d68b9792846e53d645185656451f149d575fb6b22c0cb46950a04ba1e2c7af"
+    },
+    "2026-11-06_S_o_Paulo_Grand_Prix/2026-11-06_Practice_2": {
+      "sha256": "914c1c1fffa3206cc564c1c082a09cfad5581f0b9ba014accc11ece2532e1e5a",
+      "evidence_sha256": "bb3a4a192cb449ce9b17a84702ab4fcab8436140890a231d95f71bdb598b0efa"
+    },
+    "2026-11-06_S_o_Paulo_Grand_Prix/2026-11-07_Practice_3": {
+      "sha256": "f5cb94a030ddbc07146280137fa5e1ac2cb7006cb8210aa7cf0d38e66affb0a4",
+      "evidence_sha256": "e330edb05db949d4a07ae8a714689d414a7bf153bbfd9af42d5b11e90daef771"
+    },
+    "2026-11-06_S_o_Paulo_Grand_Prix/2026-11-07_Qualifying": {
+      "sha256": "518d97bb262f9cc8fc92d1f7f7d45e24c41a6c406b655e694ba67050fcf4de75",
+      "evidence_sha256": "467e6409f1da2a897bc8d73f090556d15c8863f67357f53f09caff69a65c87df"
+    },
+    "2026-11-06_S_o_Paulo_Grand_Prix/2026-11-08_Race": {
+      "sha256": "d12549a7f7c392ce142d1cf9a78312538e099bf40e245b932983254611fb073a",
+      "evidence_sha256": "1f15fe8e2c164d11a06f60a0867ec5eaf3fc1411e28db4348f74f9b8291366f3"
+    },
+    "2026-11-19_Las_Vegas_Grand_Prix/2026-11-19_Practice_1": {
+      "sha256": "96f4ad2e3246353f621e34f0949113f41d2b77412f9dcf57b9350b3a9adfd749",
+      "evidence_sha256": "f8938136ffcefcb72929a2d389084f044d639c362957f881f24c02c8afe5ff06"
+    },
+    "2026-11-19_Las_Vegas_Grand_Prix/2026-11-19_Practice_2": {
+      "sha256": "056b4c21adae9a7b9574aed53237fb0e79d933c8bd5d0565bd485eef7ca74ad9",
+      "evidence_sha256": "75bfcb2a6df075c4fc6563452753493e8ed534d482c6f19c08c1b8d4056ebf9e"
+    },
+    "2026-11-19_Las_Vegas_Grand_Prix/2026-11-20_Practice_3": {
+      "sha256": "9f8e9195d2e36e71a2806e25b3c3d30c801863b4417b85d4e68560373c5d3ad1",
+      "evidence_sha256": "b8f225e1b642a78e4e4640c998b415ceea8c79f584e86903719da134a204d2fb"
+    },
+    "2026-11-19_Las_Vegas_Grand_Prix/2026-11-20_Qualifying": {
+      "sha256": "86c742e5f09ed50d30bf817761ccfbf43d5628eccd99f2b5d6fbf6b837ea5caf",
+      "evidence_sha256": "d4b64fadf3aec3a8960f5305a0fa1d4418a5796c2cb0c89d58212c11d55d17a6"
+    },
+    "2026-11-19_Las_Vegas_Grand_Prix/2026-11-21_Race": {
+      "sha256": "89405dc7a66f82091ff027c9cdf484721eaad8b7de7224657156b20a69cb0d59",
+      "evidence_sha256": "f580a02fc41b5f216fabfb953d1add68f0bd68660dd462ae479c5ed7f736bdfa"
+    },
+    "2026-11-27_Qatar_Grand_Prix/2026-11-27_Practice_1": {
+      "sha256": "da74b7e405bb912e78d5bfb545d61a105c8f48623158833ee3040f9d89144fcd",
+      "evidence_sha256": "bf6e2ceb23dca9e90a2f6f7aa857d36fa03e0577163a0a42c4fb124df0bcd271"
+    },
+    "2026-11-27_Qatar_Grand_Prix/2026-11-27_Practice_2": {
+      "sha256": "dca8f63aaa21f34f63b9eb7bc4d28d0ca62c82a81e97622656197dafeb1c2ee9",
+      "evidence_sha256": "c20ad35503354c54c8123a9b1e9a55f8823d5acfc389ae5b2ccb7527f754cafe"
+    },
+    "2026-11-27_Qatar_Grand_Prix/2026-11-28_Practice_3": {
+      "sha256": "18ec07a23a3601473eadbb9e329b6c2cbbc61fed5b2ec58abc3e6dbf66a00e47",
+      "evidence_sha256": "1251c4e989395edb6bb157f694bbd06322158689db70110a9a8974bc3d9c537e"
+    },
+    "2026-11-27_Qatar_Grand_Prix/2026-11-28_Qualifying": {
+      "sha256": "837d98c558985edd0ff4a1249bce832c02426f41da2aa01684c4a2eeca20d6eb",
+      "evidence_sha256": "d960014ca9c35cb5d8981b1afc655578fb046b3406f9a0c252be4e4175d9a372"
+    },
+    "2026-11-27_Qatar_Grand_Prix/2026-11-29_Race": {
+      "sha256": "20eaf415d0a9d883cd9ccba5a01ccc5169a793dcad95a68b63ef99dc48852e0d",
+      "evidence_sha256": "0f4c25ad6c0c38d1cd57fdec760903c72deb51cb86d1900c80aeaa48f38fd1f8"
+    },
+    "2026-12-04_Abu_Dhabi_Grand_Prix/2026-12-04_Practice_1": {
+      "sha256": "c92f8f4233950389b7bc8f855b0ff819fb48b5e3007b19ff5056a3a68dff0135",
+      "evidence_sha256": "9fb8f8ccbe7e206fbb8efabf61f47fe3b8b454f5eb234e826f322960b4baa267"
+    },
+    "2026-12-04_Abu_Dhabi_Grand_Prix/2026-12-04_Practice_2": {
+      "sha256": "168e605325c4a8795804fffdf34aaca2f656f7fa76af29e84246a9c43c6171bd",
+      "evidence_sha256": "464700b7e6eda68a9d229954877fce0e8fa6f42c4e136e870136d7a4c7c2bc8d"
+    },
+    "2026-12-04_Abu_Dhabi_Grand_Prix/2026-12-05_Practice_3": {
+      "sha256": "906cd7f6396c237105b1abef2213577fb45c331be7695dbbf7df3fdd164a7a61",
+      "evidence_sha256": "d12949ba95d4d475d40c2bac009b1cda3485c3cd251d95c2888fc60b7d704c1b"
+    },
+    "2026-12-04_Abu_Dhabi_Grand_Prix/2026-12-05_Qualifying": {
+      "sha256": "b97bb6c07f5db17c0b8d2410436bcee7b01c52a72e2b29d6f781d92490f2897a",
+      "evidence_sha256": "00ac2de7b8ca88cd6a2ff9a591096d004bdb24e30e8932bf4296babca628c6c0"
+    },
+    "2026-12-04_Abu_Dhabi_Grand_Prix/2026-12-06_Race": {
+      "sha256": "22c1311be295f475e20996eb941f2f3393547489fae2c82a8300cf9c9c638bd5",
+      "evidence_sha256": "c543204958932e0d292180dc3cc62a91a02f0b2c39bb0974c3f3dea7c53504e5"
+    }
+  }
+}

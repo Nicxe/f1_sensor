@@ -11,6 +11,7 @@ _SHARED = (
     "coverage",
     "recordings_sha256",
     "runner_sha256",
+    "test_profile_sha256",
     "event_plan",
     "track_limits",
     "python",
@@ -33,7 +34,9 @@ def load_previous(folder):
     def read(name):
         return json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
 
-    if (folder / "incomplete.json").exists():
+    if (folder / "incomplete.json").exists() or (
+        (folder / "run.json").is_file() and read("run").get("result") == "incomplete"
+    ):
         raise ValueError("Previous run was incomplete")
     meta = read("inputs")
     if not meta.get("recordings_sha256") or not meta.get("runner_sha256"):
@@ -134,6 +137,9 @@ def history(previous, meta, candidate, probes):
     coverage_changes = []
     for group, left in before.items():
         right = after[group]
+        for field in ("sector_evidence", "unproven_sha256"):
+            if _different(left.get(field), right.get(field)):
+                coverage_changes.append({"check": group, "field": field})
         for field in ("counts", "comparable_values"):
             if left.get(field) != right.get(field):
                 coverage_changes.append({"check": group, "field": field})

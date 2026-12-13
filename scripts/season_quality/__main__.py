@@ -4,7 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from scripts.season_audit.archive import sessions
+
 from . import restart, timing
+from .assessment import run_deep
 
 
 def main():
@@ -28,8 +31,10 @@ def main():
     repeated = timing.run(
         args.streams, audit["checks"]["replay"], args.races, args.repeats
     )
+    labels = [p.relative_to(args.streams).as_posix() for p in sessions(args.streams)]
+    deep = run_deep(args.streams, labels)
     args.output.write_text(
-        json.dumps({"restart": restored, "timing": repeated}, allow_nan=False),
+        json.dumps({"restart": restored, "timing": repeated, **deep}, allow_nan=False),
         encoding="utf-8",
     )
 

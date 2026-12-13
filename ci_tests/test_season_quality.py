@@ -9,6 +9,7 @@ import unittest
 from ci_tests.test_season_comparison import OTHER, RACE, SeasonFixture
 from scripts.compare_seasons import write_comparison
 from scripts.season_comparison import compare
+from scripts.season_quality.assessment import evidence_digest
 from scripts.season_quality.history import history, load_previous
 
 
@@ -69,6 +70,221 @@ class QualityTests(SeasonFixture, unittest.TestCase):
             (self.folder / f"{name}.json").write_text(json.dumps(value))
         return load_previous(self.folder)
 
+    def extended(self):
+        labels = self.meta["sessions"]
+        self.meta["session_sha256"] = dict.fromkeys(labels, "a" * 64)
+        self.meta["reviewed_sources"] = {s: {"sha256": "a" * 64} for s in labels}
+        for name, row in {
+            "radio": {
+                "sessions": 1,
+                "captures": 1,
+                "visible_expected": 1,
+                "media_source_checks": 1,
+                "normalized": 1,
+                "matched": 1,
+                "sensor_matches": 1,
+                "card_matches": 1,
+                "missing_streams": 0,
+                "empty_sessions": 0,
+                "handovers": 0,
+                "session_info_changes": 0,
+                "restores": 0,
+                "media_checks": 0,
+                "empty_checks": 2,
+            },
+            "sector_laps": {
+                "checked_splits": 2,
+                "source_splits": 2,
+                "sensor_checks": 2,
+                "checkpoint_checks": 1,
+                "unproven": 0,
+                "mismatches": 0,
+            },
+        }.items():
+            self.probes[name] = {
+                "counts": {
+                    **{k: len(labels) * n for k, n in row.items()},
+                    "sessions": len(labels),
+                },
+                "per_session": {s: dict(row) for s in labels},
+                "findings": [],
+            }
+
+        self.probes["sector_laps"]["unproven_sha256"] = dict.fromkeys(labels, "e" * 64)
+
+    def test_same_count_changed_sector_evidence_cannot_pass(self):
+        self.extended()
+        evidence = [
+            {
+                "session": OTHER,
+                "sectors": [
+                    {"reported": "30.800", "reason": "deleted_time", "finding": None}
+                ],
+            }
+        ]
+        self.new["checks"]["tyres"]["sector_evidence"] = evidence
+        self.write()
+        previous = load_previous(self.folder)
+        evidence[0]["sectors"][0]["reported"] = "30.810"
+        self.assertEqual(self.write(previous), 1)
+        report = json.loads((self.folder / "quality.json").read_text())
+        self.assertEqual(report["assessment"]["status"], "review")
+        self.assertEqual(
+            report["history"]["coverage_changes"],
+            [{"check": "tyres", "field": "sector_evidence"}],
+        )
+
+    def test_incomplete_outer_run_is_not_usable_as_reference(self):
+        self.extended()
+        self.write()
+        (self.folder / "run.json").write_text(json.dumps({"result": "incomplete"}))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            load_previous(self.folder)
+
+    def test_equal_totals_different_unproven_row_or_coverage_is_not_approved(self):
+        self.extended()
+        laps = self.probes["sector_laps"]
+        row = laps["per_session"][RACE]
+        for data in (row, laps["counts"]):
+            data["unproven"] += 1
+            data["source_splits"] += 1
+        review = self.meta["reviewed_sources"][RACE]
+        review["evidence_sha256"] = evidence_digest(
+            RACE, self.new["checks"] | self.probes
+        )
+
+        def result():
+            self.write()
+            return json.loads((self.folder / "quality.json").read_text())["assessment"][
+                "status"
+            ]
+
+        self.assertEqual(result(), "pass_with_known_limits")
+        laps["unproven_sha256"][RACE] = "a" * 64
+        self.assertEqual(result(), "review")
+        laps["unproven_sha256"][RACE] = "e" * 64
+        for data in (row, laps["counts"]):
+            data["checkpoint_checks"] -= 1
+        self.assertEqual(result(), "review")
+
+    def test_contradictory_radio_counters_cannot_pass(self):
+        self.extended()
+        radio = self.probes["radio"]
+        for key in (
+            "captures",
+            "normalized",
+            "matched",
+            "sensor_matches",
+            "card_matches",
+        ):
+            radio["per_session"][OTHER][key] = 0
+            radio["counts"][key] -= 1
+        with self.assertRaisesRegex(ValueError, "radio"):
+            self.write()
+
+    def test_exact_content_is_checked_even_if_all_totals_match(self):
+        self.extended()
+        self.write()
+        report = self.folder / "quality.json"
+        self.assertEqual(json.loads(report.read_text())["assessment"]["status"], "pass")
+        previous = load_previous(self.folder)
+        self.probes["radio"]["findings"] = [
+            {
+                "code": "radio.delivery",
+                "session": RACE,
+                "line": 3,
+                "channel": "card",
+                "actual": 3,
+                "expected": 2,
+            }
+        ]
+        self.assertEqual(self.write(previous), 1)
+        summary = json.loads(report.read_text())
+        self.assertEqual(summary["assessment"]["status"], "fail")
+        self.assertEqual(summary["history"]["findings"]["counts"]["new"], 1)
+        self.assertIn("radio.delivery", (self.folder / "quality.md").read_text())
+        previous = load_previous(self.folder)
+        self.probes["radio"]["findings"][0]["actual"] = 4
+        self.write(previous)
+        self.assertEqual(
+            json.loads(report.read_text())["history"]["findings"]["counts"],
+            {"changed": 1},
+        )
+
+    def test_full_selection_cannot_skip_a_reviewed_session(self):
+        self.extended()
+        self.meta["reviewed_sources"]["missing"] = {"sha256": "a" * 64}
+        self.assertEqual(self.write(), 1)
+        summary = json.loads((self.folder / "quality.json").read_text())
+        self.assertEqual(summary["assessment"]["status"], "fail")
+
+    def test_dropped_or_inconsistent_measurements_block_report(self):
+        self.extended()
+        self.probes["sector_laps"]["counts"]["checked_splits"] -= 1
+        with self.assertRaisesRegex(ValueError, "sector_laps"):
+            self.write()
+        self.extended()
+        del self.probes["radio"]["per_session"][OTHER]
+        with self.assertRaisesRegex(ValueError, "radio"):
+            self.write()
+
+    def test_duplicate_raw_clip_is_one_visible_delivery(self):
+        self.extended()
+        radio = self.probes["radio"]
+        for key in ("captures", "normalized", "matched"):
+            radio["per_session"][OTHER][key] += 1
+            radio["counts"][key] += 1
+        self.assertEqual(self.write(), 0)
+        radio["per_session"][OTHER]["media_source_checks"] = 0
+        radio["counts"]["media_source_checks"] -= 1
+        self.assertEqual(self.write(), 1)
+        summary = json.loads((self.folder / "quality.json").read_text())
+        self.assertEqual(summary["assessment"]["status"], "fail")
+
+    def test_reviewed_source_limit_keeps_raw_evidence(self):
+        self.extended()
+        self.meta["reviewed_sources"][OTHER]["missing_radio"] = True
+        self.meta["coverage"]["missing_streams"] = {OTHER: ["TeamRadio"]}
+        for scan in (self.old, self.new):
+            scan["coverage"] = deepcopy(self.meta["coverage"])
+        radio = self.probes["radio"]
+        row = radio["per_session"][OTHER]
+        row.update(
+            empty_checks=38, media_checks=10, visible_expected=0, media_source_checks=0
+        )
+        for key in (
+            "captures",
+            "normalized",
+            "matched",
+            "sensor_matches",
+            "card_matches",
+        ):
+            row[key] = 0
+        for key in (
+            "empty_sessions",
+            "missing_streams",
+            "restores",
+            "handovers",
+            "session_info_changes",
+        ):
+            row[key] = 1
+        radio["counts"] = {k: row[k] + radio["per_session"][RACE][k] for k in row}
+        self.assertEqual(self.write(), 1)
+        summary = json.loads((self.folder / "quality.json").read_text())
+        self.assertEqual(summary["result"], "review")
+        self.assertEqual(summary["assessment"]["status"], "pass_with_known_limits")
+        for key in ("empty_checks", "media_checks"):
+            row[key] -= 1
+            radio["counts"][key] -= 1
+            with self.assertRaisesRegex(ValueError, "radio"):
+                self.write()
+            row[key] += 1
+            radio["counts"][key] += 1
+        self.meta["session_sha256"][OTHER] = "b" * 64
+        self.write()
+        summary = json.loads((self.folder / "quality.json").read_text())
+        self.assertEqual(summary["assessment"]["status"], "review")
+
     def test_compare_to_candidate_and_distinguish_returned_observations(self):
         row = {"session": OTHER, "code": "gap", "line": 2, "driver": "5"}
         set_findings(self.old, [row, row])
@@ -104,6 +320,7 @@ class QualityTests(SeasonFixture, unittest.TestCase):
             "year",
             "coverage",
             "runner_sha256",
+            "test_profile_sha256",
             "recordings_sha256",
             "python",
             "event_plan",
