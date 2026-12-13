@@ -20,6 +20,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
+from .dhl_comparison import comparison
 from .dhl_tables import parse_average_id, parse_dates, parse_race, parse_season
 from .helpers import PersistentCache, build_user_agent, fetch_text
 
@@ -303,7 +304,7 @@ class PitStopArchive:
                 self._backoff(key, ValueError("Previously populated table is empty"))
         return {"state": "stale", "rows": rows} if rows else {"state": "failed"}
 
-    async def _season(self, year: int) -> dict:
+    async def _season(self, year: int) -> tuple[dict, list[dict]]:
         """Bound both queue time and network time, saving once per batch."""
         try:
             async with asyncio.timeout(_BATCH_TIMEOUT):
@@ -324,7 +325,9 @@ class PitStopArchive:
             # Do not throw away completed races or restart the request queue.
             return await self._read_season(year, cache_only=True)
 
-    async def _read_season(self, year: int, *, cache_only: bool = False) -> dict:
+    async def _read_season(
+        self, year: int, *, cache_only: bool = False
+    ) -> tuple[dict, list[dict]]:
         now = datetime.fromtimestamp(self._clock(), UTC)
         current = year == now.year
         key = f"calendar:{year}:{'current' if current else 'archive'}"
@@ -371,16 +374,25 @@ class PitStopArchive:
                 self._save(key, calendar)
                 stale = False
         if not calendar:
-            return _summary(year, "unavailable")
-        # DHL supplies a day, not the finish time. Wait until the next UTC day.
-        races = [
-            await self._race(year, calendar["element"], event, stale, cache_only)
-            for event in calendar["events"]
-            if not current or event["date"] < now.date().isoformat()
-        ]
-        return _summary(year, "unavailable" if stale else "pending", races=races)
+            return _summary(year, "unavailable"), []
+        # Keep future selectors for identity checks without requesting any table
+        # until the next UTC day. The archive only counts eligible events.
+        events = []
+        races = []
+        for event in calendar["events"]:
+            if current and event["date"] >= now.date().isoformat():
+                events.append({**event, "state": "pending"})
+                continue
+            race = await self._race(year, calendar["element"], event, stale, cache_only)
+            events.append({**event, **race})
+            races.append(race)
+        return _summary(
+            year, "unavailable" if stale else "pending", races=races
+        ), events
 
-    async def async_get(self, year: int) -> dict:
+    async def async_get(
+        self, year: int, *, results: dict[int, dict] | None = None
+    ) -> dict:
         """Share a whole season read, including the first load after restart."""
         if not 2018 <= year <= datetime.fromtimestamp(self._clock(), UTC).year:
             return _summary(year, "unsupported")
@@ -399,7 +411,13 @@ class PitStopArchive:
                     self._pending.pop(year)
 
             task.add_done_callback(cleanup)
-        return await asyncio.shield(task)
+        summary, events = await asyncio.shield(task)
+        if results is None:
+            return summary
+        # A caller's entry-specific lineup never enters the shared cache.
+        return await self._hass.async_add_executor_job(
+            comparison, summary, events, results
+        )
 
 
 def _valid_calendar(data: dict, year: int, current: bool) -> bool:
@@ -444,13 +462,15 @@ def _race_rows(raw: str, event_id: int) -> list[dict]:
     return parse_race(json.loads(raw), event_id)
 
 
-async def async_pit_stop_statistics(hass: HomeAssistant, year: int) -> dict:
+async def async_pit_stop_statistics(
+    hass: HomeAssistant, year: int, *, results: dict[int, dict] | None = None
+) -> dict:
     """Initialize the cache lazily, independently of live timing and replay."""
     archive = hass.data.get(_KEY)
     if archive is None:
         archive = hass.data[_KEY] = PitStopArchive(hass)
     try:
-        return await archive.async_get(year)
+        return await archive.async_get(year, results=results)
     except asyncio.CancelledError:
         # A reload cancels the shared fetch, but the WebSocket readers still
         # need a reply. Never swallow cancellation of the reader itself.

@@ -4,6 +4,8 @@ const [{ source, spoilerState }, { number, positiveInteger }, { progressionColor
   load('./data.js'), load('./semantics.js'), load('./season-data.js'), load('./catalog.js'),
 ]);
 
+const { teamPitStats } = await load('./pit-comparisons.js');
+
 const GP = 'team_gp_stats', SPRINT = 'team_sprint_stats', QUALIFYING = 'team_qualifying', STANDINGS = 'constructor_standings';
 const list = value => Array.isArray(value) ? value : [];
 const known = value => value !== null && value !== undefined;
@@ -194,11 +196,41 @@ function presentationFor(presentation, selected, size) {
   return presentation === 'comparison' && size > 3 ? 'table' : presentation;
 }
 
+// Run only for a visible comparison with a verified response. Keep the
+// normal results and their denominators independent of pit stop coverage.
+export function addTeamPitStats(model, rounds) {
+  const { rows, sort, direction, presentation } = model;
+  // A corrected result can change the lineup without adding a round.
+  const published = new Map(rounds.map(race => [race?.round, race]));
+  for (const row of rows) {
+    for (const { round, gp } of row.rounds) {
+      const race = published.get(round);
+      const cars = race?.teams?.[row.id];
+      if (cars && ['ready', 'stale'].includes(race.state)
+        && (Object.keys(cars).length !== gp.length || gp.some(car => !Object.hasOwn(cars, car.id)))) {
+        model.pits.status = 'unavailable';
+        return;
+      }
+    }
+  }
+  // Missing saved selections must still participate in the common GP window.
+  const ids = model.selected.length ? model.selected : rows.map(row => row.id);
+  const stats = teamPitStats(rounds, model.rounds.map(item => item.round), ids, [2, 3].includes(model.selected.length));
+  for (const row of rows) {
+    row.pits = stats[row.id];
+    Object.assign(row.stats, row.pits.stats);
+    row.samples.team_pit_both_fast = row.pits.bothSamples;
+    row.samples.team_pit_gap = row.pits.gapSamples;
+  }
+  if (presentation === 'table' && sort?.startsWith('team_pit_')) orderRows(rows, sort, direction);
+}
+
 export function teamStatisticsModel(hass, entry, module, selection = {}) {
   const options = { ...module.options, ...selection };
   const { period, selected, direction } = options;
   const fields = teamStatisticsFields(module, period);
-  const sort = fields.includes(options.sort) ? options.sort : fields[0];
+  const sort = fields.includes(options.sort) && options.sort !== 'team_pit_form' ? options.sort
+    : fields.find(field => field !== 'team_pit_form');
   const wanted = teamStatisticsSources({ ...module, options });
   const clear = spoilerState(hass, entry, options.spoilers) === 'clear';
   const products = clear ? wanted.map(key => source(hass, entry, key)) : [];

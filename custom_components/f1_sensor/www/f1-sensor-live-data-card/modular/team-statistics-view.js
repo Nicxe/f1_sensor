@@ -12,7 +12,8 @@ const statusLabels = {
   dnf: 'modular.duel_dnf', dns: 'modular.duel_dns', dsq: 'modular.duel_dsq', unknown_status: 'modular.duel_unknown_status',
 };
 const alwaysShowSample = new Set(['team_avg_finish', 'team_avg_qualifying', 'team_qualifying_gain', 'team_qualifying_gap', 'team_finish_rate', 'team_distance_pct']);
-const ascending = new Set(['team_position', 'team_best_finish', 'team_avg_finish', 'team_avg_qualifying', 'team_qualifying_gap',
+const ascending = new Set(['team_pit_fastest', 'team_pit_median', 'team_pit_slowest', 'team_pit_spread', 'team_pit_gap', 'team_pit_five_plus_pct',
+  'team_position', 'team_best_finish', 'team_avg_finish', 'team_avg_qualifying', 'team_qualifying_gap',
   'team_dnf', 'team_double_dnf', 'team_dns', 'team_dsq', 'team_sprint_dnf', 'team_unclassified', 'team_no_points', 'team_scoreless_weekends']);
 
 // Keep the large results table and its controls out of dashboards which don't use them.
@@ -84,12 +85,18 @@ export class F1TeamStatisticsView extends LitElement {
       .compare :is(th,td) { padding-inline:3px; font-size:max(.83em,12px); }
       .compare thead th { font-size:max(.8em,12px); }
       .compare th:first-child { width:35%; }
+      .compare:has(.pit-sample) th:first-child { width:31%; }
+      .compare th:has(.pit-sample) { padding-inline:1px; }
       .compare td[data-metric=team_points] { font-size:1.05em; }
       .form :is(th,td) { padding:2px; }
       .standings thead th:not(:first-child) { min-width:4.5rem; }
       .standings button { padding-inline:5px; }
       .identity { gap:5px; }
     }
+    .pit-form { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; white-space:normal; }
+    .pit-form span { display:grid; min-width:0; padding:2px 4px; border-inline-start:2px solid var(--team-color); }
+    .standings .pit-form { min-width:12rem; max-width:22rem; }
+    .pit-sample { display:block; font-size:.8em; font-weight:400; white-space:normal; color:var(--f1-muted); }
     @media(forced-colors:active) { .identity::before,.compare thead th:not(:first-child)::before { background:CanvasText; } }
   `];
 
@@ -105,6 +112,7 @@ export class F1TeamStatisticsView extends LitElement {
       this.formatLanguage = this.language;
       this.numbers = new Intl.NumberFormat(this.language, { maximumFractionDigits: 2 });
       this.percentages = new Intl.NumberFormat(this.language, { style: 'percent', maximumFractionDigits: 1 });
+      this.pitSeconds = new Intl.NumberFormat(this.language, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
       this.seconds = new Intl.NumberFormat(this.language, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     }
   }
@@ -123,8 +131,18 @@ export class F1TeamStatisticsView extends LitElement {
   }
   metric(row, id) {
     const value = row.stats[id];
+    if (id === 'team_pit_form' && Array.isArray(value)) {
+      return html`<div class="pit-form">${value.map((time, index) => html`<span>
+        <small>${this.roundLabel(this.model.rounds[index].round)}</small>
+        ${Number.isFinite(time) ? this.w('modular.archive_pits_seconds', { value: this.pitSeconds.format(time) }) : '—'}
+      </span>`)}</div>`;
+    }
     let formatted = this.number(value);
     if (Number.isFinite(value)) {
+      if (id.startsWith('team_pit_') && FIELDS[id].unit === 's') {
+        const sign = id === 'team_pit_gap' && value > 0 ? '+' : '';
+        formatted = this.w('modular.archive_pits_seconds', { value: sign + this.pitSeconds.format(value) });
+      }
       if (FIELDS[id].unit === '%') formatted = this.percentage(value);
       if (id === 'team_qualifying_gap') formatted = this.w('modular.team_view_gap', { seconds: this.seconds.format(value) });
       if (id === 'team_position' || id === 'team_best_finish') formatted = this.position(value);
@@ -213,21 +231,25 @@ export class F1TeamStatisticsView extends LitElement {
     if (sprintScheduled === false && fields.some(id => id.startsWith('team_sprint_'))) notes.push(this.w('modular.team_view_no_sprints'));
     return notes.length ? html`<div class="notes" part="team-coverage" role="status">${notes.map(note => html`<p>${note}</p>`)}</div>` : '';
   }
+  pitSample(row) {
+    return row.pits ? html`<small class="pit-sample">${this.w('modular.pit_samples', row.pits)}</small>` : '';
+  }
   profile(row, fields) {
     return html`<section class="profile" part="team-profile" data-team=${row.id} style=${this.color(row)}>
-      <h3 class="identity">${row.name}</h3>
+      <h3 class="identity">${row.name}</h3>${this.pitSample(row)}
       <dl class="metrics">${fields.map(id => html`<div><dt>${this.metricLabel(id)}</dt><dd data-metric=${id}>${this.metric(row, id)}</dd></div>`)}</dl>
     </section>`;
   }
   comparison(rows, fields) {
     return html`<div part="team-comparison"><table class="compare" aria-label=${this.w('modular.comparison')}>
       <thead><tr><th scope="col">${this.w('modular.team_view_metric')}</th>
-        ${rows.map(row => html`<th scope="col" data-team=${row.id} style=${this.color(row)}>${row.name}</th>`)}</tr></thead>
+        ${rows.map(row => html`<th scope="col" data-team=${row.id} style=${this.color(row)}>${row.name}${this.pitSample(row)}</th>`)}</tr></thead>
       <tbody>${fields.map(id => html`<tr><th scope="row">${this.metricLabel(id)}</th>
         ${rows.map(row => html`<td data-team=${row.id} data-metric=${id}>${this.metric(row, id)}</td>`)}</tr>`)}</tbody>
     </table></div>`;
   }
   sortHeader(id) {
+    if (!FIELDS[id].sortable) return html`<th scope="col">${this.metricLabel(id)}</th>`;
     const { sort, direction } = this.model;
     const asc = id === sort ? direction !== 'asc' : ascending.has(id);
     return html`<th scope="col" aria-sort=${id !== sort ? 'none' : direction === 'asc' ? 'ascending' : 'descending'}>
@@ -241,7 +263,7 @@ export class F1TeamStatisticsView extends LitElement {
       <table class="standings" part="table" aria-label=${title}>
         <thead><tr><th scope="col">${this.w('legacy.modular.team')}</th>${fields.map(id => this.sortHeader(id))}</tr></thead>
         <tbody>${repeat(rows, row => row.id, row => html`<tr data-team=${row.id} style=${this.color(row)}>
-          <th scope="row"><span class="identity">${row.name}</span></th>
+          <th scope="row"><span class="identity">${row.name}</span>${this.pitSample(row)}</th>
           ${fields.map(id => html`<td data-metric=${id}>${this.metric(row, id)}</td>`)}</tr>`)}</tbody>
       </table>
     </div>`;
