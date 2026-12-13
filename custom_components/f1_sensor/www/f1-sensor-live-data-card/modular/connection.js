@@ -294,7 +294,7 @@ export class HistoryResources {
       if (!resource || ['loading', 'refreshing', 'disconnected'].includes(resource.state.status)) continue;
       const payload = resource.state.data?.payload;
       const canRecheck = recheck && payload?.coverage?.source === 'jolpica_alpha' && Date.parse(payload.retry_at) <= Date.now();
-      if (canRecheck || resource.state.data?.failed || resource.state.status === 'error') resource.start();
+      if (query.type === 'f1_sensor/history/pit_stops' || canRecheck || resource.state.data?.failed || resource.state.status === 'error') resource.start();
     }
   }
   close() { for (const resource of this.resources.values()) resource.stop?.(); this.resources.clear(); this.connection = null; }

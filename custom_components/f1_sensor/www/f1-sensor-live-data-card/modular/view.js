@@ -282,6 +282,15 @@ export const sharedStyles = css`
   .details { padding:14px; white-space:normal; background:var(--f1-panel,rgba(127,127,127,.07)); }
   .details dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin:0; }
   .details dd { margin:2px 0 0; }
+  .archive-pits { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  .archive-pits summary { cursor:pointer; padding-block:12px; }
+  .archive-pits table { table-layout:fixed; }
+  .archive-pits :is(th,td) { text-align:end; padding:7px 5px; }
+  .archive-pits th { white-space:normal; overflow-wrap:anywhere; }
+  .archive-pits th:first-child { width:43%; text-align:start; }
+  .archive-pits tbody th { color:inherit; font-size:inherit; background:transparent; }
+  .archive-pits tbody tr:last-child th { border-bottom:0; }
+  .archive-pits small { display:block; font-weight:normal; }
   .archive-alpha-auto { container: f1-alpha-archive / inline-size; }
   @container f1-alpha-archive (max-width:24rem) {
     .archive-alpha-auto :is(th,td)[data-field] { padding-inline:6px; }
@@ -870,6 +879,13 @@ export class F1ModuleView extends LitElement {
     const picker = (key, title, value, choices) => html`<label class="module-picker"><span>${title}</span><select aria-label=${title} data-focus=${`archive-${key}`} .value=${String(value ?? '')} @change=${event => this.choose(key, key === 'year' ? Number(event.target.value) : event.target.value)}>
       ${choices.map(([id, name]) => html`<option value=${String(id)} .selected=${String(id) === String(value ?? '')}>${name}</option>`)}</select></label>`;
     const currentYear = new Date().getUTCFullYear(), lastYear = Math.max(currentYear, model.year), years = Array.from({ length: lastYear - 1950 + 1 }, (_, i) => [lastYear - i, String(lastYear - i)]);
+    if (model.pitQuery) {
+      const seasons = years.filter(([year]) => year === model.year || year >= 2018 && year <= currentYear);
+      return html`<div class="archive-pits">
+        ${options.show_session_selector && !model.pinnedSeason ? picker('year', this.w('modular.year'), model.year, seasons) : ''}
+        ${this.archivePitStops()}
+      </div>`;
+    }
     const meetingChoices = model.meetings.map(item => [String(item.round), `${item.round} · ${item.name}`]);
     const sessionChoices = model.sessions.map(item => [item.session_key, item.name]);
     const selectedRound = model.meeting ? String(model.meeting.round) : model.requestedRound;
@@ -885,7 +901,7 @@ export class F1ModuleView extends LitElement {
     </div>` : ''}
     ${model.session?.cancelled === true ? html`<p class="provenance">${this.w('modular.archive_session_cancelled')}</p>` : ''}
     ${model.alpha ? this.archiveAlphaDetails() : ''}
-    ${errorMessage ? html`${this.empty(errorMessage)}${!model.disconnected ? html`<button @click=${() => this.choose('retry', true)}>${this.w('modular.retry_archive')}</button>` : ''}`
+    ${errorMessage ? html`${this.empty(errorMessage)}${!model.disconnected ? html`<button ?disabled=${model.frozen} @click=${() => this.choose('retry', true)}>${this.w('modular.retry_archive')}</button>` : ''}`
       : model.loading && (!model.alpha || !model.allRows.length) ? this.empty(this.w('modular.loading_archive'))
       : !model.session ? html`${this.empty(this.w('modular.no_session_matches_this_selection_choose_another_event_or_session'))}
         ${!showPicker && model.sessions.length ? html`<button @click=${async () => {
@@ -903,6 +919,48 @@ export class F1ModuleView extends LitElement {
       : model.invalidRange ? this.empty(this.w('modular.the_first_lap_is_after_the_last_lap_adjust_the_range_in_the_editor'))
       : options.content === 'classification' ? this.results() : this.chart()}`;
   }
+  archivePitStops() {
+    const { year, rows, statistics, loading, disconnected, readonly, frozen } = this.model;
+    const status = statistics?.status;
+    const headers = ['team', 'median', 'fastest'], counts = ['team', 'under_three', 'five_or_more'];
+    // A median of two millisecond values can include half a millisecond.
+    const median = new Intl.NumberFormat(this.language, { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+    const fastest = new Intl.NumberFormat(this.language, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    const percent = new Intl.NumberFormat(this.language, { style: 'percent', maximumFractionDigits: 1 });
+    const seconds = (value, format) => Number.isFinite(value) && value > 0
+      ? this.w('modular.archive_pits_seconds', { value: format.format(value) }) : '—';
+    const share = (value, stops) => Number.isInteger(value) && value >= 0 && value <= stops
+      ? html`${percent.format(value / stops)}<small class="muted">${value}/${stops}</small>` : '—';
+    const table = distribution => html`<table part="table">
+      <caption class="sr">${this.w(distribution ? 'modular.archive_pits_distribution' : 'modular.archive_pits_title')}</caption>
+      ${this.tableHeader(distribution ? counts : headers)}
+      <tbody>${rows.map(row => html`<tr part="table-row">
+        <th part="table-cell" scope="row">${row.team}
+          ${distribution ? '' : html`<small class="muted">${this.w('modular.archive_pits_sample', { stops: row.stops, races: row.races, completed: statistics.completed_races })}</small>`}
+        </th>
+        <td part="table-cell">${distribution ? share(row.under_three, row.stops) : seconds(row.median, median)}</td>
+        <td part="table-cell">${distribution ? share(row.five_or_more, row.stops) : seconds(row.fastest, fastest)}</td>
+      </tr>`)}</tbody>
+    </table>`;
+    const empty = disconnected ? 'modular.home_assistant_is_disconnected_the_archive_will_reload_after_reconnection'
+      : loading ? 'modular.loading_archive' : status === 'unsupported' ? 'modular.archive_pits_unsupported'
+      : status === 'pending' ? 'modular.archive_pits_pending' : 'modular.archive_pits_unavailable';
+    return html`<p class="muted">${this.w('modular.archive_pits_source', { year })}</p>
+      ${statistics?.completed_races > 0 ? html`
+        <p class="muted">${this.w('modular.archive_pits_coverage', { published: statistics.published_races, completed: statistics.completed_races })}</p>
+        ${loading && rows.length ? html`<p role="status">${this.w('modular.loading_archive')}</p>` : ''}
+        ${status === 'partial' ? html`<p role="status">${this.w('modular.archive_pits_partial')}</p>` : ''}
+        ${statistics.pending_races ? html`<p>${this.w('modular.archive_pits_missing', { count: statistics.pending_races })}</p>` : ''}
+        ${statistics.failed_races ? html`<p>${this.w('modular.archive_pits_failed', { count: statistics.failed_races })}</p>` : ''}
+        ${statistics.stale_races ? html`<p role="status">${this.w('modular.archive_pits_stale', { count: statistics.stale_races })}</p>` : ''}
+      ` : ''}
+      ${rows.length ? html`
+        ${table(false)}
+        <details><summary>${this.w('modular.archive_pits_distribution')}</summary>${table(true)}</details>
+      ` : this.empty(this.w(empty))}
+      ${!readonly && !loading && !disconnected && status !== 'unsupported' ? html`
+        <button data-focus="archive-pit-retry" ?disabled=${frozen} @click=${() => this.choose('retry', true)}>${this.w(rows.length ? 'modular.archive_alpha_recheck' : 'modular.retry_archive')}</button>` : ''}`;
+  }
   archiveAlphaDetails() {
     const model = this.model, fetchedAt = Date.parse(model.alphaFetchedAt), retryAt = Date.parse(model.alphaRetryAt);
     const dateOptions = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
@@ -912,7 +970,7 @@ export class F1ModuleView extends LitElement {
       ${model.resultCoverage?.stale === true ? html`<p class="provenance" role="status">${this.w('modular.archive_alpha_cached')}</p>` : ''}
       ${Number.isFinite(retryAt) && !model.loading && !model.disconnected ? html`
         ${waiting ? html`<p class="provenance" id="archive-retry-after">${this.w('modular.archive_alpha_check_after', { time: dateTime(model.alphaRetryAt, this.settings, dateOptions) })}</p>` : ''}
-        <button data-focus="archive-recheck" aria-describedby=${waiting ? 'archive-retry-after' : ''} ?disabled=${waiting} @click=${() => this.choose('recheck', true)}>${this.w('modular.archive_alpha_recheck')}</button>` : ''}`;
+        <button data-focus="archive-recheck" aria-describedby=${waiting ? 'archive-retry-after' : ''} ?disabled=${waiting || model.frozen} @click=${() => this.choose('recheck', true)}>${this.w('modular.archive_alpha_recheck')}</button>` : ''}`;
   }
   contextLine() {
     const context = this.model.context;

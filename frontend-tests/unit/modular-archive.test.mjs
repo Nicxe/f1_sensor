@@ -11,6 +11,59 @@ const demo = makeDemo('race'), read = demo.preview.history;
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
 
+test('season pit stops use one independent query, including with saved classification filters', () => {
+  const options = { content: 'pit_stop_statistics', round: '2', session_key: 'demo:2024:2:race', selected: ['demo-driver-16'] };
+  const config = module(options);
+  const query = { type: 'f1_sensor/history/pit_stops', entry_id: 'one', year: 2024 };
+  assert.deepEqual(archivePlan(config, 'one', read).requests, [query]);
+  assert.deepEqual(archivePlan(module(options, { enabled: false }), 'one', read).requests, []);
+  const selection = { mode: 'pinned', source: 'archive', season: 2023, meeting_key: 'meeting', session_key: 'session' };
+  assert.deepEqual(archivePlan(module(options, { selection }), 'one', read).requests, [{ ...query, year: 2023 }]);
+  for (const content of ['classification', 'lap_time', 'lap_position']) {
+    assert.ok(!archivePlan(module({ content }), 'one', read).requests.some(item => item.type === query.type));
+  }
+  const model = archiveModel(config, 'one', read);
+  assert.equal(model.rows.length, 2);
+  assert.equal(model.rows[0].median, 2.515);
+  assert.equal(model.rows[1].races, 2);
+  assert.equal(fieldDefinition(config, 'median').source, 'history/pit_stops');
+  assert.equal(fieldDefinition(config, 'median').unit, 's');
+});
+
+test('season pit stops never show another year, provider or missing publication as current', () => {
+  const config = module({ content: 'pit_stop_statistics' });
+  const model = (changes, status = 'ready') => archiveModel(config, 'one', query => ({
+    status, data: { payload: { ...read(query).data.payload, ...changes } },
+  }));
+  for (const changes of [{ year: 2025 }, { provider: 'jolpica' }, { status: 'invalid' }]) {
+    assert.equal(model(changes).error, true);
+    assert.deepEqual(model(changes).rows, []);
+  }
+  for (const status of ['pending', 'unsupported', 'unavailable']) {
+    assert.equal(model({ status }).statistics.status, status);
+    assert.deepEqual(model({ status }).rows, []);
+  }
+  assert.equal(model({ status: 'stale', stale_races: 3 }).rows.length, 2);
+  assert.deepEqual(model({}, 'disconnected').rows, []);
+});
+
+test('season requests are shared and explicit rechecks do not bypass the backend cache', async () => {
+  const { requests } = archivePlan(module({ content: 'pit_stop_statistics' }), 'one', read);
+  const calls = [], hass = { connection: {}, callWS: async query => {
+    calls.push(query);
+    return { ...read(query).data.payload, status: 'pending', teams: [] };
+  } };
+  const stores = [new HistoryResources(() => {}), new HistoryResources(() => {})];
+  stores.forEach(store => store.sync(hass, requests));
+  await turn();
+  assert.equal(calls.length, 1);
+  stores.forEach(store => store.retry(requests));
+  await turn();
+  assert.deepEqual(calls, [requests[0], requests[0]]);
+  assert.ok(calls.every(query => !Object.hasOwn(query, 'force_refresh')));
+  stores.forEach(store => store.close());
+});
+
 test('GP best laps preserve classification order and depend on the published rank', () => {
   const raw = JSON.parse(readFileSync(new URL('../../custom_components/f1_sensor/tests/fixtures/jolpica_2026_australia_results.json', import.meta.url))).MRData.RaceTable.Races[0];
   const results = raw.Results.map(row => ({

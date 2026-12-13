@@ -99,7 +99,7 @@ export class F1SensorCardEditor extends LitElement {
     const module = this.config?.modules.find(item => item.id === this.selected);
     this.syncEditorSource(entry, module);
     this.telemetry.sync(this.hass, this.isConnected && entry && module?.type === 'telemetry' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? telemetryPlan(module, entry, replayModel(this.hass, entry), query => this.telemetry.read(query)).requests : []);
-    this.archive.sync(this.hass, this.isConnected && entry && module?.type === 'archive' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? archivePlan(module, entry.entry_id, query => this.archive.read(query)).requests : []);
+    this.archive.sync(this.hass, this.isConnected && entry && module?.type === 'archive' && module.options.content !== 'pit_stop_statistics' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? archivePlan(module, entry.entry_id, query => this.archive.read(query)).requests : []);
   }
   editorDataEntry(entry) {
     if (!entry) return null;
@@ -431,7 +431,8 @@ export class F1SensorCardEditor extends LitElement {
     const archiveFields = archiveState?.fields ?? null;
     const module = saved.type === 'timing' ? { ...saved, fields: timingFields(saved, sessionContext(this.hass, entry).name) } : archiveFields ? { ...saved, fields: archiveFields } : saved;
     const available = moduleFields(module), tyreHistory = module.type === 'tyres' && module.options.content === 'history';
-    const fields = tyreHistory ? ['position', 'tyre_age'] : [...module.fields, ...available.filter(id => !module.fields.includes(id))];
+    const seasonPits = module.type === 'archive' && module.options.content === 'pit_stop_statistics';
+    const fields = seasonPits ? [] : tyreHistory ? ['position', 'tyre_age'] : [...module.fields, ...available.filter(id => !module.fields.includes(id))];
     const index = this.config.modules.findIndex(item => item.id === module.id);
     return html`<section class="selected-module" aria-label=${this.w('modular.selected_module')}><div class="selected-module-heading"><span class="module-number" aria-hidden="true">${index + 1}</span><div><p class="scope-kicker">${this.w('modular.editing_module_value_of_length', { value: index + 1, length: this.config.modules.length })}</p><h4>${moduleTitle(module, this.language)}</h4><p class="scope-description">${this.w('modular.only_this_module_is_affected_by_the_settings_below')}</p></div></div>
       ${this.input(this.w('modular.module_title'), module.title, value => this.setModule('title', value))}
@@ -452,7 +453,7 @@ export class F1SensorCardEditor extends LitElement {
       </details>
       ${['timing', 'archive'].includes(module.type) && module.options.profile !== 'custom' && (module.type !== 'archive' || module.options.content === 'classification') ? html`<p class="muted">${this.w('modular.this_profile_chooses_the_columns_changing_a_checkbox_or_order_switches_to_custom_columns')}</p>` : ''}
       ${module.type === 'team_statistics' ? this.teamStatisticsPreset(module) : ''}
-      <details ?open=${module.type !== 'team_statistics'}><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
+      <details ?open=${module.type !== 'team_statistics'}><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${seasonPits ? html`<p class="muted">${this.w('modular.archive_pits_help')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
         ${this.check(this.fieldName(module, id, archiveState?.sessionKind), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
         ${module.fields.includes(id) && !tyreHistory ? html`<button aria-label=${`${this.w('modular.move_up')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === 0} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]]; this.setModule('fields', fields); }}>↑</button><button aria-label=${`${this.w('modular.move_down')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === module.fields.length - 1} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]]; this.setModule('fields', fields); }}>↓</button>` : ''}
         ${!available.includes(id) ? html`<small class="muted">${this.w('modular.saved_not_used_by_this_view')}</small>` : ''}
@@ -483,6 +484,7 @@ export class F1SensorCardEditor extends LitElement {
           if (trace && key === 'anchor_lap') return html`${this.input(title, value, value => this.setOption(key, value), 'number')}<p class="muted">${this.w('modular.race_trace_anchor_help')}</p>`;
         }
         if (module.type === 'archive') {
+          if (seasonPits && !['content', 'year', 'show_session_selector', 'spoiler_placeholder'].includes(key)) return '';
           const chart = module.options.content !== 'classification';
           if (chart && ['profile', 'sort', 'direction', 'rows'].includes(key) || !chart && ['presentation', 'start_lap', 'end_lap', 'series_limit'].includes(key)) return '';
           if (['source_choice', 'source_list'].includes(option.type)) {
@@ -594,6 +596,7 @@ export class F1SensorCardEditor extends LitElement {
   optionName(value) {
     const calendarLabels = { none: ['None'], round: ['Round'], circuit: ['Circuit'], location: ['Location'], show: ['Show'], dim: ['Mark past starts'], label: ['Show label'] };
     if (calendarLabels[value]) return this.w(...calendarLabels[value]);
+    if (value === 'pit_stop_statistics') return this.w('modular.archive_pits_title');
     if (value === 'history') return this.w('modular.tyre_history');
     if (value === 'cumulative_lap_delta') return this.w('modular.race_trace_title');
     if (value === 'time_s') return this.w('modular.time_from_lap_start_s');

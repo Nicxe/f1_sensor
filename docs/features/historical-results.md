@@ -16,13 +16,14 @@ Update F1 Sensor and reload the dashboard. You need a working F1 Sensor installa
 2. Select **Add module > Historical archive**.
 3. Under **Module options**, choose the year and archive view.
 4. Save the card.
-5. In the saved card, choose a Grand Prix and an available session.
+5. For classifications and lap charts, choose a Grand Prix and an available session. For pit stop statistics, choose a season.
 
 | Archive view | What it shows |
 | --- | --- |
 | **Classification** | Published race, sprint, qualifying, practice and sprint qualifying results |
 | **Lap time** | Recorded lap-time history for selected drivers |
 | **Lap position** | Recorded position by lap for selected drivers |
+| **Pit stops by team** | Stationary times for each team across the selected season |
 
 Race and Sprint classifications can include grid, laps, finish status and points. Qualifying can include position and Q1-Q3 times. Some sessions or older seasons have incomplete information; an empty field does not mean that the value was zero.
 
@@ -37,6 +38,36 @@ Automatic selection uses published start times. When a session has only a date, 
 If the session selector is hidden and automatic selection cannot determine the session, **Choose a recorded session** opens it temporarily. This does not change your saved card settings. Explicitly cancelled sessions are excluded from automatic selection, but you can still select them manually to inspect any available records.
 
 Published classifications can be corrected later. Refreshing the archive can retrieve those corrections; an empty response is not proof of a final result.
+
+### Pit stops by team
+
+Select **Pit stops by team** under **Archive view** to compare how long cars stood still during service. Each team's median includes every published timed stop for that team, including stops worth zero award points. The fastest stop is the shortest individual time. Driving through the pit lane is excluded.
+
+Check the stop count and number of Grands Prix represented beside each team. A missing time does not count as zero. Expand **Stops by duration** to compare the counts and percentages below three seconds and at least five seconds.
+
+This view requests the selected season from [DHL InMotion](https://inmotion.dhl/en/formula-1/fastest-pit-stop-award/overview) on demand, starting with the 2018 archive. The first request can take a while because Home Assistant reads one table per race. Cards share the local cache across dashboard visits and restarts. For the current season, each race becomes eligible on the day after its scheduled date in UTC.
+
+Each season request has a one-minute limit, including time spent waiting for other seasons. If the limit is reached, the card shows the available results. Use **Check for updated results** to continue from the saved races or **Retry archive** if no results are available. Resume a frozen card before checking for updates.
+
+The card counts races awaiting publication separately from failed requests, even when no times are available. The duration groups use the published times. A median can include half a millisecond when two middle times are averaged.
+
+The card keeps the last verified results and marks them as saved if the table skips a position, omits a leaderboard time or gives conflicting times for the same driver on one lap. If an otherwise valid table has fewer stops, the integration waits for a matching response on a later check before accepting the change.
+
+Archived races and races with published times stay in the comparison. If a past race without results disappears from the current calendar, a second matching check must confirm the change. Future races can be rescheduled or removed immediately.
+
+After a rate limit, a network failure or three consecutive invalid race tables, Home Assistant pauses requests for at least 15 minutes. The count continues across requests for different seasons. A valid race table resets it. A longer wait requested by the provider also applies after a restart. Unloading the last F1 Sensor entry cancels active requests. Removing it also clears the shared pit stop cache.
+
+```yaml
+type: custom:f1-sensor-card
+version: 3
+modules:
+  - type: archive
+    options:
+      content: pit_stop_statistics
+      year: 2026
+```
+
+Stationary times come from DHL InMotion. Copyright © DHL International GmbH. All Rights Reserved. See [DHL's terms of use](https://inmotion.dhl/en/terms-of-use).
 
 ### Practice and sprint qualifying
 
@@ -67,7 +98,7 @@ With several F1 Sensor installations, select the intended installation in the ed
 
 | Choose | What happens |
 | --- | --- |
-| **Historical archive** | Retrieves a published classification or lap series. Other modules keep their configured source. |
+| **Historical archive** | Retrieves a classification, lap series or season pit stop comparison. Other modules keep their configured source. |
 | **Replay > Load** | Loads archived timing for playback through supported F1 entities, modules and automations. |
 | **Replay telemetry** | Compares selected laps from the replay already loaded in the integration. |
 

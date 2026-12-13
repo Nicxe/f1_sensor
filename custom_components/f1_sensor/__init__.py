@@ -113,6 +113,7 @@ from .const import (
 from .data_catalog import card_feature_requirements, static_source_requirements
 from .data_choice import async_dismiss_card_data_notice, async_notify_card_data
 from .data_helpers import _session_status_mapping_context
+from .dhl_archive import async_close_pit_stop_archive, async_remove_pit_stop_archive
 from .entity import (
     async_prepare_translation_names,
     register_entry_name_settings,
@@ -1831,6 +1832,14 @@ async def _async_get_shared_jolpica_client(
                 await initialization.async_close()
 
 
+def _has_runtime_entries(hass: HomeAssistant) -> bool:
+    """Registration flags may outlive entries, including after a failed setup."""
+    root = hass.data.get(DOMAIN, {})
+    return any(
+        entry.entry_id in root for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool:
     """Set up one config entry transactionally."""
     await async_notify_card_data(hass, entry)
@@ -1868,6 +1877,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool:
         async_cancel_f1tv_auth_status_refresh(hass, entry.entry_id)
         unregister_entry_name_settings(entry.entry_id)
         entry.runtime_data = None
+        # A dashboard can request a season before platform setup finishes.
+        if not _has_runtime_entries(hass):
+            await async_close_pit_stop_archive(hass)
         raise
     finally:
         owners.discard(owner)
@@ -9045,15 +9057,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
                 if data_root.get(_NO_SPOILER_SWITCH_ENTRY_KEY) == entry.entry_id:
                     data_root.pop(_NO_SPOILER_SWITCH_ENTRY_KEY, None)
-            # Keep only real entry dicts (exclude our domain-level markers)
-            remaining_entries = [
-                k
-                for k in data_root.keys()
-                if isinstance(k, str)
-                and k not in _DOMAIN_ROOT_INTERNAL_KEYS
-                and k != _NO_SPOILER_MANAGER_KEY
-            ]
-            if not remaining_entries:
+            if not _has_runtime_entries(hass):
+                await async_close_pit_stop_archive(hass)
                 stats = data_root.get(_JOLPICA_STATS_KEY)
                 unsub = stats.get("unsub") if isinstance(stats, dict) else None
                 if callable(unsub):
@@ -9070,6 +9075,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> None:
     """Remove storage owned by a deleted config entry."""
     async_dismiss_card_data_notice(hass, entry.entry_id)
     await async_remove_entry_storage(hass, entry.entry_id)
+    if not any(
+        other.entry_id != entry.entry_id
+        for other in hass.config_entries.async_entries(DOMAIN)
+    ):
+        await async_remove_pit_stop_archive(hass)
 
 
 def _build_replay_reset_callbacks(*coordinators: Any) -> list[Callable[[], None]]:

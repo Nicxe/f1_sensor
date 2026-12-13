@@ -358,16 +358,17 @@ export class F1SensorCard extends LitElement {
       resource.stop = watchCardData(this.sourceHass, entry.entry_id, key, state => { resource.state = state; this.revision++; });
     }
     if (this.viewingRequest && (this.viewingRequest.entryId !== entry?.entry_id || this.viewingRequest.connection !== this.sourceHass.connection)) this.viewingRequest = null;
-    const historyQueries = [], alphaQueries = [];
+    const historyQueries = [], visibleQueries = [];
     if (entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
       for (const module of this.config.modules.filter(module => usable(module) && module.type === 'archive')) {
         const effective = { ...module, selection: resolveSelection(this.config.context, module, this.groupContext), options: { ...module.options, ...this.choices.get(module.id) } };
         const plan = season.archivePlan(effective, entry.entry_id, query => this.history.read(query));
-        historyQueries.push(...plan.requests.filter(query => !plan.alpha || query !== plan.resultQuery));
-        if (plan.alpha && !this.frozen) alphaQueries.push({ id: module.id, query: plan.resultQuery });
+        const visibleOnly = plan.pitQuery ?? (plan.alpha ? plan.resultQuery : null);
+        historyQueries.push(...plan.requests.filter(query => query !== visibleOnly));
+        if (visibleOnly && !this.frozen) visibleQueries.push({ id: module.id, query: visibleOnly });
       }
     }
-    this.pendingHistoryQueries = { historyQueries, alphaQueries };
+    this.pendingHistoryQueries = { historyQueries, visibleQueries };
     const replay = data.replayModel(this.sourceHass, entry);
     const telemetryContext = replay.loaded && entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear' ? JSON.stringify([entry.entry_id, replay.sessionId]) : '';
     if (telemetryContext !== this.telemetryContext) { this.telemetryRequests.clear(); this.telemetryContext = telemetryContext; }
@@ -424,11 +425,11 @@ export class F1SensorCard extends LitElement {
   }
   updated(changed) {
     if (this.pendingHistoryQueries) {
-      const { historyQueries, alphaQueries } = this.pendingHistoryQueries;
+      const { historyQueries, visibleQueries } = this.pendingHistoryQueries;
       this.pendingHistoryQueries = null;
       // The active tab is determined during render. Hidden tabs can load their
-      // classic catalog, but must wait to request an Alpha classification.
-      for (const { id, query } of alphaQueries) {
+      // classic catalog, but not Alpha classifications or season pit stops.
+      for (const { id, query } of visibleQueries) {
         const node = this.moduleNodes.get(id);
         if (node?.isConnected && !node.hidden) historyQueries.push(query);
       }
@@ -895,6 +896,7 @@ export class F1SensorCard extends LitElement {
       }
       if (module.type === 'archive') {
         Object.assign(model, season.archiveModel(effective, entry?.entry_id, query => this.modelPreview ? this.modelPreview.history?.(query) ?? { status: 'ready', data: { payload: null } } : this.history.read(query), this.modelPreview?.now ?? Date.now()));
+        model.readonly = Boolean(this.preview || this.modelPreview || this.frozen);
         const archiveLabel = this.w('modular.historical_data');
         model.badge = effective.options.show_session_type_badge !== false && model.session?.name ? `${archiveLabel} · ${model.session.name}` : archiveLabel;
         model.notice = effective.options.show_explanation === false ? null : effective.options.content === 'lap_position'
@@ -1212,7 +1214,7 @@ export class F1SensorCard extends LitElement {
           if (saved.type === 'archive' && ['retry', 'recheck'].includes(event.detail.key)) {
             const archive = node.model;
             if (archive?.requests && !this.modelPreview && !this.preview && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
-              if (event.detail.key === 'retry') this.history.retry(archive.requests);
+              if (event.detail.key === 'retry' && !this.frozen) this.history.retry(archive.requests);
               else if (!this.frozen && archive.alpha && archive.resultQuery && !archive.alphaIdentityConflict) this.history.retry([archive.resultQuery], { recheck: true });
             }
             return;
@@ -1237,6 +1239,7 @@ export class F1SensorCard extends LitElement {
       node.module = module.type === 'team_statistics' ? { ...module, options: { ...module.options, ...this.choices.get(module.id) } }
         : models.get(module.id)?.fields ? { ...module, fields: models.get(module.id).fields } : module;
       node.model = ['replay', 'telemetry', 'race_control', 'team_radio'].includes(module.type) ? { ...models.get(module.id), readonly: Boolean(this.preview || this.modelPreview || this.frozen), frozen: this.frozen, ...(module.type === 'race_control' ? { request: this.raceControlRequest } : {}), ...(module.type === 'team_radio' ? { request: this.teamRadioRequests.get(module.id) ?? null } : {}) } : models.get(module.id); node.settings = settings;
+      if (module.type === 'archive' && this.frozen) node.model = { ...node.model, frozen: true };
       if (module.type === 'radar' && this.frozen) node.model = { ...node.model, blocked: this.w('modular.radar_frozen') };
       node.hidden = this.config.layout === 'tabs' && active !== module.id;
       node.id = `module-${module.id}`;

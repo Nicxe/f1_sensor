@@ -15,6 +15,7 @@
     "driver_positions",
     "fia_documents",
     "history/laps",
+    "history/pit_stops",
     "history/results",
     "last_race_results",
     "minisectors",
@@ -650,6 +651,252 @@
                 "displayed": "snapshot"
               },
               "type": "series",
+              "unit": null
+            }
+          ]
+        },
+        {
+          "id": "content=pit_stop_statistics",
+          "options": {
+            "content": "pit_stop_statistics"
+          },
+          "fields": [
+            {
+              "capability": "history",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "team",
+              "identity": [
+                "entry",
+                "season",
+                "team"
+              ],
+              "label": "Team",
+              "mobile": 0,
+              "modes": [
+                "history"
+              ],
+              "path": "teams[].team",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "history/pit_stops",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "text",
+              "unit": null
+            },
+            {
+              "capability": "history",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "stops",
+              "identity": [
+                "entry",
+                "season",
+                "team"
+              ],
+              "label": "modular.archive_pits_stops",
+              "mobile": 0,
+              "modes": [
+                "history"
+              ],
+              "path": "teams[].stops",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "history/pit_stops",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "history",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "races",
+              "identity": [
+                "entry",
+                "season",
+                "team"
+              ],
+              "label": "modular.archive_pits_races",
+              "mobile": 0,
+              "modes": [
+                "history"
+              ],
+              "path": "teams[].races",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "history/pit_stops",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "history",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "median",
+              "identity": [
+                "entry",
+                "season",
+                "team"
+              ],
+              "label": "modular.archive_pits_median",
+              "mobile": 0,
+              "modes": [
+                "history"
+              ],
+              "path": "teams[].median",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "history/pit_stops",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "duration",
+              "unit": "s"
+            },
+            {
+              "capability": "history",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "fastest",
+              "identity": [
+                "entry",
+                "season",
+                "team"
+              ],
+              "label": "modular.archive_pits_fastest",
+              "mobile": 0,
+              "modes": [
+                "history"
+              ],
+              "path": "teams[].fastest",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "history/pit_stops",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "duration",
+              "unit": "s"
+            },
+            {
+              "capability": "history",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "under_three",
+              "identity": [
+                "entry",
+                "season",
+                "team"
+              ],
+              "label": "modular.archive_pits_quick",
+              "mobile": 0,
+              "modes": [
+                "history"
+              ],
+              "path": "teams[].under_three",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "history/pit_stops",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
+              "unit": null
+            },
+            {
+              "capability": "history",
+              "filterable": false,
+              "freshness": "published",
+              "generation": "season",
+              "id": "five_or_more",
+              "identity": [
+                "entry",
+                "season",
+                "team"
+              ],
+              "label": "modular.archive_pits_slow",
+              "mobile": 0,
+              "modes": [
+                "history"
+              ],
+              "path": "teams[].five_or_more",
+              "presentations": [
+                "table"
+              ],
+              "sessions": [
+                "race"
+              ],
+              "sortable": false,
+              "source": "history/pit_stops",
+              "spoiler": true,
+              "timestamps": {
+                "source": "not_provided",
+                "received": "request.received_at",
+                "displayed": "snapshot"
+              },
+              "type": "integer",
               "unit": null
             }
           ]

@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlencode, urljoin, urlparse
 import zlib
 
+from aiohttp import ClientPayloadError, ClientResponseError
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
@@ -466,10 +467,13 @@ async def fetch_text(
     persist_map: dict[str, Any] | None = None,
     persist_save: Callable[[], None] | None = None,
     force_refresh: bool = False,
+    max_bytes: int | None = None,
 ) -> str:
-    """Fetch raw text with TTL cache and in-flight de-duplication."""
+    """Fetch text, optionally bounding same-endpoint responses before decoding."""
     base_key = _make_cache_key(url, params)
     key = f"text::{base_key}"
+    if max_bytes is not None:
+        key = f"bounded:{max_bytes}:{key}"
     now = time.monotonic()
     cache_map: dict[str, tuple[float, Any]] = cache if isinstance(cache, dict) else {}
     inflight_map: dict[str, asyncio.Future] = (
@@ -519,6 +523,28 @@ async def fetch_text(
             if client is None:
                 raise RuntimeError("Shared Jolpica client is not initialized")
             text = await client.async_get_text(url, params=params, timeout=30)
+        elif max_bytes is not None:
+            async with asyncio.timeout(15):
+                async with session.get(
+                    url, params=params, headers=headers, allow_redirects=False
+                ) as resp:
+                    resp.raise_for_status()
+                    if resp.status != 200:
+                        # raise_for_status accepts redirects. Keep Retry-After
+                        # available to the caller without following Location.
+                        raise ClientResponseError(
+                            resp.request_info,
+                            resp.history,
+                            status=resp.status,
+                            headers=resp.headers,
+                            message="Unexpected archive response",
+                        )
+                    body = bytearray()
+                    async for chunk in resp.content.iter_chunked(65536):
+                        if len(body) + len(chunk) > max_bytes:
+                            raise ClientPayloadError("Archive response too large")
+                        body.extend(chunk)
+            text = body.decode("utf-8-sig")
         else:
             async with asyncio.timeout(30):
                 async with session.get(url, params=params, headers=headers) as resp:
@@ -576,17 +602,36 @@ class PersistentCache:
         *,
         max_bytes: int = PERSISTENT_CACHE_MAX_BYTES,
         max_entries: int = PERSISTENT_CACHE_MAX_ENTRIES,
+        finish_writes: bool = False,
     ) -> None:
         self._hass = hass
         self._entry_id = entry_id
         self._store = Store(hass, version, f"{DOMAIN}_{entry_id}_http_cache_v1")
         self._data: dict[str, Any] = {}
         self._save_task: asyncio.Task | None = None
+        self._finish_writes = finish_writes
         self._max_bytes = max(1, int(max_bytes))
         self._max_entries = max(1, int(max_entries))
         self._estimated_bytes = 0
         self._pruned_entries = 0
         self._last_prune_at: float | None = None
+
+    async def _async_save(self) -> None:
+        """Optionally finish active file writes before propagating cancellation."""
+        if not self._finish_writes:
+            await self._store.async_save(self._data)
+            return
+        # A cancelled coroutine cannot stop a file write already in the
+        # executor. It could otherwise undo a later flush or removal.
+        write = self._hass.async_create_background_task(
+            self._store.async_save(self._data), "F1 Sensor save persistent cache"
+        )
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            with suppress(Exception):
+                await write
+            raise
 
     async def load(self) -> dict[str, Any]:
         try:
@@ -600,7 +645,7 @@ class PersistentCache:
         removed = await self._async_prune()
         if removed:
             with suppress(Exception):
-                await self._store.async_save(self._data)
+                await self._async_save()
         return self._data
 
     def map(self) -> dict[str, Any]:
@@ -615,13 +660,13 @@ class PersistentCache:
                 with suppress(Exception):
                     await asyncio.sleep(delay)
                     await self._async_prune()
-                    await self._store.async_save(self._data)
+                    await self._async_save()
 
             self._save_task = self._hass.loop.create_task(_save_later())
         except Exception:
             # Fallback to immediate save
             with suppress(Exception):
-                self._hass.loop.create_task(self._store.async_save(self._data))
+                self._save_task = self._hass.loop.create_task(self._async_save())
 
     async def async_close(self) -> None:
         """Flush pending cache writes before config-entry unload completes."""
@@ -632,7 +677,7 @@ class PersistentCache:
                 await task
         await self._async_prune()
         with suppress(Exception):
-            await self._store.async_save(self._data)
+            await self._async_save()
 
     async def async_remove(self) -> None:
         """Remove this entry's persistent cache."""
