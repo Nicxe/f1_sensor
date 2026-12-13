@@ -7,7 +7,6 @@ import json
 from unittest.mock import AsyncMock
 
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 from yarl import URL
 
 from custom_components.f1_sensor import repairs
@@ -23,6 +22,7 @@ from custom_components.f1_sensor.const import (
     CONF_START_F1TV_PAIRING,
     DOMAIN,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _part(value: dict) -> str:

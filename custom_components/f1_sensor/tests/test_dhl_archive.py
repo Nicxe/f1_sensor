@@ -12,13 +12,13 @@ from unittest.mock import AsyncMock, Mock
 from aiohttp import ClientResponseError
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor
 from custom_components.f1_sensor import dhl_archive as archive, history_websocket as ws
 from custom_components.f1_sensor.team_radio_media import (
     TEAM_RADIO_MEDIA_VIEW_REGISTERED,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.tests.test_teammate_duels_integration import _setup
 
 PAGE = "https://inmotion.dhl/en/formula-1/fastest-pit-stop-award"

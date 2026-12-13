@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as integration
 from custom_components.f1_sensor.card_data import CardDataStore
@@ -16,6 +15,7 @@ from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.feature_plan import build_feature_plan
 from custom_components.f1_sensor.live_data_models import LapCountModel
 from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class Bus:

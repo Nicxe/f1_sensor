@@ -122,9 +122,9 @@ async def test_fifty_real_entry_reloads_with_surviving_websocket(
     import re
 
     from homeassistant.config_entries import ConfigEntryState
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
 
     from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
+    from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
     aioclient_mock.get(
         re.compile(r"https://.*"),

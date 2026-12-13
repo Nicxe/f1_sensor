@@ -1,7 +1,14 @@
-import pycares
+import os
+
+import meteorjson
+import orjson
 import pytest
 
-pytest_plugins = "pytest_homeassistant_custom_component"
+
+def pytest_configure() -> None:
+    """Check the actual import, including in the legacy compatibility job."""
+    if orjson is not meteorjson:
+        raise pytest.UsageError("Expected orjson imports to resolve to meteorjson")
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -11,8 +18,18 @@ def initialize_dns_cleanup_worker() -> None:
     # destroys channels for the lifetime of the process. It is library state,
     # not an integration-owned thread. Keep HA's per-test cleanup checks intact
     # so any additional threads, tasks and timers still fail verification.
+    if os.environ.get("TEST_PROFILE") != "minimum":
+        return
+    import pycares
+
     if hasattr(pycares.Channel, "close"):
         pycares.Channel().close()
+
+
+@pytest.fixture
+def hass_config_dir(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """Keep installed cards, blueprints and replay caches out of the checkout."""
+    return str(tmp_path_factory.mktemp("f1-ha"))
 
 
 @pytest.fixture

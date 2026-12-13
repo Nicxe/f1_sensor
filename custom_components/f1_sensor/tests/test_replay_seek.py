@@ -11,7 +11,6 @@ from unittest.mock import AsyncMock
 from homeassistant import config_entries
 from homeassistant.helpers.entity_component import EntityComponent
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import (
     ChampionshipPredictionCoordinator,
@@ -53,6 +52,7 @@ from custom_components.f1_sensor.replay_mode import (
 from custom_components.f1_sensor.sensor import F1TeamRadioSensor
 from custom_components.f1_sensor.team_radio_common import team_radio_clip_id
 from custom_components.f1_sensor.team_radio_media import _find_capture
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import (
     TRACK_MAP_POSITION_STREAM,
     TrackMapPosition,

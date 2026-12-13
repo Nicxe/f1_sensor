@@ -3,12 +3,11 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.f1_sensor.card_data_websocket import _ws_subscribe_card_data
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.context_data import ReplayStatusProjection
 from custom_components.f1_sensor.data_catalog import card_feature_requirements
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def test_dataset_and_runtime_errors_do_not_start_a_subscription(hass):

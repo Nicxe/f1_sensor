@@ -12,10 +12,10 @@ import re
 from time import perf_counter
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.analysis_websocket import _ANALYSIS_HUBS
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import TrackMapPosition
 from custom_components.f1_sensor.track_map_websocket import _TRACK_MAP_HUBS
 

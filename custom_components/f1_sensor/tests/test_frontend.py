@@ -12,13 +12,13 @@ from unittest.mock import AsyncMock
 from homeassistant.components.lovelace.const import DOMAIN as LOVELACE_DATA
 from homeassistant.helpers import issue_registry as ir
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import frontend
 from custom_components.f1_sensor.const import (
     CONF_INSTALL_DASHBOARD_CARDS,
     DOMAIN,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class DummyLovelaceResources:

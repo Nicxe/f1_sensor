@@ -9,12 +9,12 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import dhl_archive as archive
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.history_websocket import HISTORY_PIT_STOPS_WS_TYPE
 from custom_components.f1_sensor.tests import test_dhl_archive
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.tests.test_dhl_archive import API, PAGE, _page, _race
 from custom_components.f1_sensor.tests.test_teammate_duels_integration import _setup
 

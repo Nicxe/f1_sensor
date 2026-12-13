@@ -18,7 +18,6 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import DATA_ENTITY_PLATFORM
 from homeassistant.helpers.storage import Store
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 from yarl import URL
 
 from custom_components.f1_sensor import (
@@ -66,6 +65,7 @@ from custom_components.f1_sensor.signalr import LiveBus
 from custom_components.f1_sensor.team_radio_transcription import (
     TRANSCRIPTION_MANAGER_KEY,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import (
     TrackMapReplayAdapter,
     TrackMapStore,

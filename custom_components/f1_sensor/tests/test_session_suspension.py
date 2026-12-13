@@ -10,12 +10,12 @@ from types import SimpleNamespace
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.data_helpers import _map_session_status_payload
 from custom_components.f1_sensor.signalr import timing_source_payload
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 _CASES = json.loads(
     (Path(__file__).parent / "fixtures/issue_982_suspensions.json").read_text()

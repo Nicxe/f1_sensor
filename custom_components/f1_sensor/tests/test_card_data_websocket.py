@@ -3,8 +3,6 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.f1_sensor.card_data import CardDataStore
 from custom_components.f1_sensor.card_data_websocket import (
     _ws_subscribe_card_data,
@@ -13,6 +11,7 @@ from custom_components.f1_sensor.card_data_websocket import (
 )
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 async def test_subscription_has_own_initial_snapshot_and_unloads(hass):

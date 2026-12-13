@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import sensor as sensor_platform
 from custom_components.f1_sensor.auth import evaluate_f1tv_auth_header
@@ -31,6 +30,7 @@ from custom_components.f1_sensor.sensor import (
     F1TopThreePositionSensor,
     F1TrackStatusSensor,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _coordinator(data=None, data_list=None):

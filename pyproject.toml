@@ -14,6 +14,8 @@ combine-as-imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# Let Home Assistant configure httpx before respx imports it.
+addopts = "-p no:respx"
 markers = ["performance: weekly timing budgets; excluded from PR gates"]
 
 [tool.coverage.run]

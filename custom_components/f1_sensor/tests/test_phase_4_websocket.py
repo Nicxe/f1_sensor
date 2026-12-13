@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.analysis import (
     PHASE4_ANALYSIS_STREAMS,
@@ -30,6 +29,7 @@ from custom_components.f1_sensor.runtime import (
     ProviderRuntime,
     StaticRuntime,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import TrackMapRuntimeData, TrackMapStore
 
 

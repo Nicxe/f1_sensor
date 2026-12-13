@@ -12,9 +12,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.file import WriteError
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.f1_sensor.podium import RACE_SUMMARY_EVENT, RaceSummaryTracker
+from custom_components.f1_sensor.tests.ha_helpers import async_fire_time_changed
 
 
 @pytest.fixture

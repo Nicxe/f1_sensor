@@ -6,7 +6,6 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import lap_position_websocket
 from custom_components.f1_sensor.const import DOMAIN
@@ -16,6 +15,7 @@ from custom_components.f1_sensor.lap_position_websocket import (
     _ws_get_lap_position_session,
     async_register_lap_position_websocket,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class FakeConnection:

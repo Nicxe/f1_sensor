@@ -12,13 +12,13 @@ from unittest.mock import AsyncMock, Mock
 
 from homeassistant.helpers import issue_registry as ir
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.f1_sensor import _async_close_runtime_mapping, auth
 from custom_components.f1_sensor.const import CONF_LIVE_TIMING_AUTH_HEADER, DOMAIN
+from custom_components.f1_sensor.tests.ha_helpers import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 
 def _header(expires: datetime) -> str:

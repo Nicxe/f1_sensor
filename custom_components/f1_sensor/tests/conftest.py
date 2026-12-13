@@ -3,9 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 import types
+from unittest.mock import Mock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 ROOT = Path(__file__).resolve().parents[3]
 CUSTOM_COMPONENTS = ROOT / "custom_components"
@@ -22,6 +24,14 @@ if "custom_components" not in sys.modules:
     namespace = types.ModuleType("custom_components")
     namespace.__path__ = [str(CUSTOM_COMPONENTS)]
     sys.modules["custom_components"] = namespace
+
+
+@pytest.fixture
+def schedule_reload(hass, monkeypatch) -> Mock:
+    """Check the requested entry without starting an integration in a flow test."""
+    reload_entry = Mock()
+    monkeypatch.setattr(hass.config_entries, "async_schedule_reload", reload_entry)
+    return reload_entry
 
 
 @pytest.fixture(scope="session")

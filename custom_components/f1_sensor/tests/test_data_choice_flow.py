@@ -3,11 +3,11 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import async_migrate_entry, async_setup_entry
 from custom_components.f1_sensor.config_flow import F1OptionsFlow
 from custom_components.f1_sensor.const import DOMAIN
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def entry(hass, minor_version=3):

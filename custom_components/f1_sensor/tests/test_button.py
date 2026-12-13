@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 from homeassistant.helpers.entity import EntityCategory
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 from yarl import URL
 
 from custom_components.f1_sensor.auth import (
@@ -22,6 +21,7 @@ from custom_components.f1_sensor.button import (
     async_setup_entry,
 )
 from custom_components.f1_sensor.const import CONF_LIVE_TIMING_AUTH_HEADER, DOMAIN
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class _TestJolpicaClient:

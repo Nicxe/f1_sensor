@@ -11,7 +11,6 @@ from aiohttp import ClientConnectionError, ClientResponseError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ConfigEntryNotReady
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import F1DataCoordinator, F1SprintResultsCoordinator
 from custom_components.f1_sensor.const import DOMAIN, SPRINT_RESULTS_URL
@@ -25,6 +24,7 @@ from custom_components.f1_sensor.jolpica import (
     JolpicaRouteNotFoundError,
     JolpicaTemporaryError,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 _URL = "https://api.jolpi.ca/ergast/f1/current.json"
 _USER_AGENT = "HomeAssistantF1Sensor/1.0.0 HomeAssistant/2026.7.0"

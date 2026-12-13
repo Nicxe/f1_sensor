@@ -11,7 +11,6 @@ from unittest.mock import Mock
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor import (
@@ -26,6 +25,7 @@ from custom_components.f1_sensor.const import (
 )
 from custom_components.f1_sensor.sensor import F1DriverPositionsSensor
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.tests.test_auth import _jwt
 
 

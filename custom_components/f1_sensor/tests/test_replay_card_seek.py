@@ -12,14 +12,14 @@ from unittest.mock import AsyncMock, Mock, patch
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.f1_sensor.card_data_websocket import _ws_subscribe_card_data
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.replay_mode import ReplayIndex, ReplayState
+from custom_components.f1_sensor.tests.ha_helpers import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 REPLAY_OBSERVATIONS = (
     "track_weather",

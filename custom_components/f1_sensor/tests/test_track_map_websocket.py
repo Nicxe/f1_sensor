@@ -9,7 +9,6 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import track_map, track_map_websocket
 from custom_components.f1_sensor.const import DOMAIN
@@ -24,6 +23,7 @@ from custom_components.f1_sensor.runtime import (
     ProviderRuntime,
     StaticRuntime,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import (
     TRACK_MAP_STATUS_NO_POSITION_DATA,
     TRACK_MAP_STATUS_NO_SESSION,

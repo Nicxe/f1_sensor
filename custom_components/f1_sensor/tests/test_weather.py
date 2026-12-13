@@ -11,7 +11,6 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.setup import async_setup_component
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import weather as weather_platform
 from custom_components.f1_sensor.const import (
@@ -36,6 +35,7 @@ from custom_components.f1_sensor.race_weather import (
     wmo_condition,
 )
 from custom_components.f1_sensor.sensor import F1WeatherSensor
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.weather import F1RaceWeatherEntity
 
 _LOGGER = logging.getLogger(__name__)

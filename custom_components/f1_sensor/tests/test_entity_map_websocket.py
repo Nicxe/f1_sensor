@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.card_data import DATA_PRODUCTS
 from custom_components.f1_sensor.const import DOMAIN
@@ -12,6 +11,7 @@ from custom_components.f1_sensor.entity_map_websocket import (
     _ws_get_entity_map,
     async_register_entity_map_websocket,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class _Connection:
