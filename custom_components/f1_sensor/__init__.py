@@ -226,7 +226,12 @@ from .schedule_laps import (
     scheduled_laps_query_url,
     validate_session_page,
 )
-from .sector_bests import INTERRUPTED, SectorBests, completed_sector_lap
+from .sector_bests import (
+    INTERRUPTED,
+    SectorBests,
+    completed_sector_lap,
+    pit_finish_correction,
+)
 from .session_rain_risk import SessionRainRiskCoordinator
 from .signalr import (
     AUTH_GATED_LIVE_STREAMS,
@@ -7111,7 +7116,16 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             changed = True
 
         if self._record_lap_for_history(
-            rn, lap_time, lap_num, explicit_number=explicit_number, snapshot=snapshot
+            rn,
+            lap_time,
+            lap_num,
+            explicit_number=explicit_number,
+            snapshot=snapshot,
+            # TimingAppData can repeat before the next TimingData update.
+            # Only the latter establishes the time for the matching splits.
+            previous_time=(
+                None if record_stint else timing.get("last_lap_status", {}).get("time")
+            ),
         ):
             changed = True
         # A merged LastLapTime can predate the current set. The checkpoint
@@ -7319,6 +7333,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                     timing["interval"] = ival
                     changed = True
             if "LastLapTime" in td:
+                # Clear before lap ingestion can relabel a shared best sector.
+                if (
+                    not payload.get("_f1_snapshot")
+                    and "_f1_sector_bests" not in payload
+                    and (correction := pit_finish_correction(td)) is not None
+                ):
+                    td = correction
+                    self._reset_sector_state(entry["sectors"], reset_best=False)
+                    changed = True
                 last_lap_payload = td["LastLapTime"]
                 last_lap = self._get_value(td, "LastLapTime", "Value")
                 lap_num = number_of_laps
@@ -7415,14 +7438,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                             timing.get("in_pit")
                             and entry["sectors"]["current"][2]["time"] is not None
                         )
-                        or (
-                            td.get("PitOut") is True
-                            and all(
-                                isinstance(sectors_raw.get(str(i)), dict)
-                                and sectors_raw[str(i)].get("Value") == ""
-                                for i in (0, 1)
-                            )
-                        )
+                        or td.get("PitOut") is True
                     )
                 ):
                     self._reset_sector_state(entry["sectors"], reset_best=False)
@@ -8416,6 +8432,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         *,
         explicit_number: Any = None,
         snapshot: bool = False,
+        previous_time: str | None = None,
     ) -> bool:
         """Record a completed lap time in the driver's lap history.
 
@@ -8446,10 +8463,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
 
         if changed:
             self._update_fastest_lap(rn, use_lap_num, lap_time)
-        # A stint update can echo the same in-lap time with the previous
-        # counter. Keep the matching splits together without renumbering history.
-        if timing.get("in_pit") and self._sector_bests.matches_next_splits(
-            rn, use_lap_num, lap_time
+        # A stint can echo or correct the in-lap with the previous counter.
+        # Keep all three splits on their proven lap in either arrival order.
+        if timing.get("in_pit") and any(
+            self._sector_bests.matches_next_splits(rn, use_lap_num, value)
+            for value in (lap_time, previous_time)
+            if value
         ):
             return changed
         sectors_changed = self._mark_sector_lap_completed(entry, use_lap_num)
