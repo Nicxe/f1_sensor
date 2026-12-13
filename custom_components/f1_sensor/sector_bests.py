@@ -29,6 +29,26 @@ def _seconds(value: str) -> float | None:
         return None
 
 
+def pit_finish_correction(row: dict) -> dict | None:
+    """Clear an impossible S3 before merging an unnumbered timing delta."""
+    if "NumberOfLaps" in row or not isinstance(last := row.get("LastLapTime"), dict):
+        return None
+    sectors = row.get("Sectors")
+    if not isinstance(sectors, dict) or not isinstance(
+        finish := sectors.get("2"), dict
+    ):
+        return None
+    value, total = finish.get("Value"), last.get("Value")
+    if not isinstance(value, str) or not isinstance(total, str):
+        return None
+    split, lap = _seconds(value), _seconds(total)
+    if split is None or lap is None or split < lap:
+        return None
+    # Miami FP1 2026 added the whole pit lap to the previous S3. Neither
+    # the accumulated time nor the previous finish describes this lap.
+    return {**row, "Sectors": {**sectors, "2": {**finish, "Value": ""}}}
+
+
 def _matching_total(value: object, splits: list) -> bool:
     if not isinstance(value, str) or (total := _seconds(value)) is None:
         return False

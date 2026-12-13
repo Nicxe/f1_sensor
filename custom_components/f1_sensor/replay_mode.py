@@ -42,7 +42,7 @@ from .lap_history import MAX_TYRE_STINTS_PER_DRIVER, record_lap_time
 from .live_window import race_start_is_stale
 from .replay_start import ReplayStartReferenceController
 from .replay_timestamp import parse_replay_timestamp_ms
-from .sector_bests import SectorBests
+from .sector_bests import SectorBests, pit_finish_correction
 from .signalr import timing_source_payload
 from .starting_grid import (
     GridStream,
@@ -123,7 +123,7 @@ INDEX_STATUS_NO_DATA = "no_data"
 INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
-CACHE_VERSION = 28
+CACHE_VERSION = 29
 NORMALIZATION_VERSION = 3
 _DAY_MS = 86_400_000
 _RADIO_CLOCK_WINDOW = timedelta(hours=12)
@@ -244,6 +244,23 @@ class ReplayFrame:
     timestamp_ms: int  # Milliseconds from file start
     stream: str
     payload: dict
+
+
+def _correct_pit_finishes(frame: ReplayFrame) -> ReplayFrame:
+    """Apply raw corrections before both bests and snapshots inherit a lap count."""
+    lines = frame.payload.get("Lines")
+    if frame.stream != "TimingData" or not isinstance(lines, dict):
+        return frame
+    corrections = {
+        rn: corrected
+        for rn, row in lines.items()
+        if isinstance(row, dict)
+        and (corrected := pit_finish_correction(row)) is not None
+    }
+    if not corrections:
+        return frame
+    payload = {**frame.payload, "Lines": {**lines, **corrections}}
+    return ReplayFrame(frame.timestamp_ms, frame.stream, payload)
 
 
 def _without_future_grid(payload: dict) -> dict:
@@ -2485,6 +2502,7 @@ class ReplaySessionManager:
             if frame.stream in skip_initial:
                 continue
             if frame.stream in _SECTOR_STREAMS and isinstance(frame.payload, dict):
+                frame = _correct_pit_finishes(frame)
                 self._observe_replay_sectors(sector_bests, timingdata_state, frame)
             if frame.stream == "SessionInfo" and isinstance(frame.payload, dict):
                 info, changed = self._merge_replay_session_info(
@@ -2746,6 +2764,7 @@ class ReplaySessionManager:
             return
 
         if frame.stream in _SECTOR_STREAMS:
+            frame = _correct_pit_finishes(frame)
             self._observe_replay_sectors(
                 accumulator["sector_bests"], accumulator["timingdata_state"], frame
             )

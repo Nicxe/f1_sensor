@@ -302,6 +302,94 @@ async def test_pit_exit_explicitly_clears_all_current_splits(hass):
     await coord.async_close()
 
 
+@pytest.mark.parametrize(
+    "delta",
+    [
+        {"2": {"Value": ""}},  # Barcelona FP2, car 30
+        {"0": {"PersonalFastest": False}, "1": {"Value": ""}, "2": {"Value": ""}},
+    ],
+)
+async def test_partial_pit_exit_clear_keeps_best_but_no_current_finish(hass, delta):
+    """S3 can be cleared without a corresponding S1 value on pit exit."""
+    coord = _make_coord(hass)
+    _merge_sector(
+        coord,
+        "30",
+        2,
+        {"Value": "32.837", "PersonalFastest": True},
+        NumberOfLaps=4,
+        LastLapTime={"Value": "1:36.200"},
+    )
+    _merge_sector(coord, "30", 2, {"OverallFastest": False}, InPit=True)
+    assert _driver_attributes(hass, coord, "30")["sector_3"] == 32.837
+    row = {"InPit": False, "PitOut": True, "NumberOfLaps": 5, "Sectors": delta}
+    coord._merge_timingdata({"Lines": {"30": row}})
+    driver = _driver_attributes(hass, coord, "30")
+    assert driver["sector_3"] is driver["sector_3_lap"] is None
+    assert driver["sector_current_lap"] is driver["last_completed_sector"] is None
+    _assert_best(driver, 2, 32.837, 4, None)
+    await coord.async_close()
+
+
+@pytest.mark.parametrize("mode", ["live", "stint_first", "initial", "checkpoint"])
+async def test_impossible_pit_finish_clears_until_corrected(hass, mode):
+    """Miami FP1, car 81. A pit correction exceeds its own lap time."""
+    coord = _make_coord(hass)
+    rows = [
+        {"NumberOfLaps": 24, "LastLapTime": {"Value": "1:33.121"}},
+        {"Sectors": {"0": {"Value": "32.531"}}},
+        {"Sectors": {"1": {"Value": "34.906"}}},
+        {"InPit": True},
+        {
+            "Sectors": {"2": {"Value": "31.171", "PersonalFastest": True}},
+            "LastLapTime": {"Value": "1:38.608"},
+        },
+        {"Sectors": {"2": {"Value": "92.812"}}, "LastLapTime": {"Value": "1:01.641"}},
+    ]
+    frames = [
+        ReplayFrame(i, "TimingData", {"Lines": {"81": row}})
+        for i, row in enumerate(rows)
+    ]
+    echo = {"Lines": {"81": {"Stints": {"2": {"LapTime": "1:01.641"}}}}}
+    if mode == "stint_first":
+        # A numbered stint update can arrive before the timing correction.
+        for frame in frames[:-1]:
+            coord._merge_timingdata(frame.payload)
+        echo["Lines"]["81"]["Stints"]["2"]["LapNumber"] = 24
+        coord._merge_timingapp(echo)
+        coord._merge_timingapp(echo)  # Retransmission before the timing update
+        coord._merge_timingdata(frames[-1].payload)
+    elif mode == "live":
+        for frame in frames:
+            coord._merge_timingdata(frame.payload)
+        coord._merge_timingapp(echo)
+    else:
+        coord._handle_live_state(True, "replay")
+        manager = ReplaySessionManager(hass, "entry", SimpleNamespace())
+        frames.append(ReplayFrame(len(rows), "TimingAppData", echo))
+        if mode == "initial":
+            state = manager._build_initial_state(frames, len(rows))
+        else:
+            acc = manager._new_seek_checkpoint_accumulator()
+            for frame in frames:
+                manager._accumulate_seek_checkpoint_frame(acc, frame)
+            state = manager._seek_checkpoint_state(acc)
+        coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+    assert rows[-1]["Sectors"]["2"]["Value"] == "92.812"
+    _merge_sector(coord, "81", 2, {"PersonalFastest": True})
+    driver = _driver_attributes(hass, coord, "81")
+    assert driver["sector_3"] is driver["sector_3_lap"] is None
+    assert driver["sector_current_lap"] is driver["last_completed_sector"] is None
+    _assert_best(driver, 2, 31.171, 25, None)
+    _merge_sector(
+        coord, "81", 2, {"Value": "31.171"}, LastLapTime={"Value": "1:38.608"}
+    )
+    driver = _driver_attributes(hass, coord, "81")
+    assert (driver["sector_3"], driver["sector_3_lap"]) == (31.171, 25)
+    _assert_best(driver, 2, 31.171, 25, None)
+    await coord.async_close()
+
+
 async def test_mixed_snapshot_keeps_the_individual_lap_of_each_split(hass):
     """A missing new S1 must not relabel S2/S3 at a replay checkpoint."""
     coord = _make_coord(hass)
