@@ -77,7 +77,9 @@ def details(key, attrs):
     return {}
 
 
-_RULING = re.compile(r"NOTED|INVESTIGAT|NO FURTHER|PENALTY|REPRIMAND", re.I)
+_RULING = re.compile(
+    r"NOTED|INVESTIGAT|NO FURTHER|PENALTY|REPRIMAND|FIA STEWARDS: WARNING FOR CAR", re.I
+)
 _TIME = re.compile(r"\((\d\d:\d\d:\d\d)\)")
 
 
@@ -119,6 +121,20 @@ def _incidents(messages):
         reason = clean.partition(" - ")[2].strip()
         issued = "PENALTY FOR CAR" in text or "REPRIMAND (" in text
         penalty = clean.partition(" FOR CAR")[0].strip()
+        if text.startswith("FIA STEWARDS: WARNING FOR CAR "):
+            ruled = [
+                event
+                for event in active
+                if cars <= event.cars
+                and when
+                and when == event.time
+                and reason
+                and reason == event.reason
+                and (not where or not event.turn or where == event.turn)
+            ]
+            if len(ruled) == 1:
+                active.remove(ruled[0])
+            continue
         if "PENALTY SERVED" in text:
             matching = [
                 p
@@ -165,6 +181,15 @@ def _incidents(messages):
             specific = [event for event in candidates if event.reason == reason]
             if specific:
                 candidates = specific
+        if update and not candidates and when and where and reason:
+            replacements = [
+                event
+                for event in active
+                if (event.time, event.turn, event.reason) == (when, where, reason)
+                and (not noted or event.phase == "noted")
+            ]
+            if len(replacements) == 1:
+                candidates = replacements
         # Two identical undated offences can be noted on different laps.
         # Apply indistinguishable rulings in the order the notes were issued.
         if len({(e.cars, e.time, e.turn, e.reason) for e in candidates}) > 1:
