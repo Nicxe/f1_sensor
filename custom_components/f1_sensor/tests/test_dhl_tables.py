@@ -203,7 +203,9 @@ def test_all_published_times_including_zero_points_and_unknown_laps() -> None:
 
 def test_optional_fields_and_escaped_text() -> None:
     body = _row("2.001", "", "-").replace("McLaren", "A &amp; B")
-    assert parse_race(_race(body), 855) == [
+    response = _race(body)
+    response["data"]["chart"] = [{"duration": 2.001}]
+    assert parse_race(response, 855) == [
         {
             "team": "A & B",
             "driver": "Norris",
@@ -263,3 +265,57 @@ def test_invalid_or_incomplete_response_does_not_replace_valid_data(data: dict) 
 def test_unusable_stationary_time_rejects_the_refresh(duration: str) -> None:
     with pytest.raises(ValueError):
         parse_race(_race(_row(duration)), 855)
+
+
+def test_interrupted_widget_is_invalid_even_after_a_complete_label():
+    broken = _ARCHIVE.split("</label>", 1)[0] + "</label>"
+    with pytest.raises(ValueError):
+        parse_season(broken, 2025)
+    assert parse_season(_ARCHIVE, 2025)[0] == 7588
+
+
+def test_chart_is_a_subset_of_the_detailed_times():
+    body = "".join(_row(f"2.{i:02}", str(i)) for i in range(1, 12))
+    race = _race(body + _row("47.700", "55"))
+    chart = [{"duration": 2 + i / 100} for i in range(1, 11)]
+    race["data"]["chart"] = chart
+    rows = parse_race(race, 855)
+    assert len(rows) == 12 and rows[-1]["time_ms"] == 47700
+    assert all(row["points"] == 0 for row in rows)
+    # The table still has eleven rows for a top ten after losing the fastest.
+    race["htmlList"]["table"] = race["htmlList"]["table"].replace(_row("2.01", "1"), "")
+    with pytest.raises(ValueError):
+        parse_race(race, 855)
+
+
+def test_selector_cannot_use_inputs_from_outside_its_closed_widget():
+    moved = _ARCHIVE.replace('7588">', '7588"></section>', 1).replace(
+        "</label>\n</section>", "</label>", 1
+    )
+    with pytest.raises(ValueError):
+        parse_season(moved, 2025)
+
+
+def test_tied_time_cannot_hide_a_missing_driver():
+    winner = _row("1.91", "16", "25")
+    other = _row("1.91", "31").replace("Norris", "Piastri")
+    race = _race(winner + other + _row("2.83"))
+    race["data"]["chart"] = [
+        {"team": "McLaren", "lastName": "Norris", "lap": 16, "duration": 1.91}
+    ]
+    assert len(parse_race(race, 855)) == 3
+    race["htmlList"]["table"] = race["htmlList"]["table"].replace(winner, "")
+    with pytest.raises(ValueError):
+        parse_race(race, 855)
+
+
+def test_different_precision_and_tied_times_match_once_in_any_order():
+    race = _race(_row("2.00", "12") + _row("2.004", "13"))
+    chart = [{"duration": 2.00}, {"duration": 1.999}]
+    race["data"]["chart"] = chart
+    assert len(parse_race(race, 855)) == 2
+    chart.reverse()
+    assert len(parse_race(race, 855)) == 2
+    chart[1] = {"duration": 1.999}
+    with pytest.raises(ValueError):
+        parse_race(race, 855)

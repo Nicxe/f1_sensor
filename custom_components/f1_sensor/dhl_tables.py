@@ -32,12 +32,19 @@ class _SeasonPage(HTMLParser):
         self.forms: dict[str, list[tuple[str, str]]] = {}
         self.labels: dict[str, str] = {}
         self._year: int | None = None
+        self._widget_tag = ""
+        self._widget_depth = 0
+        self._widget_url = ""
+        self._widget_form = ""
+        self.closed_widgets: set[str] = set()
         self._season_years: set[int] = set()
         self._label = ""
         self._text: list[str] | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
+        if tag == self._widget_tag:
+            self._widget_depth += 1
         if tag in {"h1", "h2", "label"}:
             self._text = []
             self._label = attributes.get("for") or ""
@@ -51,9 +58,19 @@ class _SeasonPage(HTMLParser):
                 if year and year != int(suffix[1]):
                     raise ValueError("Inconsistent award season")
                 year = int(suffix[1])
-            self.widgets.append((year, kind, attributes.get("data-url") or ""))
+            url = attributes.get("data-url") or ""
+            self.widgets.append((year, kind, url))
+            if kind == "event_info":
+                if self._widget_depth:
+                    raise ValueError("Nested or unfinished race selector")
+                self._widget_tag = tag
+                self._widget_url = url
+                self._widget_form = f"f1-award-form-{url.rsplit('/', 1)[-1]}"
+                self._widget_depth = 1
         elif tag == "input" and attributes.get("type") == "radio":
             name = attributes.get("name") or ""
+            if name != self._widget_form or not self._widget_depth:
+                return
             self.forms.setdefault(name, []).append(
                 (attributes.get("id") or "", attributes.get("value") or "")
             )
@@ -63,12 +80,17 @@ class _SeasonPage(HTMLParser):
             self._text.append(data)
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == self._widget_tag:
+            self._widget_depth -= 1
+            if not self._widget_depth:
+                self.closed_widgets.add(self._widget_url)
+                self._widget_tag = ""
         if self._text is None or tag not in {"h1", "h2", "label"}:
             return
         text = " ".join("".join(self._text).split())
         self._text = None
         if tag == "label":
-            if self._label.startswith("f1-award-form-"):
+            if self._widget_depth and self._label.startswith(f"{self._widget_form}_"):
                 if self._label in self.labels:
                     raise ValueError("Duplicate event label")
                 self.labels[self._label] = text
@@ -104,6 +126,8 @@ def parse_season(html: str, year: int) -> tuple[int, list[tuple[int, str]]]:
     """Return the selected season's race widget and ordered event identifiers."""
     page = _page(html)
     element = page.element(year, "event_info")
+    if f"/api/f1-award-element-data/{element}" not in page.closed_widgets:
+        raise ValueError("Unfinished race selector")
     form = f"f1-award-form-{element}"
     events: dict[int, str] = {}
     for key, raw_id in page.forms.get(form, []):
@@ -198,6 +222,64 @@ def _optional_number(text: str) -> int | None:
     return int(text)
 
 
+def _milliseconds(value: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,4}(?:\.[0-9]{1,3})?", value):
+        raise ValueError("Invalid stop duration")
+    whole, _, fraction = value.partition(".")
+    return int(whole) * 1000 + int(fraction.ljust(3, "0"))
+
+
+def _chart_match(item: dict, duration: int, row: dict) -> bool:
+    """Compare stationary seconds, allowing for rounding to hundredths."""
+    ms = row["time_ms"]
+    if duration != ms:
+        rounded = duration % 10 == 0 or ms % 10 == 0
+        if not rounded or abs(ms - duration) > 5:
+            return False
+    # Some leaderboards supply only times. When present, use the identity
+    # to avoid letting a tied time from another service mask a missing row.
+    for field, column in (("team", "team"), ("lastName", "driver")):
+        name = item.get(field)
+        if (
+            isinstance(name, str)
+            and name.strip()
+            and (" ".join(name.split()).casefold() != row[column].casefold())
+        ):
+            return False
+    lap = item.get("lap")
+    return not lap or not row["lap"] or str(lap) == str(row["lap"])
+
+
+def _check_chart(chart: list, stops: list[dict[str, Any]]) -> None:
+    """Require a distinct table row for each timed leaderboard entry."""
+    candidates = []
+    for item in chart:
+        if not isinstance(item, dict) or item.get("duration") is None:
+            continue
+        duration = _milliseconds(str(item["duration"]))
+        candidates.append(
+            [i for i, row in enumerate(stops) if _chart_match(item, duration, row)]
+        )
+
+    # Ties and rounded values can share candidates. Reassign an earlier match
+    # when necessary so that neither leaderboard nor table order matters.
+    owner: dict[int, int] = {}
+
+    def assign(index: int, seen: set[int]) -> bool:
+        for row in candidates[index]:
+            if row in seen:
+                continue
+            seen.add(row)
+            if row not in owner or assign(owner[row], seen):
+                owner[row] = index
+                return True
+        return False
+
+    for index in range(len(candidates)):
+        if not assign(index, set()):
+            raise ValueError("Chart stop missing from the race table")
+
+
 def parse_race(payload: dict[str, Any], event_id: int) -> list[dict[str, Any]]:
     """Read all published services, including those outside the points."""
     envelope = _mapping(payload)
@@ -227,14 +309,9 @@ def parse_race(payload: dict[str, Any], event_id: int) -> list[dict[str, Any]]:
     stops = []
     seen = set()
     for _, team, driver, duration, lap, points in table.rows[1:]:
-        if (
-            not team
-            or not driver
-            or not re.fullmatch(r"[0-9]{1,4}(?:\.[0-9]{1,3})?", duration)
-        ):
+        if not team or not driver:
             raise ValueError("Invalid timed stop")
-        whole, _, fraction = duration.partition(".")
-        time_ms = int(whole) * 1000 + int(fraction.ljust(3, "0"))
+        time_ms = _milliseconds(duration)
         lap_number = _optional_number(lap) or None
         identity = (team, driver, lap_number, time_ms)
         if not time_ms or identity in seen:
@@ -249,4 +326,6 @@ def parse_race(payload: dict[str, Any], event_id: int) -> list[dict[str, Any]]:
                 "points": _optional_number(points),
             }
         )
+    if chart:
+        _check_chart(chart, stops)
     return stops

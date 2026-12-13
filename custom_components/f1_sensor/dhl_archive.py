@@ -180,7 +180,8 @@ class PitStopArchive:
             and not (err.headers or {}).get("Retry-After")
         )
         if missing or isinstance(err, (ValueError, RecursionError)):
-            self._invalid_tables += 1
+            if key.startswith("race:"):
+                self._invalid_tables += 1
             if self._invalid_tables < _MAX_INVALID_TABLES:
                 target = f"retry:{key}"
         now = self._clock()
@@ -294,7 +295,6 @@ class PitStopArchive:
                         self._headers = {
                             "User-Agent": await build_user_agent(self._hass)
                         }
-                    self._invalid_tables = 0
                     try:
                         return await self._read_season(year)
                     finally:
@@ -314,6 +314,11 @@ class PitStopArchive:
         if not _valid_calendar(calendar, year, current):
             calendar = {}
         stale = not calendar or calendar["next_check"] <= self._clock()
+        if not calendar and not current:
+            # At rollover the last verified calendar can still be the current one.
+            prior = self._read(f"calendar:{year}:current")
+            if _valid_calendar(prior, year, True):
+                calendar = prior
         if (
             not cache_only
             and stale
@@ -321,17 +326,28 @@ class PitStopArchive:
             and not self._cooling_down(f"retry:{key}")
         ):
             try:
-                calendar = await self._calendar(year, current)
+                updated = await self._calendar(year, current)
+                eligible = {
+                    (event["id"], event["venue"])
+                    for event in updated["events"]
+                    if not current or event["date"] < now.date().isoformat()
+                }
+                for event in calendar.get("events", ()):
+                    if (event["id"], event["venue"]) in eligible:
+                        continue
+                    # An archive has no scheduled future events. Keep its known
+                    # coverage even when some results have yet to be published.
+                    if not current and event["date"] is None:
+                        raise ValueError("Archived race missing from calendar")
+                    cached = self._read(f"race:{year}:{event['id']}")
+                    if cached.get("rows") and _valid_rows(cached["rows"]):
+                        raise ValueError("Calendar omits a published race")
             except (ClientError, TimeoutError, ValueError, RecursionError) as err:
                 self._backoff(key, err)
             else:
+                calendar = updated
                 self._save(key, calendar)
                 stale = False
-        if not calendar and not current:
-            # The last season may still be waiting to move into the archive.
-            prior = self._read(f"calendar:{year}:current")
-            if _valid_calendar(prior, year, True):
-                calendar = prior
         if not calendar:
             return _summary(year, "unavailable")
         # DHL supplies a day, not the finish time. Wait until the next UTC day.

@@ -9046,15 +9046,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
                 if data_root.get(_NO_SPOILER_SWITCH_ENTRY_KEY) == entry.entry_id:
                     data_root.pop(_NO_SPOILER_SWITCH_ENTRY_KEY, None)
-            # Keep only real entry dicts (exclude our domain-level markers)
-            remaining_entries = [
-                k
-                for k in data_root.keys()
-                if isinstance(k, str)
-                and k not in _DOMAIN_ROOT_INTERNAL_KEYS
-                and k != _NO_SPOILER_MANAGER_KEY
-            ]
-            if not remaining_entries:
+            # Domain registration flags (including HTTP media views) outlive
+            # entries. Only a configured entry with a runtime mapping owns work.
+            if not any(
+                other.entry_id in data_root
+                for other in hass.config_entries.async_entries(DOMAIN)
+            ):
                 await async_close_pit_stop_archive(hass)
                 stats = data_root.get(_JOLPICA_STATS_KEY)
                 unsub = stats.get("unsub") if isinstance(stats, dict) else None

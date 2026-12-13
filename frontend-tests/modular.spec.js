@@ -1965,6 +1965,86 @@ test('season pit stops request only a visible year and show coverage and saved r
   expect(await page.evaluate(() => window.fixtureCard.history.resources.size)).toBe(0);
 });
 
+async function mountPitArchive(page) {
+  await page.evaluate(() => {
+    window.mountModular({ config: { context: { show_freeze_control: true }, modules: [{ type: 'archive', options: {
+      year: 2024, content: 'pit_stop_statistics',
+    } }] } });
+    const card = window.fixtureCard, demo = window.fixtureDemo;
+    const connection = new EventTarget(); connection.connected = true;
+    connection.subscribeEvents = async () => () => {};
+    connection.subscribeMessage = async () => () => {};
+    window.pitRequests = [];
+    card.previewData = null;
+    card.hass = { ...demo.hass, connection, callWS: async query => {
+      if (query.type === 'f1_sensor/entities') return demo.preview.entries;
+      if (query.type !== 'f1_sensor/history/pit_stops') throw new Error('Unexpected request');
+      window.pitRequests.push(query);
+      const payload = demo.preview.history(query).data.payload;
+      const stats = value => ({ team: 'Team ' + value, stops: 1, races: 1, median: value, fastest: value,
+        under_three: Number(value < 3), five_or_more: Number(value >= 5) });
+      if (query.year === 2024) return { ...payload, completed_races: 1, published_races: 1,
+        teams: [stats(1.8), stats(2.999), stats(4.999), stats(5),
+          { ...stats(2.999), team: 'Even', stops: 2, median: 2.9995 }] };
+      const failed = Number(query.year !== 2022), pending = Number(query.year !== 2021);
+      return { ...payload, status: failed ? 'unavailable' : 'pending', completed_races: failed + pending,
+        failed_races: failed, pending_races: pending, published_races: 0, teams: [] };
+    } };
+  });
+  await expect(page.getByRole('table', { name: 'Pit stops by team' })).toBeVisible();
+}
+
+test('season pit stops keep precision at duration thresholds', async ({ page }) => {
+  await mountPitArchive(page);
+  const table = page.getByRole('table', { name: 'Pit stops by team' });
+  await page.locator('summary').filter({ hasText: 'Stops by duration' }).click();
+  const stats = page.getByRole('table', { name: 'Stops by duration' });
+  for (const [time, fastest, under, over] of [
+    [1.8, '1.80', '100%', '0%'], [2.999, '2.999', '100%', '0%'],
+    [4.999, '4.999', '0%', '0%'], [5, '5.00', '0%', '100%'],
+  ]) {
+    const row = table.getByRole('row').filter({ hasText: 'Team ' + time });
+    await expect(row.getByRole('cell')).toHaveText([time.toFixed(3) + ' s', fastest + ' s']);
+    const counts = stats.getByRole('row').filter({ hasText: 'Team ' + time }).getByRole('cell');
+    await expect(counts).toHaveText([under, over].map(value => value + (value === '100%' ? '1/1' : '0/1')));
+  }
+  await expect(table.getByRole('row').filter({ hasText: 'Even' })).toContainText('2.9995 s');
+});
+
+test('season pit stops disable refresh until the frozen card resumes', async ({ page }) => {
+  await mountPitArchive(page);
+  const refresh = page.getByRole('button', { name: 'Check for updated results' });
+  await expect(refresh).toBeEnabled();
+  await page.getByRole('button', { name: 'Freeze view', exact: true }).click();
+  await expect(refresh).toBeDisabled();
+  await refresh.evaluate(button => button.click());
+  expect(await page.evaluate(() => window.pitRequests.length)).toBe(1);
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(refresh).toBeEnabled();
+  const count = await page.evaluate(() => window.pitRequests.length);
+  await refresh.click();
+  await expect.poll(() => page.evaluate(() => window.pitRequests.length)).toBe(count + 1);
+});
+
+test('season pit stops separate unpublished and failed races without any results', async ({ page }) => {
+  await mountPitArchive(page);
+  const year = page.getByRole('combobox', { name: 'Year' });
+  const missing = page.getByText('Grands Prix without published times: 1');
+  const failed = page.getByText('Unavailable Grands Prix: 1');
+  for (const [season, pending, failures] of [['2023', 1, 1], ['2022', 1, 0], ['2021', 0, 1]]) {
+    await year.selectOption(season);
+    await expect(page.getByText(failures ? 'Stationary stop times are currently unavailable.'
+      : 'No stationary times have been published for this season yet.')).toBeVisible();
+    await expect(missing).toHaveCount(pending);
+    await expect(failed).toHaveCount(failures);
+    await expect(page.getByRole('table', { name: 'Pit stops by team' })).toHaveCount(0);
+  }
+  await year.selectOption('2024');
+  await expect(page.getByRole('table', { name: 'Pit stops by team' })).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  await expect(missing).toHaveCount(0);
+});
+
 test('season pit stops editor hides session options and preserves the custom classification', async ({ page }) => {
   await page.evaluate(() => window.mountModular({ editor: true, config: { modules: [{
     type: 'archive', fields: ['driver', 'points'], options: { year: 2024, round: '1' },
