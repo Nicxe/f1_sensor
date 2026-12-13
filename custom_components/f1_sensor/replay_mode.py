@@ -123,7 +123,7 @@ INDEX_STATUS_NO_DATA = "no_data"
 INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
-CACHE_VERSION = 24
+CACHE_VERSION = 26
 NORMALIZATION_VERSION = 2
 ARCHIVE_IDENTITY_VERSION = 1
 FORMATION_SEARCH_WINDOW = timedelta(seconds=90)
@@ -299,13 +299,64 @@ def _replay_frame_order(frame: ReplayFrame) -> int:
     return _REPLAY_CONTEXT_ORDER.get(frame.stream, 3)
 
 
-def _ordered_replay_frames(lines: Iterable[bytes]) -> Iterator[ReplayFrame]:
+def _scheduled_race_start(session: ReplaySession | None) -> datetime | None:
+    if getattr(session, "session_type", None) not in ("Race", "Sprint"):
+        return None
+    return session.start_utc
+
+
+def _race_control_in_window(payload: Any, start: datetime) -> Any:
+    """Previous sessions can appear alongside valid notices in one archive update."""
+
+    def keep(item: Any) -> bool:
+        if not isinstance(item, dict):
+            return True
+        stamp = (
+            item.get("Utc")
+            or item.get("utc")
+            or item.get("processedAt")
+            or item.get("timestamp")
+        )
+        when = _parse_optional_utc(stamp) if isinstance(stamp, str) else None
+        if when is None or not race_start_is_stale(when, start):
+            return True
+        # Race Control also publishes a three-hour pre-race bulletin. It can
+        # arrive alongside flags long after the time of the observation.
+        return (
+            when >= start - timedelta(hours=3)
+            and "BEFORE THE F1 RACE" in str(item.get("Message", "")).upper()
+        )
+
+    if isinstance(payload, list):
+        return [item for item in payload if keep(item)]
+    if not isinstance(payload, dict):
+        return payload
+    messages = payload.get("Messages")
+    if isinstance(messages, dict):
+        return {**payload, "Messages": {k: v for k, v in messages.items() if keep(v)}}
+    if isinstance(messages, list):
+        return {**payload, "Messages": [item for item in messages if keep(item)]}
+    return payload if keep(payload) else {"Messages": []}
+
+
+def _decode_replay_frame(line: bytes, race_start_utc: datetime | None) -> ReplayFrame:
+    """Apply the same session boundary during indexing, seeking and playback."""
+    data = json.loads(line)
+    stream = str(data["s"])
+    payload = data["p"]
+    if stream == "RaceControlMessages" and race_start_utc is not None:
+        payload = _race_control_in_window(payload, race_start_utc)
+    return ReplayFrame(int(data["t"]), stream, payload)
+
+
+def _ordered_replay_frames(
+    lines: Iterable[bytes], race_start_utc: datetime | None = None
+) -> Iterator[ReplayFrame]:
     """Read one timestamp group at a time, including older physical cache orders."""
     group: list[ReplayFrame] = []
     for line in lines:
         try:
-            data = json.loads(line)
-            frame = ReplayFrame(int(data["t"]), str(data["s"]), data["p"])
+            frame = _decode_replay_frame(line, race_start_utc)
         except (UnicodeDecodeError, ValueError, KeyError, TypeError):
             continue
         if group and frame.timestamp_ms != group[0].timestamp_ms:
@@ -335,6 +386,7 @@ class ReplayIndex:
     lap_start_ms: dict[int, int] | None = None
     qualifying_part_start_ms: dict[int, int] | None = None
     archive_identity: dict[str, Any] | None = None
+    race_start_utc: datetime | None = None
 
 
 def _seek_offset_for_ms(
@@ -865,6 +917,7 @@ class ReplaySessionManager:
                 data.get("qualifying_part_start_ms")
             ),
             archive_identity=data.get("archive_identity"),
+            race_start_utc=_scheduled_race_start(session),
         )
 
     def _write_replay_index_atomic(self, index_file: Path, data: dict) -> None:
@@ -1580,11 +1633,7 @@ class ReplaySessionManager:
         lap_start_ms: dict[int, int] = {}
         qualifying_part_start_ms: dict[int, int] = {}
         current_qualifying_part: int | None = None
-        race_start_utc = (
-            expected_session.start_utc
-            if getattr(expected_session, "session_type", None) in ("Race", "Sprint")
-            else None
-        )
+        race_start_utc = _scheduled_race_start(expected_session)
         identity: dict[str, Any] = {
             "status": "missing",
             "session_id": expected_session.unique_id if expected_session else None,
@@ -1746,12 +1795,7 @@ class ReplaySessionManager:
                 line_offset = offset
                 offset += len(raw_line)
                 try:
-                    decoded = json.loads(raw_line)
-                    frame = ReplayFrame(
-                        timestamp_ms=int(decoded["t"]),
-                        stream=str(decoded["s"]),
-                        payload=decoded["p"],
-                    )
+                    frame = _decode_replay_frame(raw_line, race_start_utc)
                 except (
                     UnicodeDecodeError,
                     json.JSONDecodeError,
@@ -3185,7 +3229,9 @@ class ReplayTransport:
                     with open(self._index.frames_file, "rb") as f:
                         if start_offset > 0:
                             f.seek(start_offset)
-                        for frame in _ordered_replay_frames(f):
+                        for frame in _ordered_replay_frames(
+                            f, self._index.race_start_utc
+                        ):
                             if self._closed:
                                 break
                             try:
@@ -3563,13 +3609,14 @@ class ReplayController:
         start_exclusive_ms: int,
         end_inclusive_ms: int,
         seek_index: list[dict[str, int]] | None = None,
+        race_start_utc: datetime | None = None,
     ) -> list[ReplayFrame]:
         frames: list[ReplayFrame] = []
         start_offset = _seek_offset_for_ms(seek_index, start_exclusive_ms)
         with open(frames_file, "rb") as handle:
             if start_offset > 0:
                 handle.seek(start_offset)
-            for frame in _ordered_replay_frames(handle):
+            for frame in _ordered_replay_frames(handle, race_start_utc):
                 if frame.timestamp_ms > end_inclusive_ms:
                     break
                 if frame.timestamp_ms > start_exclusive_ms:
@@ -3611,6 +3658,7 @@ class ReplayController:
                 start_exclusive_ms=start_exclusive_ms,
                 end_inclusive_ms=end_inclusive_ms,
                 seek_index=index.seek_index,
+                race_start_utc=index.race_start_utc,
             )
         )
         if not self._control_is_current(index, generation):

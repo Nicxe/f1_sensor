@@ -1,0 +1,39 @@
+{
+  "scope": "Selected 2026 race archive rows for #77 immediately before and after the first pit stop. Timestamps are archive offsets in milliseconds.",
+  "2026-05-03_Race": {
+    "source": "https://livetiming.formula1.com/static/2026/2026-05-03_Miami_Grand_Prix/2026-05-03_Race/",
+    "frames": [
+      {"t": 0, "s": "SessionInfo", "p": {"Key": 11280, "Name": "Race", "Type": "Race"}},
+      {"t": 1174207, "s": "TimingData", "p": {"Lines": {"77": {"InPit": false}}}},
+      {"t": 2914438, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"0": {"LapFlags": 0, "Compound": "MEDIUM", "New": "true", "TyresNotChanged": "0", "TotalLaps": 0, "StartLaps": 0}}}}}},
+      {"t": 3746145, "s": "TimingData", "p": {"Lines": {"77": {"NumberOfLaps": 3, "LastLapTime": {"Value": "1:36.607"}}}}},
+      {"t": 3746145, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"0": {"LapTime": "1:36.607", "LapNumber": 3}}}}}},
+      {"t": 4077173, "s": "TimingData", "p": {"Lines": {"77": {"InPit": true}}}},
+      {"t": 4082691, "s": "TimingData", "p": {"Lines": {"77": {"NumberOfLaps": 6, "LastLapTime": {"Value": "2:17.329"}}}}},
+      {"t": 4084555, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"0": {"TotalLaps": 6}}}}}},
+      {"t": 4100692, "s": "TimingData", "p": {"Lines": {"77": {"InPit": false, "PitOut": true}}}},
+      {"t": 4104563, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"1": {"LapFlags": 0, "Compound": "SOFT", "New": "true", "TyresNotChanged": "0", "TotalLaps": 0, "StartLaps": 0}}}}}},
+      {"t": 4211408, "s": "TimingData", "p": {"Lines": {"77": {"NumberOfLaps": 7, "LastLapTime": {"Value": "2:08.700"}}}}},
+      {"t": 4214573, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"1": {"TotalLaps": 1}}}}}}
+    ]
+  },
+  "2026-05-24_Race": {
+    "source": "https://livetiming.formula1.com/static/2026/2026-05-24_Canadian_Grand_Prix/2026-05-24_Race/",
+    "frames": [
+      {"t": 0, "s": "SessionInfo", "p": {"Key": 11291, "Name": "Race", "Type": "Race"}},
+      {"t": 1110395, "s": "TimingData", "p": {"Lines": {"77": {"InPit": false}}}},
+      {"t": 2932878, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": [{"LapFlags": 0, "Compound": "INTERMEDIATE", "New": "true", "TyresNotChanged": "0", "TotalLaps": 0, "StartLaps": 0}]}}}},
+      {"t": 3939014, "s": "TimingData", "p": {"Lines": {"77": {"NumberOfLaps": 2, "LastLapTime": {"Value": "1:27.677"}}}}},
+      {"t": 3942938, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"0": {"LapTime": "1:27.677", "LapNumber": 2, "LapFlags": 1}}}}}},
+      {"t": 4020092, "s": "TimingData", "p": {"Lines": {"77": {"InPit": true}}}},
+      {"t": 4046882, "s": "TimingData", "p": {"Lines": {"77": {"NumberOfLaps": 3, "LastLapTime": {"Value": "1:47.804", "PersonalFastest": false}}}}},
+      {"t": 4047914, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"0": {"TotalLaps": 3}}}}}},
+      {"t": 4048382, "s": "TimingData", "p": {"Lines": {"77": {"InPit": false, "PitOut": true}}}},
+      {"t": 4052914, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"1": {"LapFlags": 0, "Compound": "SOFT", "New": "true", "TyresNotChanged": "0", "TotalLaps": 0, "StartLaps": 0}}}}}},
+      {"t": 4133746, "s": "TimingData", "p": {"Lines": {"77": {"NumberOfLaps": 4, "LastLapTime": {"Value": "1:26.794"}}}}},
+      {"t": 4137917, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"1": {"TotalLaps": 1}}}}}},
+      {"t": 4215987, "s": "TimingData", "p": {"Lines": {"77": {"NumberOfLaps": 5, "LastLapTime": {"Value": "1:22.238", "PersonalFastest": true}}}}},
+      {"t": 4218284, "s": "TimingAppData", "p": {"Lines": {"77": {"Stints": {"0": {"LapFlags": 0}, "1": {"LapTime": "1:22.238", "LapNumber": 5, "LapFlags": 1}}}}}}
+    ]
+  }
+}

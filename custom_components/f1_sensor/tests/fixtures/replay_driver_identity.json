@@ -1,0 +1,10 @@
+{
+  "scope": "Sparse identity update for car 50, modelled on Mexico 2026 at 733.710 seconds after race start. The driver count never changes.",
+  "frames": [
+    {"t":0,"s":"SessionInfo","p":{"Key":11404,"Name":"Race","Type":"Race"}},
+    {"t":0,"s":"SessionStatus","p":{"Status":"Started"}},
+    {"t":0,"s":"DriverList","p":{"50":{"RacingNumber":"50","Tla":"HIR","FullName":"Ryo HIRAKAWA"}}},
+    {"t":733710,"s":"DriverList","p":{"50":{"TeamName":"Haas F1 Team","Reference":"RYOHIR01"}}},
+    {"t":750000,"s":"LapCount","p":{"CurrentLap":9}}
+  ]
+}

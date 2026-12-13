@@ -266,6 +266,7 @@ from .tyre_history import (
     normalize_compound,
     observe_pit_stint,
     observe_tyre_boundaries,
+    record_stint_best,
     restore_tyre_boundaries,
 )
 
@@ -7059,6 +7060,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         *,
         explicit_number: Any = None,
         snapshot: bool = False,
+        record_stint: bool = True,
     ) -> bool:
         """Ingest a completed lap atomically across timing, history, and stint stats."""
         if not isinstance(lap_time, str) or not lap_time:
@@ -7100,7 +7102,14 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             rn, lap_time, lap_num, explicit_number=explicit_number, snapshot=snapshot
         ):
             changed = True
-        if self._record_lap_time_for_stint(rn, lap_time):
+        # A merged LastLapTime can predate the current set. The checkpoint
+        # already associated each raw delta with the set fitted at that time.
+        restored = snapshot and entry["tyre_history"].get("replay_bests_restored")
+        if (
+            record_stint
+            and not restored
+            and self._record_lap_time_for_stint(rn, lap_time)
+        ):
             changed = True
 
         return changed
@@ -8111,6 +8120,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             previous_stint_index = tyre_history.get("current_stint_index")
 
             progressing_stints: set[int] = set()
+            restored = payload.get("_f1_snapshot") is True and tyre_history.get(
+                "replay_bests_restored"
+            )
             for stint_idx, stint_data in stint_items:
                 stored_stints = tyre_history["stints"]
                 first_seen = (
@@ -8131,6 +8143,16 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                         first_seen=first_seen,
                         compound_updated="Compound" in stint_data,
                     )
+                # Every explicitly timed row identifies its own set, including
+                # late updates to a previous set in a multi-row delta.
+                if (
+                    not restored
+                    and "LapTime" in stint_data
+                    and record_stint_best(
+                        tyre_history, stint_data["LapTime"], stint_idx
+                    )
+                ):
+                    stints_changed = True
                 if "TotalLaps" in stint_data and (
                     stored_stints[stint_idx].get("total_laps", 0) > previous_laps
                 ):
@@ -8182,6 +8204,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                         lap_time,
                         lap_num,
                         explicit_number=lap_num_raw,
+                        record_stint=False,
                         snapshot=payload.get("_f1_snapshot") is True,
                     ):
                         changed = True
@@ -8277,35 +8300,14 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         return changed
 
     def _record_lap_time_for_stint(self, rn: str, lap_time: str) -> bool:
-        """Associate a lap time with the driver's current stint for tyre statistics."""
+        """Associate a completed lap with its set for tyre statistics."""
         entry = self._state["drivers"].get(rn)
-        if not entry:
+        if not entry or not record_stint_best(
+            entry.get("tyre_history") or {}, lap_time
+        ):
             return False
-
-        tyre_history = entry.get("tyre_history")
-        if not tyre_history:
-            return False
-
-        current_idx = tyre_history.get("current_stint_index")
-        stints_list = tyre_history.get("stints", [])
-
-        if current_idx is None or current_idx >= len(stints_list):
-            return False
-
-        stint = stints_list[current_idx]
-        lap_secs = self._parse_laptime_secs(lap_time)
-        if lap_secs is None:
-            return False
-
-        # Update best lap for this stint if faster
-        current_best = stint.get("best_lap_time_secs")
-        if current_best is None or lap_secs < current_best:
-            stint["best_lap_time"] = lap_time
-            stint["best_lap_time_secs"] = lap_secs
-            # Recompute statistics when a new best lap is set
-            self._recompute_tyre_statistics()
-            return True
-        return False
+        self._recompute_tyre_statistics()
+        return True
 
     def _record_lap_for_history(
         self,
@@ -12819,6 +12821,16 @@ class SessionClockCoordinator(DataUpdateCoordinator):
 
         if is_frozen and not was_frozen:
             self._replay_frozen_now_utc = self._replay_now_utc()
+        elif (
+            self._last_replay_state == ReplayState.SEEKING
+            and state == ReplayState.PAUSED
+            and self._last_heartbeat_utc is not None
+            and self._replay_frozen_now_utc is not None
+            and self._last_heartbeat_utc > self._replay_frozen_now_utc
+        ):
+            # A short forward seek reuses the paused coordinator. Commit the
+            # newer recorded time only after seeking, excluding wall time.
+            self._replay_frozen_now_utc = self._last_heartbeat_utc
         elif was_frozen and not is_frozen:
             frozen_now = self._replay_frozen_now_utc
             anchor_utc = self._replay_now_anchor_utc
@@ -13229,6 +13241,20 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         clock_now_utc = (
             min(now_utc, freeze_utc) if isinstance(freeze_utc, datetime) else now_utc
         )
+        if (
+            session_type == "Race"
+            and status in self._CLOCK_FREEZE_STATES
+            and self._replay_controller_state()
+            in (ReplayState.SEEKING, ReplayState.PAUSED, ReplayState.PLAYING)
+            and (start := self._segment_start(0)) is not None
+        ):
+            # A seek may restore undated Finished before the current heartbeat.
+            # The first dated finish in the replay is authoritative for both
+            # race clocks, even when the previous heartbeat predates the flag.
+            for utc, event in self._session_status_events:
+                if utc >= start and event in self._CLOCK_FREEZE_STATES:
+                    clock_now_utc = utc
+                    break
 
         clock_remaining = self._clock_remaining_seconds(clock_now_utc)
         # During qualifying breaks the segment advances before new clock data
@@ -13323,13 +13349,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
             if isinstance(race_start_utc, datetime)
             else None
         )
-        race_now_utc = (
-            min(now_utc, freeze_utc)
-            if isinstance(race_cap_utc, datetime) and isinstance(freeze_utc, datetime)
-            else now_utc
-        )
         race_remaining = (
-            max(0, int((race_cap_utc - race_now_utc).total_seconds()))
+            max(0, int((race_cap_utc - clock_now_utc).total_seconds()))
             if isinstance(race_cap_utc, datetime)
             else None
         )

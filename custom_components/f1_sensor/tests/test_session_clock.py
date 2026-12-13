@@ -1385,6 +1385,65 @@ async def test_session_clock_replay_seeking_freezes_clock(hass, monkeypatch) -> 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("red_flag", [False, True])
+async def test_session_clock_paused_forward_seek_rebases_at_heartbeat(
+    hass, monkeypatch, red_flag
+) -> None:
+    """A short seek preserves pause but moves to the new recorded race time."""
+    coordinator = SessionClockCoordinator(hass, session_coord=object())
+    replay = ReplayState.PLAYING
+    mono = time.monotonic()
+    monkeypatch.setattr(coordinator, "_replay_controller_state", lambda: replay)
+    monkeypatch.setattr(time, "monotonic", lambda: mono)
+    _apply_session_clock_events(
+        coordinator,
+        [
+            ("SessionInfo", {"Type": "Race", "Name": "Race"}),
+            ("SessionStatus", {"Status": "Started"}),
+            (
+                "ExtrapolatedClock",
+                {
+                    "Utc": "2026-06-07T13:03:11Z",
+                    "Remaining": "02:00:00",
+                    "Extrapolating": True,
+                },
+            ),
+            ("Heartbeat", {"Utc": "2026-06-07T13:04:10Z"}),
+        ],
+    )
+    if red_flag:
+        coordinator._on_session_status({"Status": "Aborted"})
+        coordinator._on_extrapolated_clock(
+            {"Utc": "2026-06-07T13:04:10Z", "Extrapolating": False}
+        )
+
+    mono += 4
+    replay = ReplayState.PAUSED
+    coordinator._on_replay_state_change({"state": replay.value})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 63
+
+    # Without a new heartbeat the logical pause must not jump backwards.
+    for state in (ReplayState.SEEKING, ReplayState.PAUSED, ReplayState.SEEKING):
+        replay = state
+        coordinator._on_replay_state_change({"state": replay.value})
+        assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 63
+
+    coordinator._on_heartbeat({"Utc": "2026-06-07T13:04:25Z"})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 63
+    mono += 30
+    replay = ReplayState.PAUSED
+    coordinator._on_replay_state_change({"state": replay.value})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 74
+    assert coordinator.data["clock_elapsed_s"] == (59 if red_flag else 74)
+    assert coordinator.data["clock_running"] is False
+
+    mono += 60
+    replay = ReplayState.PLAYING
+    coordinator._on_replay_state_change({"state": replay.value})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 74
+
+
+@pytest.mark.asyncio
 async def test_session_clock_replay_server_now_utc_uses_heartbeat(
     hass, monkeypatch
 ) -> None:
