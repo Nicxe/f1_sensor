@@ -8,7 +8,6 @@ from homeassistant.core import State
 from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 import pytest
-from pytest_homeassistant_custom_component.common import mock_restore_cache
 
 from custom_components.f1_sensor import SessionStatusCoordinator
 from custom_components.f1_sensor.const import (
@@ -22,6 +21,7 @@ from custom_components.f1_sensor.sensor import (
     F1CurrentSessionSensor,
     F1SessionStatusSensor,
 )
+from custom_components.f1_sensor.tests.ha_helpers import mock_restore_cache
 
 _LOGGER = logging.getLogger(__name__)
 

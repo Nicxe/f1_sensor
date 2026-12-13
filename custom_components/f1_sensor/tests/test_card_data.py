@@ -5,11 +5,11 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.card_data import CardDataStore
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class Coordinator:

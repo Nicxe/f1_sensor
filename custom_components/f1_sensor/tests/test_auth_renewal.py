@@ -14,10 +14,10 @@ from aiohttp import ClientError
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.helpers import issue_registry as ir
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import auth
 from custom_components.f1_sensor.const import CONF_LIVE_TIMING_AUTH_HEADER, DOMAIN
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 NOW = datetime(2026, 9, 12, 12, tzinfo=UTC)
 

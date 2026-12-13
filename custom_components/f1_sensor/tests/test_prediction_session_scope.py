@@ -10,10 +10,10 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.tests.test_phase_4_analysis import _Bus
 
 PREDICTION = {

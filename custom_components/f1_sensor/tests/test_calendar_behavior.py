@@ -13,11 +13,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.f1_sensor import calendar as calendar_platform
 from custom_components.f1_sensor.calendar import F1SeasonCalendar
 from custom_components.f1_sensor.const import DOMAIN
+from custom_components.f1_sensor.tests.ha_helpers import async_fire_time_changed
 
 
 def _coordinator(data, *, success=True):

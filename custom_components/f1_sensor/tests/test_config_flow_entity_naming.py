@@ -6,7 +6,6 @@ from http import HTTPStatus
 import json
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 from yarl import URL
 
 from custom_components.f1_sensor.auth_http import (
@@ -28,6 +27,7 @@ from custom_components.f1_sensor.const import (
     ENTITY_NAME_MODE_LOCALIZED,
     RACE_WEEK_START_MONDAY,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def test_f1tv_auth_is_enabled_by_default() -> None:
@@ -329,7 +329,7 @@ async def test_reconfigure_can_start_f1tv_pairing_when_development_ui_disabled(
 
 
 async def test_reconfigure_blank_auth_header_keeps_existing_value(
-    hass, monkeypatch
+    hass, monkeypatch, schedule_reload
 ) -> None:
     monkeypatch.setattr(
         "custom_components.f1_sensor.const.ENABLE_DEVELOPMENT_MODE_UI", True
@@ -369,11 +369,12 @@ async def test_reconfigure_blank_auth_header_keeps_existing_value(
         result = await flow.async_step_sensor_review({"confirm": True})
 
     assert result["type"] == "abort"
+    schedule_reload.assert_called_once_with(entry.entry_id)
     assert entry.data[CONF_LIVE_TIMING_AUTH_HEADER] == "Bearer existing-token"
 
 
 async def test_reconfigure_updates_the_entry_from_flow_context(
-    hass, monkeypatch
+    hass, monkeypatch, schedule_reload
 ) -> None:
     """Legacy duplicate entries must not redirect reconfigure to the first entry."""
     monkeypatch.setattr(
@@ -402,6 +403,7 @@ async def test_reconfigure_updates_the_entry_from_flow_context(
         result = await flow.async_step_sensor_review({"confirm": True})
 
     assert result["type"] == "abort"
+    schedule_reload.assert_called_once_with(second.entry_id)
     assert first.data["sensor_name"] == "First"
     assert second.data["sensor_name"] == "Updated second"
 
@@ -436,7 +438,9 @@ async def test_user_flow_rejects_invalid_manual_auth(hass, value, error) -> None
     assert result["errors"][CONF_LIVE_TIMING_AUTH_HEADER] == error
 
 
-async def test_reconfigure_ignores_legacy_clear_auth_header(hass, monkeypatch) -> None:
+async def test_reconfigure_ignores_legacy_clear_auth_header(
+    hass, monkeypatch, schedule_reload
+) -> None:
     monkeypatch.setattr(
         "custom_components.f1_sensor.const.ENABLE_DEVELOPMENT_MODE_UI", True
     )
@@ -475,10 +479,11 @@ async def test_reconfigure_ignores_legacy_clear_auth_header(hass, monkeypatch) -
         result = await flow.async_step_sensor_review({"confirm": True})
 
     assert result["type"] == "abort"
+    schedule_reload.assert_called_once_with(entry.entry_id)
     assert entry.data[CONF_LIVE_TIMING_AUTH_HEADER] == "Bearer existing-token"
 
 
-async def test_reauth_updates_auth_header(hass, monkeypatch) -> None:
+async def test_reauth_updates_auth_header(hass, monkeypatch, schedule_reload) -> None:
     monkeypatch.setattr(
         "custom_components.f1_sensor.const.ENABLE_DEVELOPMENT_MODE_UI", True
     )
@@ -506,10 +511,11 @@ async def test_reauth_updates_auth_header(hass, monkeypatch) -> None:
     )
 
     assert result["type"] == "abort"
+    schedule_reload.assert_called_once_with(entry.entry_id)
     assert entry.data[CONF_LIVE_TIMING_AUTH_HEADER] == f"Bearer {token}"
 
 
-async def test_reauth_can_clear_auth_header(hass, monkeypatch) -> None:
+async def test_reauth_can_clear_auth_header(hass, monkeypatch, schedule_reload) -> None:
     monkeypatch.setattr(
         "custom_components.f1_sensor.const.ENABLE_DEVELOPMENT_MODE_UI", True
     )
@@ -539,6 +545,7 @@ async def test_reauth_can_clear_auth_header(hass, monkeypatch) -> None:
     )
 
     assert result["type"] == "abort"
+    schedule_reload.assert_called_once_with(entry.entry_id)
     assert entry.data[CONF_LIVE_TIMING_AUTH_HEADER] == ""
 
 

@@ -11,11 +11,11 @@ from unittest.mock import AsyncMock
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.const import CONF_LIVE_TIMING_AUTH_HEADER, DOMAIN
 from custom_components.f1_sensor.feature_plan import build_feature_plan
 from custom_components.f1_sensor.live_window import LiveSessionSupervisor
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def test_pitstops_only_requests_shared_counts_and_lap_history() -> None:

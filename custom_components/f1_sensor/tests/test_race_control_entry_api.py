@@ -2,11 +2,10 @@
 
 from unittest.mock import MagicMock
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.f1_sensor import RaceControlLogStore, _ws_get_race_control_log
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 async def test_entry_address_reads_history_without_sensor_and_honors_spoilers(hass):

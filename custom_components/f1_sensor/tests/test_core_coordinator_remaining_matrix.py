@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, Mock
 
 from homeassistant.helpers.update_coordinator import UpdateFailed
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import (
     API_URL,
@@ -17,6 +16,7 @@ from custom_components.f1_sensor import (
     FiaDocumentsCoordinator,
     LiveSessionCoordinator,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class _Response:

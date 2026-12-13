@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.components.http import KEY_HASS
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.auth_http import (
     AUTH_CALLBACK_ATTEMPTS,
@@ -27,6 +26,7 @@ from custom_components.f1_sensor.auth_http import (
     async_setup_f1tv_auth_http,
 )
 from custom_components.f1_sensor.const import CONF_LIVE_TIMING_AUTH_HEADER, DOMAIN
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _part(value: dict) -> str:

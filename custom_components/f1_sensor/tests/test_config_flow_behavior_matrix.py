@@ -5,8 +5,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.f1_sensor import _async_reload_entry, config_flow
 from custom_components.f1_sensor.config_flow import F1FlowHandler, F1OptionsFlow
 from custom_components.f1_sensor.const import (
@@ -23,6 +21,7 @@ from custom_components.f1_sensor.const import (
     RACE_WEEK_START_SATURDAY,
     RACE_WEEK_START_SUNDAY,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _flow(hass, source="user", entry_id=None) -> F1FlowHandler:
@@ -135,7 +134,9 @@ async def test_user_development_replay_validation_matrix(
     assert valid["options"][CONF_REPLAY_FILE] == str(replay)
 
 
-async def test_dashboard_card_option_defaults_on_and_can_be_disabled(hass) -> None:
+async def test_dashboard_card_option_defaults_on_and_can_be_disabled(
+    hass, schedule_reload
+) -> None:
     form = await _flow(hass).async_step_user()
     assert _schema_default(form, CONF_INSTALL_DASHBOARD_CARDS) is True
 
@@ -155,11 +156,12 @@ async def test_dashboard_card_option_defaults_on_and_can_be_disabled(hass) -> No
     if updated.get("step_id") == "sensor_review":
         updated = await reconfigure.async_step_sensor_review({"confirm": True})
     assert updated["type"] == "abort"
+    schedule_reload.assert_called_once_with(entry.entry_id)
     assert entry.options[CONF_INSTALL_DASHBOARD_CARDS] is False
 
 
 async def test_reconfigure_development_and_legacy_sensor_defaults(
-    hass, monkeypatch, tmp_path
+    hass, monkeypatch, tmp_path, schedule_reload
 ) -> None:
     monkeypatch.setattr(config_flow.const, "ENABLE_DEVELOPMENT_MODE_UI", True)
     entry = _entry(hass, enabled_sensors=["next_session", "next_session", "bad"])
@@ -184,6 +186,7 @@ async def test_reconfigure_development_and_legacy_sensor_defaults(
     if updated.get("step_id") == "sensor_review":
         updated = await flow.async_step_sensor_review({"confirm": True})
     assert updated["type"] == "abort"
+    schedule_reload.assert_called_once_with(entry.entry_id)
     assert entry.options[CONF_REPLAY_FILE] == str(replay)
 
 

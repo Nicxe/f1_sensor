@@ -5,9 +5,9 @@ from copy import deepcopy
 
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.const import API_URL, DOMAIN, SUPPORTED_SENSOR_KEYS
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 _KEY = "teammate_duels"
 

@@ -10,7 +10,6 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util.json import json_loads
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import binary_sensor as binary_sensor_platform
 from custom_components.f1_sensor.binary_sensor import (
@@ -18,6 +17,7 @@ from custom_components.f1_sensor.binary_sensor import (
     F1PossibleOnTrackIncidentBinarySensor,
 )
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 

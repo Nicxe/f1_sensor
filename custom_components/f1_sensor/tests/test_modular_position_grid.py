@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock
 
 from homeassistant import config_entries
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor import LiveDriversCoordinator
@@ -19,6 +18,7 @@ from custom_components.f1_sensor.replay_mode import (
     ReplaySessionManager,
     ReplayState,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.fixture

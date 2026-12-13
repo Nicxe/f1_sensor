@@ -8,10 +8,6 @@ from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.data_choice import (
@@ -19,6 +15,10 @@ from custom_components.f1_sensor.data_choice import (
     async_dismiss_card_data_notice,
     async_notify_card_data,
     notification_id,
+)
+from custom_components.f1_sensor.tests.ha_helpers import (
+    MockConfigEntry,
+    async_fire_time_changed,
 )
 
 TEXTS = {

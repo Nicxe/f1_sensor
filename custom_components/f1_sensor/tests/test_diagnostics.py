@@ -5,8 +5,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.f1_sensor import diagnostics as diagnostics_module
 from custom_components.f1_sensor.alpha_archive import async_get_alpha_archive
 from custom_components.f1_sensor.auth import (
@@ -21,6 +19,7 @@ from custom_components.f1_sensor.const import (
     DOMAIN,
     OPERATION_MODE_LIVE,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import (
     TRACK_MAP_FALLBACK_STATE_STATIC_CATALOG,
     TRACK_MAP_STATIC_GEOMETRY_SOURCE,

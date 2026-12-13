@@ -1,2 +1,5 @@
-# Home Assistant 2026.9.0; the plugin pins HA and pytest tooling together.
-pytest-homeassistant-custom-component==0.13.363
+# The official plugin pins the matching Home Assistant Core.
+pytest-homeassistant==2026.12.2
+pytest-cov==7.1.0
+# Recorder schema used by the serialization tests.
+SQLAlchemy==2.1.9

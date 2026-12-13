@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 from homeassistant.config_entries import ConfigEntryState
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor.analysis import Phase4AnalysisStore
@@ -15,6 +14,7 @@ from custom_components.f1_sensor.analysis_websocket import _analysis_payload
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.history import LapAnalysisStore
 from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.tests.test_phase_4_analysis import _Bus, _timing_pair
 
 

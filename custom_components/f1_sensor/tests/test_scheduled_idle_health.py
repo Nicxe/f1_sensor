@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock
 
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.live_window import LiveSessionSupervisor
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 async def test_public_schedule_idle_at_cold_start_and_after_reload(

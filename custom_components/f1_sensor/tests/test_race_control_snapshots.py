@@ -10,10 +10,10 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import _RC_LOG_EVENT, RaceControlCoordinator
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.mark.parametrize(
