@@ -50,7 +50,9 @@ The race `status` is `finished`, `dnf`, `dns`, `dsq` or `unknown_status`. Read `
 
 With current GP results loaded for the entry and spoilers clear, send `f1_sensor/history/pit_stops` with `entry_id`, the integer `year` of those results and `comparison: true`. Omitting the flag keeps the original archive summary. Include `round_count` from all published GP results to refresh both views together when a new round arrives. Share the request across selections. Check the returned provider, year and status before joining rows. Discard old results on an entry, season or lineup change.
 
-The comparison uses the same cached DHL tables and returns `rounds`. Each item carries the Jolpica `round`, a `state` (`ready`, `stale`, `pending`, `failed` or `unmatched`) and `teams[constructorId][driverId]` with the published stops. Each stop has a positive integer `time_ms`, optional `lap` and optional DHL `points`. Zero points count. An empty array indicates no usable stop for that entrant. Only ready and explicitly labelled stale rounds supply times. The integration excludes a race if it cannot reliably match the venue, team or driver.
+Both views return `refresh_after` in seconds for supported seasons. Share one refresh timer per active request. Pause it in a hidden tab and cancel it when the last reader leaves. A temporary connection failure without a response can be retried after 15 minutes.
+
+The comparison uses the same cached DHL tables and returns `rounds`. Each item carries the Jolpica `round`, a `state` (`ready`, `stale`, `pending`, `failed` or `unmatched`) and `teams[constructorId][driverId]` with the published stops. Each stop has a positive integer `time_ms`, optional `lap` and optional DHL `points`. Zero points count. An empty array indicates no usable stop for that entrant. Only ready and explicitly labelled stale rounds supply times. The integration excludes a race if it cannot reliably match the venue, team or driver. If the calendar lists the start of the weekend, the verified leaderboard stops can confirm a GP date one or two days later at the same circuit.
 
 ## Read envelopes
 

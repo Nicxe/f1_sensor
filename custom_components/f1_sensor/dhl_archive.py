@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 import json
 import logging
+from math import ceil
 from statistics import median
 import time
 from typing import Any
@@ -21,7 +22,13 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
 from .dhl_comparison import comparison
-from .dhl_tables import parse_average_id, parse_dates, parse_race, parse_season
+from .dhl_tables import (
+    parse_average_id,
+    parse_dates,
+    parse_race,
+    parse_season,
+    service_day,
+)
 from .helpers import PersistentCache, build_user_agent, fetch_text
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,6 +112,13 @@ def _valid_rows(rows: Any) -> bool:
         isinstance(row, dict)
         and isinstance(row.get("team"), str)
         and row["team"].strip()
+        and isinstance(row.get("driver"), str)
+        and row["driver"].strip()
+        and (row.get("lap") is None or (type(row["lap"]) is int and row["lap"] > 0))
+        and (
+            row.get("points") is None
+            or (type(row["points"]) is int and row["points"] >= 0)
+        )
         and type(row.get("time_ms")) is int
         and row["time_ms"] > 0
         for row in rows
@@ -258,12 +272,17 @@ class PitStopArchive:
         record = self._read(key)
         rows = record.get("rows")
         if not _valid_rows(rows) or record.get("venue") != event["venue"]:
+            # An unusable record must not defer repair to its old expiry.
+            if record and not cache_only:
+                self._store.map().pop(key, None)
+                self._dirty = True
             rows = []
             record = {}
+        saved = {"rows": rows, "service_day": record.get("service_day")}
         due = record.get("next_check")
         if isinstance(due, (int, float)) and due > self._clock():
             if rows:
-                return {"state": "stale" if stale else "ready", "rows": rows}
+                return {"state": "stale" if stale else "ready", **saved}
             return {"state": "failed" if stale else "pending"}
         if (
             not cache_only
@@ -273,9 +292,18 @@ class PitStopArchive:
         ):
             try:
                 raw = await self._text(f"{_API}/{element}?event={event['id']}")
-                result = await self._hass.async_add_executor_job(
-                    _race_rows, raw, event["id"]
+                result, day = await self._hass.async_add_executor_job(
+                    _race_table, raw, event["id"]
                 )
+                # The calendar may identify Friday instead of the GP day.
+                # Preserve the last verified match if timestamps disappear.
+                if (
+                    event["date"]
+                    and saved["service_day"]
+                    and saved["service_day"] != event["date"]
+                    and day is None
+                ):
+                    raise ValueError("Missing previously verified service day")
                 self._confirm_reduction(
                     key, result, reduced=0 < len(result) < len(rows)
                 )
@@ -290,19 +318,20 @@ class PitStopArchive:
                             tzinfo=UTC
                         )
                         if self._clock() - start.timestamp() < 7 * _DAY:
-                            ttl = _DAY // 4
+                            ttl = _DAY // 4 if result else _RETRY
+                    published = {"rows": result, "service_day": day}
                     self._save(
                         key,
                         {
-                            "rows": result,
+                            **published,
                             "venue": event["venue"],
                             "next_check": self._clock() + ttl,
                         },
                     )
-                    return {"state": "ready" if result else "pending", "rows": result}
+                    return {"state": "ready" if result else "pending", **published}
                 # A formerly published table unexpectedly came back empty.
                 self._backoff(key, ValueError("Previously populated table is empty"))
-        return {"state": "stale", "rows": rows} if rows else {"state": "failed"}
+        return {"state": "stale", **saved} if rows else {"state": "failed"}
 
     async def _season(self, year: int) -> tuple[dict, list[dict]]:
         """Bound both queue time and network time, saving once per batch."""
@@ -351,7 +380,7 @@ class PitStopArchive:
                 eligible = {
                     (event["id"], event["venue"])
                     for event in updated["events"]
-                    if not current or event["date"] < now.date().isoformat()
+                    if not current or event["date"] <= now.date().isoformat()
                 }
                 missing_elapsed = False
                 for event in calendar.get("events", ()):
@@ -361,7 +390,7 @@ class PitStopArchive:
                     # prior current-season calendar still contains dates.
                     if not current:
                         raise ValueError("Archived race missing from calendar")
-                    if event["date"] < now.date().isoformat():
+                    if event["date"] <= now.date().isoformat():
                         missing_elapsed = True
                     cached = self._read(f"race:{year}:{event['id']}")
                     if cached.get("rows") and _valid_rows(cached["rows"]):
@@ -375,12 +404,12 @@ class PitStopArchive:
                 stale = False
         if not calendar:
             return _summary(year, "unavailable"), []
-        # Keep future selectors for identity checks without requesting any table
-        # until the next UTC day. The archive only counts eligible events.
+        # A published table can be used on race day. Keep future selectors
+        # for identity checks without requesting or counting those tables.
         events = []
         races = []
         for event in calendar["events"]:
-            if current and event["date"] >= now.date().isoformat():
+            if current and event["date"] > now.date().isoformat():
                 events.append({**event, "state": "pending"})
                 continue
             race = await self._race(year, calendar["element"], event, stale, cache_only)
@@ -389,6 +418,40 @@ class PitStopArchive:
         return _summary(
             year, "unavailable" if stale else "pending", races=races
         ), events
+
+    def refresh_after(self, year: int) -> int:
+        """Wake a visible card at the next cache expiry or race day."""
+        now = self._clock()
+        current = year == datetime.fromtimestamp(now, UTC).year
+        key = f"calendar:{year}:{'current' if current else 'archive'}"
+        calendar = self._read(key)
+
+        def retry_at(name: str) -> float:
+            until = self._read(name).get("until")
+            if isinstance(until, (int, float)) and until > now:
+                return until
+            return now + _RETRY
+
+        if self._cooling_down():
+            return ceil(retry_at("retry") - now)
+        if (
+            not _valid_calendar(calendar, year, current)
+            or calendar["next_check"] <= now
+        ):
+            return ceil(retry_at(f"retry:{key}") - now)
+        due = calendar["next_check"]
+        for event in calendar["events"]:
+            if current:
+                start = datetime.fromisoformat(event["date"]).replace(tzinfo=UTC)
+                if start.timestamp() > now:
+                    due = min(due, start.timestamp())
+                    continue
+            race_key = f"race:{year}:{event['id']}"
+            check = self._read(race_key).get("next_check")
+            if not isinstance(check, (int, float)) or check <= now:
+                check = retry_at(f"retry:{race_key}")
+            due = min(due, check)
+        return ceil(due - now)
 
     async def async_get(
         self, year: int, *, results: dict[int, dict] | None = None
@@ -458,8 +521,9 @@ def _event_dates(raw: str, year: int) -> dict[int, str]:
     return parse_dates(json.loads(raw), year)
 
 
-def _race_rows(raw: str, event_id: int) -> list[dict]:
-    return parse_race(json.loads(raw), event_id)
+def _race_table(raw: str, event_id: int) -> tuple[list[dict], str | None]:
+    payload = json.loads(raw)
+    return parse_race(payload, event_id), service_day(payload)
 
 
 async def async_pit_stop_statistics(
@@ -470,7 +534,10 @@ async def async_pit_stop_statistics(
     if archive is None:
         archive = hass.data[_KEY] = PitStopArchive(hass)
     try:
-        return await archive.async_get(year, results=results)
+        result = await archive.async_get(year, results=results)
+        if result["status"] == "unsupported":
+            return result
+        return {**result, "refresh_after": archive.refresh_after(year)}
     except asyncio.CancelledError:
         # A reload cancels the shared fetch, but the WebSocket readers still
         # need a reply. Never swallow cancellation of the reader itself.

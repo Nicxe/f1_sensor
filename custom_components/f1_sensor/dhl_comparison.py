@@ -1,6 +1,7 @@
 """Join stationary times to the same race, team and drivers as the GP cards."""
 
 from collections import Counter, defaultdict
+from datetime import date
 from unicodedata import normalize
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -37,6 +38,21 @@ def _team(value: object) -> str:
     return _TEAMS.get(key, key)
 
 
+def _matches_day(event: dict, dates: set) -> bool:
+    scheduled = event["date"]
+    if scheduled is None or scheduled in dates:
+        return True
+    # Some calendar entries give the start of the weekend (Monza 2026).
+    # Only use a later date when the actual stops agree with the GP day.
+    day = event.get("service_day")
+    if not isinstance(day, str) or day not in dates:
+        return False
+    try:
+        return 1 <= (date.fromisoformat(day) - date.fromisoformat(scheduled)).days <= 2
+    except ValueError:
+        return False
+
+
 def _event_candidates(race: dict, events: list[dict]) -> list[dict]:
     circuit = race.get("Circuit")
     if not isinstance(circuit, dict) or not (
@@ -55,8 +71,7 @@ def _event_candidates(race: dict, events: list[dict]) -> list[dict]:
     return [
         event
         for event in events
-        if venue == _venue(event["venue"])
-        and (event["date"] is None or event["date"] in dates)
+        if venue == _venue(event["venue"]) and _matches_day(event, dates)
     ]
 
 

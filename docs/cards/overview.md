@@ -212,7 +212,7 @@ Open **Content and columns** in **Teammate duels** or **Team statistics**. Selec
 
 Each timed stop counts equally in the period median, including stops worth zero points. A fastest-stop win requires one clear winner across the field. Two teammates sharing the fastest time earn one team win and no individual win. Missing points leave the points total blank. Check the sample size before comparing totals.
 
-The first read can take up to a minute. A race becomes eligible on the next UTC day. Unpublished, unavailable and unmatched races stay separate from saved results. Choose **Check for updated results** to try again. A dash means no usable measurement.
+The first read can take up to a minute. The card can show published times on race day. While visible, it automatically checks for updates when the shared cache expires and retries after a temporary error. You can also choose **Check for updated results**. The card distinguishes unpublished, unavailable and unmatched races from saved results. A dash means no usable measurement.
 
 ```yaml
 type: custom:f1-sensor-card

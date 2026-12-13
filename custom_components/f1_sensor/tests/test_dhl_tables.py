@@ -292,6 +292,41 @@ def test_chart_is_a_subset_of_the_detailed_times():
         parse_race(race, 855)
 
 
+def _modal_page(page, widget, element):
+    """The live selector follows the widget in a separate, linked dialog."""
+    return page.replace(
+        f'{element}">',
+        f'{element}"></section><modal-element id="{widget}_modal" '
+        f'data-target="#event_container_{widget}">',
+        1,
+    ).replace("</label>\n</section>", "</label>\n</modal-element>", 1)
+
+
+def test_separate_race_dialog_uses_its_widgets_season_and_form():
+    current = _modal_page(_CURRENT, "element_event", 7373)
+    archive = _modal_page(_ARCHIVE, "element_event", 7588)
+    archive = _modal_page(archive, "element_event2023", 7594)
+    assert parse_season(current, 2026) == parse_season(_CURRENT, 2026)
+    assert parse_average_id(current, 2026) == 7375
+    for year in (2023, 2025):
+        assert parse_season(archive, year) == parse_season(_ARCHIVE, year)
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("element_event_modal", "element_event2023_modal"),
+        ("#event_container_element_event", "#event_container_other"),
+        ("f1-award-form-7373", "f1-award-form-7374"),
+        ("</modal-element>", ""),
+    ],
+)
+def test_unrelated_or_incomplete_race_dialog_is_rejected(before, after):
+    page = _modal_page(_CURRENT, "element_event", 7373)
+    with pytest.raises(ValueError):
+        parse_season(page.replace(before, after), 2026)
+
+
 def test_selector_cannot_use_inputs_from_outside_its_closed_widget():
     moved = _ARCHIVE.replace('7588">', '7588"></section>', 1).replace(
         "</label>\n</section>", "</label>", 1
