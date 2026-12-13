@@ -226,7 +226,7 @@ from .schedule_laps import (
     scheduled_laps_query_url,
     validate_session_page,
 )
-from .sector_bests import INTERRUPTED, SectorBests
+from .sector_bests import INTERRUPTED, SectorBests, completed_sector_lap
 from .session_rain_risk import SessionRainRiskCoordinator
 from .signalr import (
     AUTH_GATED_LIVE_STREAMS,
@@ -7404,7 +7404,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 changed = self._project_sector_bests(rn, entry["sectors"]) or changed
             sectors_raw = td.get("Sectors")
             if sectors_raw is not None:
-                if self._merge_sectors(rn, entry, sectors_raw):
+                if self._merge_sectors(
+                    rn, entry, sectors_raw, completed_lap=completed_sector_lap(td)
+                ):
                     changed = True
             if self._sector_bests.confirm_replacement(rn, td):
                 changed = self._project_sector_bests(rn, entry["sectors"]) or changed
@@ -7734,11 +7736,21 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 changed = True
         return changed
 
-    def _merge_sectors(self, rn: str, entry: dict, sectors_raw: object) -> bool:
+    def _merge_sectors(
+        self,
+        rn: str,
+        entry: dict,
+        sectors_raw: object,
+        *,
+        completed_lap: int | None = None,
+    ) -> bool:
         """Keep feed-confirmed best splits while hiding interrupted lap progress."""
         sectors = self._ensure_sector_state(entry)
         updates, flag_updates = self._sector_bests.merge(
-            rn, sectors_raw, lambda idx: self._current_sector_lap(entry, sectors, idx)
+            rn,
+            sectors_raw,
+            lambda idx: self._current_sector_lap(entry, sectors, idx),
+            completed_lap=completed_lap,
         )
         if not updates and not flag_updates:
             return False
@@ -7759,6 +7771,21 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 updates[2]["lap"] = updates[1]["lap"]
             pending_completed_lap = None
             changed = True
+
+        # S2 can be the first split received after a completed lap. A
+        # simultaneous S3 must follow it even before the lap counter advances.
+        if 1 in updates:
+            previous = sectors.get("current_lap")
+            lap = updates[1]["lap"]
+            if isinstance(previous, int) and isinstance(lap, int) and lap > previous:
+                sectors["current_lap"] = lap
+                if 0 not in updates:
+                    self._clear_current_sector(sectors, 0)
+                if 2 not in updates:
+                    self._clear_current_sector(sectors, 2)
+                elif updates[2]["lap"] == previous:
+                    updates[2]["lap"] = lap
+                changed = True
 
         # New S1 starts a lap: clear S2 and S3 from the previous lap unless
         # they are also being updated in this message (rare but possible in replay)

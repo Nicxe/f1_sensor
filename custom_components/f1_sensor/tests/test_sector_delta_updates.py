@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
 
 from custom_components.f1_sensor.__init__ import LiveDriversCoordinator
+from custom_components.f1_sensor.replay_mode import ReplayFrame, ReplaySessionManager
+from custom_components.f1_sensor.sector_bests import SectorBests
 from custom_components.f1_sensor.sensor import F1DriverPositionsSensor
 
 
@@ -60,6 +63,131 @@ def _assert_best(
     assert best["session_part"] == part
     assert best["personal_fastest"] is True
     assert best["source"] == "personal_best"
+
+
+@pytest.mark.parametrize(
+    ("rn", "lap", "last", "splits", "bests"),
+    [
+        ("5", 2, "1:33.242", ("27.581", "33.950", "31.711"), (0, 1)),
+        ("18", 3, "1:29.772", ("31.264", "36.251", "22.257"), (0, 2)),
+    ],
+)
+@pytest.mark.parametrize("indexed", [False, True])
+@pytest.mark.parametrize("partial_first", [False, True])
+async def test_completed_lap_in_first_timing_row(
+    hass, rn, lap, last, splits, bests, indexed, partial_first
+):
+    """Mexico FP3 starts mid-session with all three splits of a completed lap."""
+    coord = _make_coord(hass)
+    sectors = [
+        {"Value": value, "PersonalFastest": idx in bests}
+        for idx, value in enumerate(splits)
+    ]
+    row = {
+        "InPit": rn == "5",
+        "NumberOfLaps": lap,
+        "LastLapTime": {"Value": last},
+        "Sectors": {str(i): s for i, s in enumerate(sectors)} if indexed else sectors,
+    }
+    data = {"Lines": {rn: row}}
+    checkpoint = SectorBests()
+    if partial_first:
+        partial = {"Lines": {rn: {**row, "Sectors": sectors[:2]}}}
+        coord._merge_timingdata(partial)
+        checkpoint.observe("TimingData", partial)
+    coord._merge_timingdata(data)
+    current = coord._state["drivers"][rn]["sectors"]["current"]
+    assert [current[i]["lap"] for i in range(3)] == [lap] * 3
+    coord._merge_timingapp(
+        {"Lines": {rn: {"Stints": {"0": {"LapNumber": lap, "LapTime": last}}}}}
+    )
+    driver = _driver_attributes(hass, coord, rn)
+    checkpoint.observe("TimingData", data)
+    restored = SectorBests()
+    restored.restore(json.loads(json.dumps(checkpoint.snapshot())))
+    for idx in bests:
+        _assert_best(driver, idx, float(splits[idx]), lap, None)
+        assert restored.best(rn, idx)["lap"] == lap
+
+    _merge_sector(coord, rn, 0, {"Value": "25.123", "PersonalFastest": True})
+    _assert_best(_driver_attributes(hass, coord, rn), 0, 25.123, lap + 1, None)
+
+
+async def test_seek_across_finish_line_preserves_split_laps(hass):
+    """Hülkenberg's Mexico FP3 lap 10 is assembled from separate updates."""
+    coord = _make_coord(hass)
+    coord._handle_live_state(True, "replay")
+    manager = ReplaySessionManager(hass, "entry", SimpleNamespace())
+    frames = [
+        ReplayFrame(ms, "TimingData", {"Lines": {"27": line}})
+        for ms, line in (
+            (7201, {"NumberOfLaps": 9, "LastLapTime": {"Value": "1:34.461"}}),
+            (10082, {"Sectors": {"0": {"Value": "28.384"}}}),
+            (42664, {"Sectors": {"1": {"Value": "32.506"}}}),
+            (
+                63598,
+                {
+                    "NumberOfLaps": 10,
+                    "LastLapTime": {"Value": "1:21.941"},
+                    "Sectors": {"2": {"Value": "21.051"}},
+                },
+            ),
+        )
+    ]
+    for now, expected in ((63598, [10, 10, 10]), (42664, [10, 10, None])):
+        coord.reset_for_replay()
+        state = manager._build_initial_state(frames, now)
+        coord._merge_timingdata(json.loads(json.dumps(state["TimingData"])))
+        driver = _driver_attributes(hass, coord, "27")
+        assert [driver[f"sector_{i}_lap"] for i in (1, 2, 3)] == expected
+
+
+@pytest.mark.parametrize("delivery", ["separate", "s2_and_s3", "all_splits"])
+async def test_next_lap_after_complete_row(hass, delivery):
+    """A missing S1 must not leave the next S3 on the completed lap."""
+    coord = _make_coord(hass)
+    prior = {
+        "NumberOfLaps": 2,
+        "LastLapTime": {"Value": "1:33.242"},
+        "Sectors": [{"Value": value} for value in ("27.581", "33.950", "31.711")],
+    }
+    coord._merge_timingdata({"Lines": {"5": prior}})
+    s2 = {"Value": "33.041", "PersonalFastest": True}
+    s3 = {"Value": "21.001", "PersonalFastest": True}
+    if delivery != "separate":
+        splits = {"1": s2, "2": s3}
+        if delivery == "all_splits":
+            splits["0"] = {"Value": "26.111", "PersonalFastest": True}
+        coord._merge_timingdata({"Lines": {"5": {"Sectors": splits}}})
+    else:
+        _merge_sector(coord, "5", 1, s2)
+        current = coord._state["drivers"]["5"]["sectors"]
+        assert current["current_lap"] == 3
+        assert current["state"] == "s2_done"
+        _merge_sector(coord, "5", 2, s3)
+    coord._merge_timingdata(
+        {"Lines": {"5": {"NumberOfLaps": 3, "LastLapTime": {"Value": "1:20.153"}}}}
+    )
+    driver = _driver_attributes(hass, coord, "5")
+    _assert_best(driver, 1, 33.041, 3, None)
+    _assert_best(driver, 2, 21.001, 3, None)
+
+
+@pytest.mark.parametrize("s3", [None, "31.710", "1e306"])
+async def test_partial_or_mixed_splits_do_not_belong_to_finished_lap(hass, s3):
+    """Do not move a new split back based on stale or incomplete timing data."""
+    coord = _make_coord(hass)
+    data = {
+        "NumberOfLaps": 2,
+        "LastLapTime": {"Value": "1:33.242"},
+        "Sectors": [
+            {"Value": "27.581", "PersonalFastest": True},
+            {"Value": "33.950"},
+            {"Value": s3},
+        ],
+    }
+    coord._merge_timingdata({"Lines": {"5": data}})
+    _assert_best(_driver_attributes(hass, coord, "5"), 0, 27.581, 3, None)
 
 
 @pytest.mark.asyncio
