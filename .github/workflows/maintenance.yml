@@ -24,9 +24,9 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
-      - run: pip install --upgrade pytest-homeassistant-custom-component
+      - run: pip install --upgrade "pytest-homeassistant>=2026.12.2" pytest-cov SQLAlchemy
       - name: Record tested versions
-        run: pip show homeassistant pytest-homeassistant-custom-component
+        run: pip show homeassistant pytest-homeassistant meteorjson meteorjson-orjson
       - run: python scripts/run_ci_tests.py
       - run: python scripts/test_installed_release.py
       - name: Measure backend performance
