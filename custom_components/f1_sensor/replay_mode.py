@@ -123,7 +123,7 @@ INDEX_STATUS_NO_DATA = "no_data"
 INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
-CACHE_VERSION = 29
+CACHE_VERSION = 30
 NORMALIZATION_VERSION = 3
 _DAY_MS = 86_400_000
 _RADIO_CLOCK_WINDOW = timedelta(hours=12)
@@ -2739,21 +2739,29 @@ class ReplaySessionManager:
 
     @staticmethod
     def _merge_session_data(state: dict[str, Any], payload: dict) -> None:
-        """Retain session status events across deltas without copying every lap."""
+        """Keep dated part and status events together without retaining every lap."""
         old = state.get("SessionData")
-        previous = old.get("StatusSeries") if isinstance(old, dict) else None
         current = state["SessionData"] = deepcopy(payload)
-        delta = current.get("StatusSeries", {})
-        if not isinstance(previous, (dict, list)) or not isinstance(delta, dict):
+        if not isinstance(old, dict):
             return
-        rows = previous.items() if isinstance(previous, dict) else enumerate(previous)
-        events = {
-            str(key): row
-            for key, row in rows
-            if isinstance(row, dict) and row.get("SessionStatus")
-        }
-        if events:
-            current["StatusSeries"] = {**events, **delta}
+        for series, event_key in (
+            ("Series", "QualifyingPart"),
+            ("StatusSeries", "SessionStatus"),
+        ):
+            previous = old.get(series)
+            delta = current.get(series, {})
+            if not isinstance(previous, (dict, list)) or not isinstance(delta, dict):
+                continue
+            rows = (
+                previous.items() if isinstance(previous, dict) else enumerate(previous)
+            )
+            events = {
+                str(key): row
+                for key, row in rows
+                if isinstance(row, dict) and row.get(event_key)
+            }
+            if events:
+                current[series] = {**events, **delta}
 
     def _accumulate_seek_checkpoint_frame(
         self,

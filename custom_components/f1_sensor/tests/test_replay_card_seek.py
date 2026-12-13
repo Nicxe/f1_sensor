@@ -51,6 +51,8 @@ async def replay_entry(
         "pitstops",
     }
     fixture_name = getattr(request, "param", "abu_dhabi_2026_replay_card_seek.json")
+    if fixture_name == "replay_qualifying_clock.json":
+        keys.update(("session_time_elapsed", "session_time_remaining"))
     if fixture_name == "replay_sparse_observations.json":
         keys.update(REPLAY_OBSERVATIONS)
         keys.add("championship_prediction")
@@ -83,7 +85,7 @@ async def replay_entry(
     controller.session_manager._loaded_index = ReplayIndex(
         session_id="2026_1302_11436",
         total_frames=len(frames),
-        duration_ms=750_000,
+        duration_ms=max(750_000, scan["duration_ms"]),
         session_started_at_ms=0,
         frames_file=frames_file,
         index_file=tmp_path / "index.json",
@@ -445,3 +447,52 @@ async def test_late_subscriber_sees_current_observations_and_never_future_ones(
     finally:
         stop()
         await hass.data[DOMAIN]["no_spoiler_manager"].async_set_active(False)
+
+
+@pytest.mark.parametrize(
+    "replay_entry", ["replay_qualifying_clock.json"], indirect=True
+)
+@pytest.mark.parametrize("checkpoints", [True, False])
+async def test_qualifying_clock_follows_part_after_seek_and_rewind(
+    hass, replay_entry, checkpoints
+):
+    """Restoring a checkpoint and playing its deltas must agree on each Q clock."""
+    entry, controller = replay_entry
+    if not checkpoints:
+        controller.session_manager.get_loaded_index().seek_checkpoints = None
+    keys = ("session_time_elapsed", "session_time_remaining")
+    for target, part, total, start, elapsed in (
+        (2160, 2, 900, "05:34", 120),
+        (2940, 2, 900, "05:34", 900),
+        # Q3's clock arrives before its part announcement and the next heartbeat.
+        (3479, None, None, None, None),
+        (3480, None, None, None, None),
+        (3541, 3, 780, "05:59", 1),
+        (3660, 3, 780, "05:59", 120),
+        (3780, 3, 780, "05:59", 180),
+        (4260, 3, 780, "05:59", 240),
+        (2160, 2, 900, "05:34", 120),
+    ):
+        await controller.async_seek_to_position(target)
+        await asyncio.sleep(0)
+        messages, stop = subscribe(hass, entry, keys)
+        try:
+            latest = {msg["dataset"]: msg["payload"] for msg in messages}
+            if elapsed is None:
+                for key in keys:
+                    assert sensor_state(hass, entry, key).state == "unavailable"
+                    assert latest[key] is None
+                continue
+            for key, seconds in zip(keys, (elapsed, total - elapsed), strict=True):
+                sensor = sensor_state(hass, entry, key)
+                assert (
+                    sensor.state
+                    == latest[key]["state"]
+                    == str(timedelta(seconds=seconds))
+                )
+                for attrs in (sensor.attributes, latest[key]["attributes"]):
+                    assert attrs["session_part"] == part
+                    assert attrs["clock_total_s"] == total
+                    assert attrs["session_start_utc"] == f"2026-03-07T{start}:00+00:00"
+        finally:
+            stop()
