@@ -2,6 +2,7 @@
 
 import asyncio
 from copy import deepcopy
+from datetime import UTC, datetime
 import json
 from pathlib import Path
 
@@ -147,6 +148,70 @@ def _mercedes_table():
     return table
 
 
+@pytest.mark.parametrize(
+    ("second", "state"),
+    [
+        ("2026-09-06", "ready"),
+        ("2026-09-05", "unmatched"),
+        ("2026-09-13", "unmatched"),
+        ("bad date", "unmatched"),
+        (None, "unmatched"),
+    ],
+)
+async def test_weekend_start_needs_consistent_stop_dates(source, race, second, state):
+    """DHL dates Monza 2026 to Friday but timestamps its services on Sunday."""
+    race.update(
+        date="2026-09-06",
+        Circuit={"circuitId": "monza", "circuitName": "Autodromo Nazionale di Monza"},
+    )
+    table = _mercedes_table()
+    table["data"]["chart"] = [
+        {"duration": "2.50", "startTime": {"date": "2026-09-06", "timezone": "UTC"}},
+        {"duration": "2.61", "startTime": {"date": second, "timezone": "UTC"}},
+    ]
+    source.replies = [
+        _page(2026, [843]).replace("Raceway", "Autodromo Nazionale Monza"),
+        _dates("2026-09-04"),
+        table,
+    ]
+    for _ in range(2):
+        result = await source.client.async_get(2026, results={13: race})
+        assert result["rounds"][0]["state"] == state
+    assert len(source.calls) == 3
+
+
+async def test_missing_service_day_preserves_verified_weekend_until_recovery(
+    hass, source, race
+):
+    """Losing a timestamp must not drop a published round from the comparison."""
+    hass.data[archive._KEY] = source.client
+    source.now = datetime(2026, 9, 6, 16, tzinfo=UTC).timestamp()
+    race.update(date="2026-09-06", Circuit={"circuitName": "Raceway"})
+    table = _mercedes_table()
+    table["data"]["chart"] = [
+        {"duration": "2.50", "startTime": {"date": "2026-09-06", "timezone": "UTC"}},
+        {"duration": "2.61", "startTime": {"date": "2026-09-06", "timezone": "UTC"}},
+    ]
+    broken = deepcopy(table)
+    del broken["data"]["chart"][1]["startTime"]
+    source.replies = [_page(2026, [843]), _dates("2026-09-04"), table, broken, table]
+
+    async def read():
+        return await archive.async_pit_stop_statistics(hass, 2026, results={13: race})
+
+    first = await read()
+    assert first["status"] == "ready"
+    source.now += 21600
+    stale = await read()
+    assert stale["status"] == "stale"
+    assert stale["rounds"][0]["teams"] == first["rounds"][0]["teams"]
+    source.now += 840
+    assert (await read())["refresh_after"] == 60
+    source.now += 60
+    assert await read() == first
+    assert len(source.calls) == 5
+
+
 async def test_shared_cache_retains_stale_rows_and_unpublished_entrants(
     hass, source, race, freezer
 ):
@@ -157,6 +222,7 @@ async def test_shared_cache_retains_stale_rows_and_unpublished_entrants(
         _page(2026).replace("Raceway", "Albert Park Grand Prix Circuit"),
         _dates("2026-03-08", "2026-12-06"),
         _mercedes_table(),
+        test_dhl_archive.EMPTY,
     ]
     first, second_view, regular = await asyncio.gather(
         source.client.async_get(2026, results=races),
@@ -167,13 +233,13 @@ async def test_shared_cache_retains_stale_rows_and_unpublished_entrants(
     assert first["status"] == "partial"
     assert first["pending_races"] == first["published_races"] == 1
     assert first["rounds"][1]["teams"]["mercedes"] == {"russell": [], "antonelli": []}
-    assert regular["completed_races"] == 1 and "rounds" not in regular
-    assert len(source.calls) == 3
+    assert regular["completed_races"] == 2 and "rounds" not in regular
+    assert len(source.calls) == 4
     await source.client._async_close(None)
     restored = archive.PitStopArchive(hass, clock=lambda: source.now)
     try:
         assert await restored.async_get(2026, results=races) == first
-        assert len(source.calls) == 3
+        assert len(source.calls) == 4
         source.now += 31 * 86400
         # The original season moves into the archive. Keep the dated calendar
         # and saved rows when the newly requested archive is unavailable.
@@ -247,6 +313,7 @@ async def test_websocket_uses_loaded_gp_lineup_and_respects_spoilers(
         ]
         plain = (await _request(second, entry, 4, comparison=False))["result"]
         assert "rounds" not in plain and plain["teams"][0]["stops"] == 2
+        assert plain["refresh_after"] == result["refresh_after"] == 86400
         assert len(source.calls) == 3 and aioclient_mock.call_count == 3
         manager = hass.data[DOMAIN]["no_spoiler_manager"]
         await manager.async_set_active(True)

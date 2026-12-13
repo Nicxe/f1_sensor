@@ -36,6 +36,7 @@ class _SeasonPage(HTMLParser):
         self._widget_depth = 0
         self._widget_url = ""
         self._widget_form = ""
+        self._dialogs: dict[str, str] = {}
         self.closed_widgets: set[str] = set()
         self._season_years: set[int] = set()
         self._label = ""
@@ -67,6 +68,33 @@ class _SeasonPage(HTMLParser):
                 self._widget_url = url
                 self._widget_form = f"f1-award-form-{url.rsplit('/', 1)[-1]}"
                 self._widget_depth = 1
+                if widget := attributes.get("id"):
+                    if widget in self._dialogs:
+                        raise ValueError("Duplicate race selector")
+                    self._dialogs[widget] = url
+        elif tag == "modal-element":
+            # DHL also renders the selector as a sibling of the race widget.
+            # Bind it by both references and still require the exact form.
+            widget = (attributes.get("id") or "").removesuffix("_modal")
+            if (
+                widget not in self._dialogs
+                or attributes.get("id") != f"{widget}_modal"
+                or attributes.get("data-target") != f"#event_container_{widget}"
+            ):
+                return
+            url = self._dialogs[widget]
+            form = f"f1-award-form-{url.rsplit('/', 1)[-1]}"
+            if (
+                self._widget_depth
+                or url not in self.closed_widgets
+                or form in self.forms
+            ):
+                raise ValueError("Ambiguous race selector")
+            self.closed_widgets.remove(url)
+            self._widget_tag = tag
+            self._widget_url = url
+            self._widget_form = form
+            self._widget_depth = 1
         elif tag == "input" and attributes.get("type") == "radio":
             name = attributes.get("name") or ""
             if name != self._widget_form or not self._widget_depth:
@@ -280,6 +308,22 @@ def _check_chart(chart: list, stops: list[dict[str, Any]]) -> None:
     for index in range(len(candidates)):
         if not assign(index, set()):
             raise ValueError("Chart stop missing from the race table")
+
+
+def service_day(payload: dict) -> str | None:
+    """Use a single day corroborated by the validated leaderboard stops."""
+    days = set()
+    for stop in payload["data"].get("chart") or ():
+        if not isinstance(stop, dict) or stop.get("duration") is None:
+            return None
+        stamp = stop.get("startTime")
+        if not isinstance(stamp, dict) or stamp.get("timezone") != "UTC":
+            return None
+        try:
+            days.add(datetime.fromisoformat(stamp.get("date")).date().isoformat())
+        except (ValueError, TypeError):
+            return None
+    return days.pop() if len(days) == 1 else None
 
 
 def _check_positions(positions: list[tuple[int, int]]) -> None:

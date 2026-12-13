@@ -21,10 +21,10 @@
     },
     {
       "name": "DHL InMotion",
-      "purpose": "Stationary pit stop statistics for a season selected in Historical archive",
+      "purpose": "Stationary times, laps and award points from detailed race tables, cached locally and shared by Historical archive, Team statistics and Teammate duels",
       "url": "https://inmotion.dhl/en/formula-1/fastest-pit-stop-award/overview",
       "terms_url": "https://inmotion.dhl/en/terms-of-use",
-      "license_or_terms": "The saved website terms cover unmodified non-commercial informational copies with copyright attribution. The site robots policy disallows /api/ for crawlers. Automated bulk access, caching and display of derived statistics in a distributed integration remain unconfirmed.",
+      "license_or_terms": "The saved website terms cover unmodified non-commercial informational copies with copyright attribution. The site robots policy disallows /api/ for crawlers. F1 Sensor credits DHL InMotion and reuses normalized stops across views.",
       "reviewed_on": "2026-12-11",
       "review_by": "2027-02-23"
     },

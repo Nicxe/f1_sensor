@@ -45,9 +45,9 @@ Select **Pit stops by team** under **Archive view** to compare how long cars sto
 
 Check the stop count and number of Grands Prix represented beside each team. A missing time does not count as zero. Expand **Stops by duration** to compare the counts and percentages below three seconds and at least five seconds.
 
-This view requests the selected season from [DHL InMotion](https://inmotion.dhl/en/formula-1/fastest-pit-stop-award/overview) on demand, starting with the 2018 archive. The first request can take a while because Home Assistant reads one table per race. Cards share the local cache across dashboard visits and restarts. For the current season, each race becomes eligible on the day after its scheduled date in UTC.
+This view requests the selected season from [DHL InMotion](https://inmotion.dhl/en/formula-1/fastest-pit-stop-award/overview) on demand, starting with the 2018 archive. The first request can take a while because Home Assistant reads one table per race. Cards share the local cache across dashboard visits and restarts. The archive and both comparisons can show published times from the scheduled race day in UTC. They skip future dates.
 
-Each season request has a one-minute limit, including time spent waiting for other seasons. If the limit is reached, the card shows the available results. Use **Check for updated results** to continue from the saved races or **Retry archive** if no results are available. Resume a frozen card before checking for updates.
+Each season request has a one-minute limit, including time spent waiting for other seasons. If the limit is reached, the card shows the available results. Visible cards automatically resume from the shared cache. They check a newly empty race table again after 15 minutes during race week. A hidden tab resumes when you return. You can also use **Check for updated results** or **Retry archive**. Resume a frozen card before checking for updates.
 
 The card counts races awaiting publication separately from failed requests, even when no times are available. The duration groups use the published times. A median can include half a millisecond when two middle times are averaged.
 

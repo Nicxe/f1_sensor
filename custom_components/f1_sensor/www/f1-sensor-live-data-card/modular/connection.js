@@ -27,6 +27,7 @@ export function watchShared(hass, key, factory, listener) {
     resource.start = () => {
       resource.stop();
       const generation = resource.generation;
+      const previous = resource.state.status === 'ready' ? resource.state.data : null;
       const active = () => resource.generation === generation && resource.listeners.size > 0;
       resource.publish({ status: resource.state.data ? 'refreshing' : 'loading', error: null });
       const failed = error => {
@@ -40,7 +41,8 @@ export function watchShared(hass, key, factory, listener) {
         }, delay);
       };
       const scope = {
-        active,
+        active, previous,
+        restart: () => { if (active()) resource.start(); },
         emit: data => { if (active()) { resource.attempt = 0; resource.publish({ status: 'ready', data, error: null, received_at: new Date().toISOString() }); } },
         refreshing: () => { if (active()) resource.publish({ status: 'refreshing', error: null }); },
         cleanup: fn => { if (active()) resource.cleanups.push(fn); else cancel(fn); },
@@ -267,8 +269,28 @@ export function connectionDiagnostics(connection) {
   return { resources: resources?.size ?? 0, consumers: [...(resources?.values() ?? [])].reduce((sum, item) => sum + item.listeners.size, 0), groups: groups.get(connection)?.size ?? 0 };
 }
 
-// History reads are keyed by exact installation/session queries. An error needs
-// an explicit retry or a new HA connection; it must not poll the community API.
+const PIT_HISTORY = 'f1_sensor/history/pit_stops';
+
+// The backend owns the cache deadline. Keep one timer per shared read, paused
+// while the dashboard is hidden. A 30-day archive TTL exceeds one JS timeout.
+function schedulePitRefresh(scope, seconds) {
+  const page = globalThis.document;
+  const due = Date.now() + seconds * 1000;
+  let timer;
+  const schedule = () => {
+    clearTimeout(timer);
+    if (!scope.active() || page?.hidden) return;
+    const remaining = due - Date.now();
+    if (remaining <= 0) { scope.restart(); return; }
+    timer = setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+    timer.unref?.();
+  };
+  page?.addEventListener?.('visibilitychange', schedule);
+  scope.cleanup(() => { clearTimeout(timer); page?.removeEventListener?.('visibilitychange', schedule); });
+  schedule();
+}
+
+// Other history sources still require an explicit retry or a new HA connection.
 export class HistoryResources {
   constructor(changed) { this.changed = changed; this.resources = new Map(); }
   key(query) { return JSON.stringify(query); }
@@ -282,8 +304,25 @@ export class HistoryResources {
       if (this.resources.has(key)) continue;
       const resource = { state: { status: 'loading', data: null } }; this.resources.set(key, resource);
       resource.stop = watchShared(hass, `history:${key}`, async scope => {
-        try { const payload = await hass.callWS(query); scope.emit({ payload }); }
-        catch { scope.emit({ failed: true }); }
+        const pit = query.type === PIT_HISTORY;
+        if (pit && globalThis.document?.hidden) { schedulePitRefresh(scope, 0); return; }
+        let result;
+        try { result = { payload: await hass.callWS(query) }; }
+        catch (error) {
+          // A comparison needs a fresh lineup and spoiler check. Never reuse
+          // it on error, or keep an archive after HA rejected the request.
+          const saved = scope.previous?.payload;
+          const keep = pit && !query.comparison && error instanceof Error && !error.code
+            && saved?.provider === 'dhl' && saved.year === query.year && saved.published_races > 0;
+          result = keep
+            ? { payload: { ...saved, status: 'stale', stale_races: saved.published_races, refresh_after: 15 * 60 } }
+            : { failed: true };
+        }
+        scope.emit(result);
+        if (!pit || !scope.active() || result.payload?.status === 'unsupported') return;
+        const seconds = result.payload?.refresh_after;
+        if (Number.isFinite(seconds) && seconds > 0) schedulePitRefresh(scope, Math.max(1, seconds));
+        else if (result.failed || result.payload?.status === 'unavailable') schedulePitRefresh(scope, 15 * 60);
       }, state => { resource.state = state; this.changed(); });
     }
   }
@@ -294,7 +333,7 @@ export class HistoryResources {
       if (!resource || ['loading', 'refreshing', 'disconnected'].includes(resource.state.status)) continue;
       const payload = resource.state.data?.payload;
       const canRecheck = recheck && payload?.coverage?.source === 'jolpica_alpha' && Date.parse(payload.retry_at) <= Date.now();
-      if (query.type === 'f1_sensor/history/pit_stops' || canRecheck || resource.state.data?.failed || resource.state.status === 'error') resource.start();
+      if (query.type === PIT_HISTORY || canRecheck || resource.state.data?.failed || resource.state.status === 'error') resource.start();
     }
   }
   close() { for (const resource of this.resources.values()) resource.stop?.(); this.resources.clear(); this.connection = null; }

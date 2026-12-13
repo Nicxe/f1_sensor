@@ -169,16 +169,55 @@ async def test_bulk_24_race_season_uses_one_request_per_race(source, monkeypatch
     schedule.assert_called_once()
 
 
-async def test_current_season_only_fetches_past_dates_then_new_round(source):
+@pytest.mark.parametrize("damage", [{"driver": ""}, {"lap": "1"}, {"points": False}])
+async def test_repair_only_the_race_with_unusable_comparison_data(hass, source, damage):
+    hass.data[archive._KEY] = source.client
+    source.replies = [_page(2025), _race(843, "2"), _race(854, "4")]
+    await source.client.async_get(2025)
+    source.client._read("race:2025:843")["rows"][0].update(damage)
+    source.replies = [ClientResponseError(None, (), status=404), _race(843, "3")]
+    partial = await archive.async_pit_stop_statistics(hass, 2025)
+    assert partial["published_races"] == 1
+    assert partial["refresh_after"] == 900
+    source.now += 900
+    fresh = await source.client.async_get(2025)
+    assert fresh["teams"][0]["median"] == 3.5
+    assert source.calls[3:] == [f"{API}/31?event=843"] * 2
+
+
+async def test_current_season_checks_today_but_skips_future_races(hass, source):
+    hass.data[archive._KEY] = source.client
     source.replies = [
         _page(2026),
-        _dates("2026-12-06", "2026-11-29"),
+        _dates("2026-12-06", "2026-12-13"),
+        EMPTY,
+    ]
+    first = await archive.async_pit_stop_statistics(hass, 2026)
+    assert first["pending_races"] == 1
+    assert first["refresh_after"] == 900
+    source.now += 899
+    assert (await archive.async_pit_stop_statistics(hass, 2026))["refresh_after"] == 1
+    source.now += 1
+    source.replies = [_race(843, "2.45")]
+    ready = await archive.async_pit_stop_statistics(hass, 2026)
+    assert ready["status"] == "ready" and ready["published_races"] == 1
+    assert ready["refresh_after"] == 21600
+    assert source.calls == [PAGE, f"{API}/74", *[f"{API}/31?event=843"] * 2]
+
+
+async def test_current_season_only_fetches_past_dates_then_new_round(hass, source):
+    hass.data[archive._KEY] = source.client
+    source.replies = [
+        _page(2026),
+        _dates("2026-12-07", "2026-11-29"),
         _race(854, "2.53"),
     ]
     result = await source.client.async_get(2026)
     assert result["status"] == "ready"
     assert result["completed_races"] == 1
     assert source.calls == [PAGE, f"{API}/74", f"{API}/31?event=854"]
+    first = await archive.async_pit_stop_statistics(hass, 2026)
+    assert first["refresh_after"] == 21600
     source.now += 7 * 3600
     source.replies = [EMPTY]
     result = await source.client.async_get(2026)

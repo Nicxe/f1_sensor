@@ -64,6 +64,94 @@ test('season requests are shared and explicit rechecks do not bypass the backend
   stores.forEach(store => store.close());
 });
 
+test('open pit views share one refresh at the backend deadline, without overlapping reads', async context => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const query = { type: 'f1_sensor/history/pit_stops', entry_id: 'one', year: 2026 };
+  const pending = deferred(), calls = [];
+  const hass = { connection: {}, async callWS(request) {
+    calls.push(request);
+    if (calls.length === 2) return pending.promise;
+    return { provider: 'dhl', year: 2026, status: 'pending', refresh_after: 300 };
+  } };
+  const first = new HistoryResources(() => {}), second = new HistoryResources(() => {});
+  first.sync(hass, [query]); second.sync(hass, [query]); await turn();
+  first.close();
+  context.mock.timers.tick(299_999); await turn(); assert.equal(calls.length, 1);
+  context.mock.timers.tick(1); await turn(); assert.equal(second.read(query).status, 'refreshing');
+  second.retry([query]); context.mock.timers.tick(900_000); await turn();
+  assert.deepEqual(calls, [query, query]);
+  pending.resolve({ provider: 'dhl', year: 2026, status: 'ready', refresh_after: 3600 }); await turn();
+  assert.equal(second.read(query).data.payload.status, 'ready');
+  context.mock.timers.tick(3_600_000); await turn(); assert.equal(calls.length, 3);
+  second.sync(hass, []); context.mock.timers.tick(300_000); await turn();
+  assert.equal(calls.length, 3);
+  assert.deepEqual(connectionDiagnostics(hass.connection), { resources: 0, consumers: 0, groups: 0 });
+});
+
+test('pit comparisons recover from WebSocket errors and retire timers on changes and disconnects', async context => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const query = { type: 'f1_sensor/history/pit_stops', entry_id: 'one', year: 2026, comparison: true, round_count: 2 };
+  const next = { ...query, round_count: 3 }, calls = [];
+  const hass = { connection: new EventTarget(), async callWS(request) {
+    calls.push(request);
+    if (calls.length === 1) throw new Error('offline');
+    return { provider: 'dhl', year: 2026, status: 'ready', refresh_after: 600 };
+  } };
+  const store = new HistoryResources(() => {});
+  store.sync(hass, [query]); await turn(); assert.equal(store.read(query).data.failed, true);
+  context.mock.timers.tick(899_999); await turn(); assert.equal(calls.length, 1);
+  context.mock.timers.tick(1); await turn(); assert.equal(store.read(query).data.payload?.status, 'ready');
+  store.sync(hass, [next]); await turn();
+  context.mock.timers.tick(600_000); await turn();
+  assert.deepEqual(calls, [query, query, next, next]);
+  hass.connection.dispatchEvent(new Event('disconnected'));
+  context.mock.timers.tick(600_000); await turn(); assert.equal(calls.length, 4);
+  hass.connection.dispatchEvent(new Event('ready')); await turn(); assert.equal(calls.length, 5);
+  store.close(); context.mock.timers.tick(600_000); await turn(); assert.equal(calls.length, 5);
+});
+
+test('a failed archive refresh keeps saved times only for a temporary transport error', async context => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const query = { type: 'f1_sensor/history/pit_stops', entry_id: 'one', year: 2026 };
+  const saved = { provider: 'dhl', year: 2026, status: 'ready', refresh_after: 300, published_races: 5, teams: [{ team: 'McLaren', stops: 10 }] };
+  let calls = 0;
+  const hass = { connection: {}, async callWS() {
+    if (++calls === 2) throw new Error('Temporary interruption');
+    if (calls === 4) throw Object.assign(new Error('Entry removed'), { code: 'not_loaded' });
+    return saved;
+  } };
+  const store = new HistoryResources(() => {});
+  store.sync(hass, [query]); await turn();
+  context.mock.timers.tick(300_000); await turn();
+  assert.deepEqual(store.read(query).data.payload, { ...saved, status: 'stale', stale_races: 5, refresh_after: 900 });
+  context.mock.timers.tick(900_000); await turn();
+  assert.equal(store.read(query).data.payload.status, 'ready');
+  context.mock.timers.tick(300_000); await turn();
+  assert.deepEqual(store.read(query).data, { failed: true });
+  store.close();
+});
+
+test('hidden dashboards defer overdue pit refreshes and leave other history untouched', async context => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const page = new EventTarget(), calls = [];
+  globalThis.document = page;
+  context.after(() => { delete globalThis.document; });
+  const query = { type: 'f1_sensor/history/pit_stops', entry_id: 'one', year: 2024 };
+  const catalog = { ...query, type: 'f1_sensor/history/catalog' };
+  const hass = { connection: {}, async callWS(request) {
+    calls.push(request);
+    return { provider: 'dhl', year: 2024, status: 'ready', refresh_after: 30 * 86400 };
+  } };
+  const store = new HistoryResources(() => {});
+  store.sync(hass, [query, catalog]); await turn();
+  context.mock.timers.tick(29 * 86_400_000); await turn(); assert.deepEqual(calls, [query, catalog]);
+  page.hidden = true; page.dispatchEvent(new Event('visibilitychange'));
+  context.mock.timers.tick(2 * 86_400_000); await turn(); assert.equal(calls.length, 2);
+  page.hidden = false; page.dispatchEvent(new Event('visibilitychange')); await turn();
+  assert.deepEqual(calls, [query, catalog, query]);
+  store.close();
+});
+
 test('GP best laps preserve classification order and depend on the published rank', () => {
   const raw = JSON.parse(readFileSync(new URL('../../custom_components/f1_sensor/tests/fixtures/jolpica_2026_australia_results.json', import.meta.url))).MRData.RaceTable.Races[0];
   const results = raw.Results.map(row => ({
