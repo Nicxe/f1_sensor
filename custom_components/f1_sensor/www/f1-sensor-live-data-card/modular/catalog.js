@@ -196,6 +196,31 @@ export const WEATHER_FIELDS = [
   presentations: ['summary', 'list'],
 }));
 const TEAM_SOURCES = { standings: 'constructor_standings', gp: 'team_gp_stats', sprint: 'team_sprint_stats', qualifying: 'team_qualifying' };
+// The race results establish the participants. The stop times themselves
+// come from the same on-demand history command as the archive.
+const pitFields = (group, definitions) => definitions.map(([name, type = 'integer']) => {
+  const id = `${group}_pit_${name}`;
+  const property = name === 'points' ? 'points' : name === 'first_lap' ? 'lap' : 'time_ms';
+  return basic(id, `modular.${id}`, 'history/pit_stops', `rounds[].teams.*.*[].${property}`, type, {
+    modes: ['results'], sessions: ['race'], generation: 'season', freshness: 'published',
+    identity: ['entry', 'season', 'round', 'constructor', 'driver'],
+    unit: type === 'percent' ? '%' : ['duration', 'seconds_delta', 'series'].includes(type) ? 's' : null,
+    presentations: ['table', 'comparison', ...(group === 'team' ? ['summary'] : [])],
+    sortable: group === 'team' && type !== 'series', spoiler: true,
+    timestamps: { source: 'not_provided', received: 'response', updated: 'not_provided', displayed: 'snapshot' },
+  });
+});
+const TEAM_PITS = pitFields('team', [
+  ['median', 'duration'], ['fastest', 'duration'], ['slowest', 'duration'], ['stops'], ['races'],
+  ['under_two'], ['under_three_pct', 'percent'], ['five_plus_pct', 'percent'], ['wins'], ['points'],
+  ['spread', 'duration'], ['both_fast'], ['gap', 'seconds_delta'], ['form', 'series'],
+]);
+const DUEL_PITS = pitFields('duel', [
+  ['wins'], ['median', 'duration'], ['fastest', 'duration'], ['slowest', 'duration'],
+  ['under_three'], ['five_plus'], ['stops'], ['avg_stops', 'number'], ['total', 'duration'],
+  ['points'], ['fastest_wins'], ['first_lap', 'number'],
+]);
+export const isPitField = id => FIELDS[id]?.source === 'history/pit_stops';
 const TEAM_FIELDS = [
   ['team_position', 'standings', 'position'],
   ['team_points', 'standings', 'points', 'points'],
@@ -254,10 +279,10 @@ const TEAM_FIELDS = [
     timestamps: { source: 'not_provided', received: 'subscription.received_at', updated: 'not_provided', displayed: 'snapshot' },
   });
 });
-const teamFieldIds = TEAM_FIELDS.map(field => field.id);
+const teamFieldIds = [...TEAM_FIELDS, ...TEAM_PITS].map(field => field.id);
 
 export const FIELDS = Object.fromEntries([
-  ...TEAM_FIELDS,
+  ...TEAM_FIELDS, ...TEAM_PITS, ...DUEL_PITS,
   ...SESSION_FIELDS,
   ...RESULT_FIELDS,
   ...TIMING_FIELDS,
@@ -399,7 +424,7 @@ export const MODULES = {
     period: { type: 'enum', values: ['season', 'last_3', 'last_5', 'last_10', 'custom'], default: 'season', label: 'modular.team_period' },
     start_round: { type: 'source_choice', default: '', label: 'First round' },
     end_round: { type: 'source_choice', default: '', label: 'Last round' },
-    sort: { type: 'enum', values: teamFieldIds, default: 'team_points', label: 'Sort by' },
+    sort: { type: 'enum', values: teamFieldIds.filter(id => FIELDS[id].sortable), default: 'team_points', label: 'Sort by' },
     direction: { type: 'enum', values: ['asc', 'desc'], default: 'desc', label: 'Direction' },
     show_selector: { type: 'boolean', default: true, label: 'modular.team_show_selector' },
     show_period: { type: 'boolean', default: true, label: 'modular.team_show_period' },
@@ -409,7 +434,7 @@ export const MODULES = {
     team_colors: { type: 'boolean', default: true, label: 'modular.team_colors' },
     spoiler_placeholder: { type: 'text', default: '', label: 'Spoiler placeholder' },
   }, Object.values(TEAM_SOURCES), { spoiler: true, defaultFields: ['team_position', 'team_points', 'team_wins', 'team_podiums', 'team_both_points', 'team_dnf'] }),
-  teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds', 'duel_gp_stats', 'duel_qualifying', 'duel_sprint', 'duel_dnf'], {
+  teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds', 'duel_gp_stats', 'duel_qualifying', 'duel_sprint', 'duel_dnf', ...DUEL_PITS.map(field => field.id)], {
     presentation: { type: 'enum', values: ['comparison', 'table'], default: 'table', label: 'modular.duel_presentation' },
     start_pair: { type: 'enum', values: ['last', 'preset'], default: 'preset', label: 'modular.duel_start_pair' },
     pair: { type: 'source_choice', default: '', label: 'modular.duel_pair' },
@@ -703,7 +728,7 @@ export function defaultFields(module) {
 // Keep source priority independent of the order selected in the editor.
 export function teammateDuelSources(module) {
   const fields = module.fields ?? MODULES.teammate_duels.defaultFields;
-  return MODULES.teammate_duels.sources.filter(source => fields.some(id => FIELDS[id]?.source === source));
+  return MODULES.teammate_duels.sources.filter(source => fields.some(id => (isPitField(id) ? 'teammate_duels' : FIELDS[id]?.source) === source));
 }
 export function teamStatisticsFields(module, period = module.options?.period ?? 'season') {
   const fields = module.fields ?? MODULES.team_statistics.defaultFields;
@@ -716,7 +741,7 @@ export function teamStatisticsSources(module) {
   const options = module.options ?? {};
   const sources = new Set([TEAM_SOURCES.gp, TEAM_SOURCES.standings]);
   for (const id of fields) {
-    if (teamFieldIds.includes(id)) sources.add(FIELDS[id].source);
+    if (teamFieldIds.includes(id) && !isPitField(id)) sources.add(FIELDS[id].source);
   }
   if (options.show_drivers || options.show_rounds ||
     (fields.includes('team_points') && (options.period ?? 'season') !== 'season')) sources.add(TEAM_SOURCES.sprint);

@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, defaultFields, fieldDefinition, moduleFields, timingFields, teammateDuelSources, teamStatisticsFields, teamStatisticsSources, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, isPitField, defaultFields, fieldDefinition, moduleFields, timingFields, teammateDuelSources, teamStatisticsFields, teamStatisticsSources, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./view.js'), load('./connection.js'), load('./visibility.js'),
 ]);
 await load('./arranger.js');
@@ -19,6 +19,7 @@ const teamPresets = {
   team_status: ['team_dnf', 'team_dns', 'team_dsq', 'team_unknown', 'team_unclassified', 'team_double_dnf', 'team_finish_rate', 'team_laps', 'team_distance_pct', 'team_finish_streak'],
   team_qualifying: ['team_qualifying_first', 'team_avg_qualifying', 'team_q2', 'team_q3', 'team_both_q3', 'team_front_row', 'team_qualifying_gain', 'team_qualifying_gap'],
   team_sprint: ['team_sprint_points', 'team_sprint_wins', 'team_sprint_podiums', 'team_sprint_one_two', 'team_sprint_both_points', 'team_sprint_dnf', 'team_sprint_unknown', 'team_sprint_share'],
+  team_pits: MODULES.team_statistics.fields.filter(isPitField),
   team_form: ['team_points', 'team_avg_points', 'team_best_weekend', 'team_worst_weekend', 'team_scoreless_weekends', 'team_points_streak', 'team_scoreless_streak'],
 };
 
@@ -229,7 +230,7 @@ export class F1SensorCardEditor extends LitElement {
   }
   teamStatisticsOptions(module, entry, key, option, title, value) {
     if (key === 'sort') {
-      const fields = teamStatisticsFields(module);
+      const fields = teamStatisticsFields(module).filter(id => FIELDS[id].sortable);
       if (!fields.length) return '';
       return this.select(title, fields.includes(value) ? value : fields[0],
         fields.map(id => [id, this.fieldName(module, id)]), next => this.setOption(key, next));
@@ -453,7 +454,7 @@ export class F1SensorCardEditor extends LitElement {
       </details>
       ${['timing', 'archive'].includes(module.type) && module.options.profile !== 'custom' && (module.type !== 'archive' || module.options.content === 'classification') ? html`<p class="muted">${this.w('modular.this_profile_chooses_the_columns_changing_a_checkbox_or_order_switches_to_custom_columns')}</p>` : ''}
       ${module.type === 'team_statistics' ? this.teamStatisticsPreset(module) : ''}
-      <details ?open=${module.type !== 'team_statistics'}><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${seasonPits ? html`<p class="muted">${this.w('modular.archive_pits_help')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
+      <details ?open=${module.type !== 'team_statistics'}><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${seasonPits ? html`<p class="muted">${this.w('modular.archive_pits_help')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${['teammate_duels', 'team_statistics'].includes(module.type) ? html`<p class="muted">${this.w('modular.pit_field_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
         ${this.check(this.fieldName(module, id, archiveState?.sessionKind), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
         ${module.fields.includes(id) && !tyreHistory ? html`<button aria-label=${`${this.w('modular.move_up')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === 0} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]]; this.setModule('fields', fields); }}>↑</button><button aria-label=${`${this.w('modular.move_down')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === module.fields.length - 1} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]]; this.setModule('fields', fields); }}>↓</button>` : ''}
         ${!available.includes(id) ? html`<small class="muted">${this.w('modular.saved_not_used_by_this_view')}</small>` : ''}

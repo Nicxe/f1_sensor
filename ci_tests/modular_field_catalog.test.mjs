@@ -17,7 +17,8 @@ test('generated modular field catalog matches every delivered module variant', a
   assert.ok(catalog.sources.includes('track_map'));
   assert.ok(catalog.sources.includes('minisectors'));
   assert.ok(catalog.sources.includes('teammate_duels'));
-  const teamFields = catalog.modules.find(item => item.id === 'team_statistics').variants[0].fields;
+  const teamFields = catalog.modules.find(item => item.id === 'team_statistics').variants[0].fields
+    .filter(field => field.source !== 'history/pit_stops');
   assert.equal(teamFields.length, 46);
   assert.deepEqual([...new Set(teamFields.map(field => field.source))].sort(),
     ['constructor_standings', 'team_gp_stats', 'team_qualifying', 'team_sprint_stats']);
@@ -28,6 +29,22 @@ test('generated modular field catalog matches every delivered module variant', a
   ]);
   assert.equal(json, serializeCatalog(catalog));
   assert.equal(markdown, renderMarkdown(catalog));
+});
+
+test('team and teammate pit measures use the shared history source and protect race results', () => {
+  const catalog = buildCatalog();
+  for (const [module, prefix, count] of [['team_statistics', 'team_pit_', 14], ['teammate_duels', 'duel_pit_', 12]]) {
+    const fields = catalog.modules.find(item => item.id === module).variants[0].fields;
+    const stops = fields.filter(field => field.source === 'history/pit_stops');
+    assert.equal(stops.length, count);
+    assert.equal(new Set(stops.map(field => field.id)).size, count);
+    for (const field of stops) {
+      assert.ok(field.id.startsWith(prefix));
+      assert.equal(field.spoiler, true);
+      assert.deepEqual(field.identity, ['entry', 'season', 'round', 'constructor', 'driver']);
+      assert.equal(field.sortable, module === 'team_statistics' && field.id !== 'team_pit_form');
+    }
+  }
 });
 
 test('content variants retain their distinct source and identity contracts', () => {

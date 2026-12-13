@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds, teammateDuelSources, teamStatisticsSources }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds, isPitField, teammateDuelSources, teamStatisticsSources }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./data.js'), load('./semantics.js'), load('./connection.js'), load('./view.js'), load('./visibility.js'),
 ]);
 const { makeDemo } = await load('./demo.js');
@@ -12,7 +12,9 @@ const previewPreferences = new WeakMap();
 const activeDuelKeys = new Set();
 const { ensureTypography } = await load('./typography.js');
 await load('./viewing-controls.js');
-const [season, { teamStatisticsModel }] = await Promise.all([load('./season-data.js'), load('./team-statistics.js')]);
+const [season, { teamStatisticsModel, addTeamPitStats }, { duelPitStats }] = await Promise.all([
+  load('./season-data.js'), load('./team-statistics.js'), load('./pit-comparisons.js'),
+]);
 const sessionData = await load('./session-data.js');
 const teamRadioData = await load('./team-radio-data.js');
 const analysisData = await load('./analysis-data.js');
@@ -437,9 +439,11 @@ export class F1SensorCard extends LitElement {
       // selection cannot trigger a round request.
       if (!this.frozen && this.entry && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
         for (const module of this.config.modules) {
-          if (!module.enabled || module.type !== 'teammate_duels') continue;
+          if (!module.enabled || !['teammate_duels', 'team_statistics'].includes(module.type)) continue;
           const node = this.moduleNodes.get(module.id);
-          if (node?.isConnected && !node.hidden && !node.model?.blocked && node.model?.query) historyQueries.push(node.model.query);
+          if (!node?.isConnected || node.hidden || node.model?.blocked) continue;
+          if (node.model?.query) historyQueries.push(node.model.query);
+          if (node.model?.pitQuery) historyQueries.push(node.model.pitQuery);
         }
       }
       this.history.sync(this.sourceHass, historyQueries);
@@ -773,6 +777,49 @@ export class F1SensorCard extends LitElement {
       preview: Boolean(this.modelPreview), retained, choiceForSeason: year => this.duelChoice(module, entry, year),
     });
   }
+  addPitComparison(module, model, entry, retained) {
+    if (!module.fields.some(isPitField) || !entry || retained || !module.enabled) return;
+    const duel = module.type === 'teammate_duels';
+    const pair = model.sections?.teammate_duels?.pair;
+    const year = model.context?.season;
+    if (!year || (duel ? !pair : !model.rounds.length || !model.rows.length)) return;
+    // Share across periods and pair selections, but invalidate a dashboard
+    // left open when a new GP result is published.
+    const roundCount = duel ? model.sections.teammate_duels.source.attributes.round_count : model.allRounds.length;
+    const query = { type: 'f1_sensor/history/pit_stops', entry_id: entry.entry_id, year, comparison: true, round_count: roundCount };
+    const state = this.modelPreview ? this.modelPreview.history?.(query) : this.history.read(query);
+    model.pitQuery = query;
+    const payload = state?.data?.payload;
+    const loading = ['loading', 'refreshing'].includes(state?.status);
+    const disconnected = state?.status === 'disconnected';
+    const valid = !disconnected && !state?.data?.failed && state?.status !== 'error'
+      && payload?.provider === 'dhl' && payload.year === year && Array.isArray(payload.rounds);
+    const status = valid && ['ready', 'partial', 'stale', 'pending', 'unsupported'].includes(payload.status)
+      ? payload.status : 'unavailable';
+    const usable = ['ready', 'partial', 'stale'].includes(status);
+    model.pits = { status, loading, disconnected, readonly: Boolean(this.preview || this.modelPreview),
+      attribution: valid ? payload.attribution : null };
+    if (valid) {
+      const covered = duel ? null : new Set(model.rounds.map(item => item.round));
+      const relevant = payload.rounds.filter(race => duel
+        ? pair.drivers.every(car => Object.hasOwn(race?.teams?.[pair.constructor_id] ?? {}, car.id))
+        : covered.has(race?.round));
+      for (const race of relevant) {
+        if (['stale', 'unmatched', 'failed', 'pending'].includes(race.state)) model.pits[race.state] = (model.pits[race.state] ?? 0) + 1;
+      }
+      if (usable) {
+        const expected = duel ? pair.counted + pair.excluded : covered.size;
+        if (payload.rounds.length !== roundCount || relevant.length !== expected) model.pits.status = 'unavailable';
+        else if (duel) model.pits.duel = duelPitStats(payload.rounds, pair.constructor_id, pair.drivers.map(car => car.id));
+        else addTeamPitStats(model, payload.rounds);
+      }
+    }
+    if (module.options.show_explanation !== false) {
+      model.explanation = [model.explanation, this.w(duel ? 'modular.pit_duel_help' : 'modular.pit_team_help'),
+        module.fields.includes('team_pit_spread') && this.w('modular.pit_spread_help'),
+        module.fields.includes('team_pit_gap') && this.w('modular.pit_gap_help')].filter(Boolean).join(' ');
+    }
+  }
   guardFrozenTeammateDuels(models) {
     for (const module of this.config.modules) {
       if (module.type !== 'teammate_duels') continue;
@@ -873,6 +920,9 @@ export class F1SensorCard extends LitElement {
               module.fields.includes('duel_qualifying') && this.w('modular.duel_qualifying_explanation'),
               module.fields.includes('duel_dnf') && this.w('modular.duel_dnf_explanation')].filter(Boolean).join(' ');
         }
+      }
+      if (['team_statistics', 'teammate_duels'].includes(module.type)) {
+        this.addPitComparison(effective, model, viewEntry, saved.retained);
       }
       if (module.type === 'results') {
         Object.assign(model, season.resultsModel(viewHass, viewEntry, effective, focus));
@@ -1211,6 +1261,13 @@ export class F1SensorCard extends LitElement {
           event.stopPropagation();
           if (!this.config.modules.some(item => item.id === event.detail.module)) return;
           const saved = this.config.modules.find(item => item.id === event.detail.module);
+          if (event.detail.key === 'pit_retry') {
+            if (node.model?.pitQuery && !node.hidden && !this.frozen && !this.preview && !this.modelPreview
+              && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
+              this.history.retry([node.model.pitQuery]);
+            }
+            return;
+          }
           if (saved.type === 'archive' && ['retry', 'recheck'].includes(event.detail.key)) {
             const archive = node.model;
             if (archive?.requests && !this.modelPreview && !this.preview && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
@@ -1239,7 +1296,7 @@ export class F1SensorCard extends LitElement {
       node.module = module.type === 'team_statistics' ? { ...module, options: { ...module.options, ...this.choices.get(module.id) } }
         : models.get(module.id)?.fields ? { ...module, fields: models.get(module.id).fields } : module;
       node.model = ['replay', 'telemetry', 'race_control', 'team_radio'].includes(module.type) ? { ...models.get(module.id), readonly: Boolean(this.preview || this.modelPreview || this.frozen), frozen: this.frozen, ...(module.type === 'race_control' ? { request: this.raceControlRequest } : {}), ...(module.type === 'team_radio' ? { request: this.teamRadioRequests.get(module.id) ?? null } : {}) } : models.get(module.id); node.settings = settings;
-      if (module.type === 'archive' && this.frozen) node.model = { ...node.model, frozen: true };
+      if ((module.type === 'archive' || node.model?.pits) && this.frozen) node.model = { ...node.model, frozen: true };
       if (module.type === 'radar' && this.frozen) node.model = { ...node.model, blocked: this.w('modular.radar_frozen') };
       node.hidden = this.config.layout === 'tabs' && active !== module.id;
       node.id = `module-${module.id}`;
