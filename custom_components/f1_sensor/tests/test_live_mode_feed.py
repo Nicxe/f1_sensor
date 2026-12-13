@@ -4,11 +4,11 @@ from unittest.mock import AsyncMock
 
 from homeassistant.config_entries import ConfigEntryState
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import LiveModeCoordinator
 from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.mark.parametrize("status,expected", [("4", False), ("6", True), ("7", True)])

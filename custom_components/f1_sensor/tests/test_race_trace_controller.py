@@ -8,7 +8,6 @@ import re
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.analysis_websocket import (
     _analysis_hub,
@@ -22,6 +21,7 @@ from custom_components.f1_sensor.replay_mode import (
     ReplayState,
 )
 from custom_components.f1_sensor.signalr import timing_source_payload
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _timing(lap):

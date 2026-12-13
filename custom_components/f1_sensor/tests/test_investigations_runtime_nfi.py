@@ -65,7 +65,7 @@ def test_runtime_snapshot_handles_real_nfi_without_an_optional_entity(
 
 
 @pytest.mark.parametrize(
-    "source_elapsed, expected_nfi", [(0, 1), (299, 1), (300, 1), (301, 0)]
+    "source_elapsed, expected_nfi", [(0, 1), (299, 1), (300, 1), (301, 0), (345, 0)]
 )
 def test_runtime_nfi_expiry_preserves_five_minute_source_clock_boundary(
     hass, race_messages, source_elapsed, expected_nfi
@@ -77,10 +77,14 @@ def test_runtime_nfi_expiry_preserves_five_minute_source_clock_boundary(
         key: deepcopy(first.attributes[key])
         for key in ("noted", "under_investigation", "penalties")
     }
-    # Advance the existing session clock only; wall time must not expire replay decisions.
-    model._session_time = dt_util.parse_datetime(prefix[-1]["Utc"]) + timedelta(
-        seconds=source_elapsed
-    )
+    # New flags advance the session even with no new stewards' decisions.
+    when = dt_util.parse_datetime(prefix[-1]["Utc"]) + timedelta(seconds=source_elapsed)
+    model.coordinator.data_list = [
+        {
+            "Utc": when.isoformat() + ("Z" if source_elapsed == 301 else ""),
+            "Message": "CLEAR IN TRACK SECTOR 13",
+        }
+    ]
     with patch.object(
         models.dt_util, "utcnow", return_value=datetime(2050, 1, 1, tzinfo=UTC)
     ):

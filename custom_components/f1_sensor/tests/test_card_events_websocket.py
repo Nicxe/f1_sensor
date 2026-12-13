@@ -8,11 +8,11 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context, callback
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import card_events_websocket as ws
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 CONFIGURATION_EVENT = "f1_sensor_data_configuration"
 RACE_CONTROL_EVENTS = (

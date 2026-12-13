@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import suppress
+from copy import deepcopy
 import datetime
 from logging import getLogger
 import re
@@ -12,7 +13,12 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, Platform, UnitOfTemperature
+from homeassistant.const import (
+    PERCENTAGE,
+    STATE_UNAVAILABLE,
+    Platform,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.event import (
@@ -20,7 +26,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
     async_track_utc_time_change,
 )
-from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from . import (
@@ -705,9 +711,16 @@ class _LiveObservationSensor(F1LiveObservationEntity, F1BaseEntity):
         return None
 
     def _clear_delivered_reset(self, empty: bool) -> bool:
-        """Clear the observation when the coordinator delivers a live session reset."""
-        if not empty or self._live_feed_health is None:
+        """Retire observations on live session resets and replay rebuilds."""
+        if not empty:
             return False
+        if self._live_feed_health is None:
+            # A seek owns the input even while the player is neither playing
+            # nor paused. Do not retain a value from later in the recording.
+            registry = entry_runtime_registry(self.hass, self._entry_id)
+            controller = registry.get("replay_controller")
+            if getattr(controller, "replay_active", False) is not True:
+                return False
         self._clear_state()
         self._safe_write_ha_state()
         return True
@@ -2411,6 +2424,7 @@ class F1TrackLimitsSensor(_RaceControlCountSensor):
             "total_warnings": 0,
             "total_penalties": 0,
             "last_update": None,
+            "session_key": None,
         }
 
     async def async_added_to_hass(self):
@@ -2432,15 +2446,23 @@ class F1TrackLimitsSensor(_RaceControlCountSensor):
         last = await self._async_get_session_restore()
         if not last or last.state in (None, "unknown", "unavailable"):
             return
+        attrs = dict(getattr(last, "attributes", {}) or {})
+        delivered = getattr(self.coordinator, "session_key", None)
+        stored = attrs.get("session_key")
+        if (
+            delivered is not None
+            and stored is not None
+            and str(delivered) != str(stored)
+        ):
+            return
         try:
             self._attr_native_value = int(last.state)
         except (ValueError, TypeError):
             self._attr_native_value = 0
-        attrs = dict(getattr(last, "attributes", {}) or {})
         self._attr_extra_state_attributes = attrs
         by_driver = attrs.get("by_driver")
         if isinstance(by_driver, dict):
-            self._by_driver = by_driver
+            self._by_driver = deepcopy(by_driver)
 
     def _handle_live_state(self, is_live: bool, reason: str | None) -> None:
         return _live_models.TrackLimitsModel._handle_live_state(self, is_live, reason)
@@ -2461,7 +2483,7 @@ class F1TrackLimitsSensor(_RaceControlCountSensor):
         lap: int | None,
         turn: int | None,
         penalty: str | None = None,
-    ) -> None:
+    ) -> bool:
         return _live_models.TrackLimitsModel._add_violation(
             self,
             tla=tla,
@@ -2598,25 +2620,19 @@ class F1InvestigationsSensor(_RaceControlCountSensor):
             "session_key": None,
         }
 
-    def _make_incident_key(
-        self, drivers: list[str], location: str | None, reason: str | None
-    ) -> str:
-        return _live_models.InvestigationsModel._make_incident_key(
-            self, drivers, location, reason
-        )
-
-    def _find_incident_by_drivers(
-        self, driver_tlas: list[str], collection: dict[str, dict]
-    ) -> str | None:
-        return _live_models.InvestigationsModel._find_incident_by_drivers(
-            self, driver_tlas, collection
-        )
-
-    def _find_incident_containing_driver(
-        self, driver_tla: str, collection: dict[str, dict]
-    ) -> str | None:
-        return _live_models.InvestigationsModel._find_incident_containing_driver(
-            self, driver_tla, collection
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData | None:
+        """Keep deduplication and the recorded clock private to the HA restore."""
+        if not self._session_key or not self._processed_ids:
+            return None
+        return RestoredExtraData(
+            {
+                "session_key": self._session_key,
+                "processed_ids": sorted(self._processed_ids),
+                "session_time": self._session_time.isoformat()
+                if self._session_time
+                else None,
+            }
         )
 
     async def async_added_to_hass(self):
@@ -2669,48 +2685,35 @@ class F1InvestigationsSensor(_RaceControlCountSensor):
             self._attr_native_value = int(last.state)
         except (ValueError, TypeError):
             self._attr_native_value = 0
-        noted = attrs.get("noted")
-        under_inv = attrs.get("under_investigation")
-        nfi = attrs.get("no_further_action")
+
+        def restore_cases(name):
+            return {
+                _live_models.incident_key(item): dict(item)
+                for item in attrs.get(name) or []
+                if isinstance(item, dict)
+            }
+
+        self._noted = restore_cases("noted")
+        self._under_investigation = restore_cases("under_investigation")
+        self._nfi = restore_cases("no_further_action")
         penalties = attrs.get("penalties")
-        if isinstance(noted, list):
-            self._noted = {}
-            for item in noted:
-                if not isinstance(item, dict):
-                    continue
-                key = self._make_incident_key(
-                    item.get("drivers") or [],
-                    item.get("location"),
-                    item.get("reason"),
-                )
-                self._noted[key] = dict(item)
-        if isinstance(under_inv, list):
-            self._under_investigation = {}
-            for item in under_inv:
-                if not isinstance(item, dict):
-                    continue
-                key = self._make_incident_key(
-                    item.get("drivers") or [],
-                    item.get("location"),
-                    item.get("reason"),
-                )
-                self._under_investigation[key] = dict(item)
-        if isinstance(nfi, list):
-            self._nfi = {}
-            for item in nfi:
-                if not isinstance(item, dict):
-                    continue
-                key = self._make_incident_key(
-                    item.get("drivers") or [],
-                    item.get("location"),
-                    item.get("reason"),
-                )
-                self._nfi[key] = dict(item)
         if isinstance(penalties, list):
             self._penalties = [p for p in penalties if isinstance(p, dict)]
         attrs["session_key"] = self._session_key
         self._attr_extra_state_attributes = attrs
+        # Race Control can resend the last decision on reconnect. Restoring
+        # only the visible rows would count a second penalty or serve another
+        # one. The private evidence must belong to this same session.
         last_update = attrs.get("last_update")
+        if restored_session_key and (extra := await self.async_get_last_extra_data()):
+            data = extra.as_dict()
+            if data.get("session_key") == restored_session_key:
+                ids = data.get("processed_ids")
+                if isinstance(ids, list):
+                    self._processed_ids.update(
+                        item for item in ids if isinstance(item, str)
+                    )
+                last_update = data.get("session_time") or last_update
         if last_update:
             with suppress((ValueError, TypeError)):
                 parsed = dt_util.parse_datetime(last_update)
@@ -2868,9 +2871,14 @@ class F1PitStopsSensor(
         self._attr_extra_state_attributes = {"cars": {}, "last_update": None}
         self._attr_state_class = SensorStateClass.TOTAL
         self._last_reset: datetime.datetime | None = None
+        self._replay_seeking = False
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
+        registry = entry_runtime_registry(self.hass, self._entry_id)
+        manager = getattr(registry.get("replay_controller"), "session_manager", None)
+        if manager is not None:
+            self.async_on_remove(manager.add_listener(self._replay_changed))
 
         init = self._extract_current()
         updated = init is not None
@@ -2894,6 +2902,21 @@ class F1PitStopsSensor(
                 self._clear_state()
         self._handle_stream_state(updated)
         self.async_write_ha_state()
+
+    @callback
+    def _replay_changed(self, snapshot: dict) -> None:
+        """Publish the completed reset even when no pit stop follows the seek."""
+        state = snapshot.get("state")
+        was_seeking = self._replay_seeking
+        self._replay_seeking = state == "seeking"
+        if (
+            was_seeking
+            and state in {"paused", "playing"}
+            and self._is_stream_active()
+            and self.available
+            and self.hass.states.is_state(self.entity_id, STATE_UNAVAILABLE)
+        ):
+            self.async_write_ha_state()
 
     def _extract_current(self) -> dict | None:
         return _live_models.PitStopsModel._extract_current(self)
@@ -3141,9 +3164,12 @@ class F1DriverListSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         self._attr_icon = "mdi:account-multiple"
         self._attr_native_value = None
         self._attr_extra_state_attributes = {"drivers": []}
+        self._next_write_at = 0.0
+        self._cancel_write = None
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
+        self.async_on_remove(self._cancel_pending_write)
         # Initialize from coordinator (only if it has real driver data) or restore.
         #
         # LiveDriversCoordinator intentionally clears its consolidated state when
@@ -3194,10 +3220,24 @@ class F1DriverListSensor(F1BaseEntity, RestoreEntity, SensorEntity):
         if not updated:
             # No driver payload (common outside live windows): keep last value/attrs.
             return
-        if (
-            prev_state == self._attr_native_value
-            and prev_attrs == self._attr_extra_state_attributes
-        ):
+        changed = (
+            prev_state != self._attr_native_value
+            or prev_attrs != self._attr_extra_state_attributes
+        )
+        if not changed and self._cancel_write is None:
+            return
+
+        # A seek or rewind can replace the driver's identity within one wall-clock
+        # minute. Publish that position even if a pending live update matches it.
+        controller = entry_runtime_registry(self.hass, self._entry_id).get(
+            "replay_controller"
+        )
+        if getattr(controller, "replay_active", False) is True:
+            self._cancel_pending_write()
+            self._next_write_at = 0.0
+            self._safe_write_ha_state()
+            return
+        if not changed:
             return
         with suppress(Exception):
             from logging import getLogger
@@ -3207,33 +3247,27 @@ class F1DriverListSensor(F1BaseEntity, RestoreEntity, SensorEntity):
                 dt_util.utcnow().isoformat(timespec="seconds"),
                 self._attr_native_value,
             )
-        # Rate limit writes to once per 60s
-        try:
-            import time as _time
+        # Coalesce identity changes into one write per minute.
+        delay = self._next_write_at - self.hass.loop.time()
+        if delay <= 0:
+            self._cancel_pending_write()
+            self._write_driver_list()
+        elif self._cancel_write is None:
+            self._cancel_write = async_call_later(
+                self.hass, delay, self._write_driver_list
+            )
 
-            lw = getattr(self, "_last_write_ts", None)
-            now = _time.time()
-            if lw is None or (now - lw) >= 60.0:
-                self._last_write_ts = now
-                self._safe_write_ha_state()
-            else:
-                # Schedule a delayed write at the 60s boundary if not already pending
-                pending = getattr(self, "_pending_write", False)
-                if not pending:
-                    self._pending_write = True
-                    delay = max(0.0, 60.0 - (now - lw)) if lw is not None else 60.0
-                    from homeassistant.helpers.event import async_call_later as _later
+    @callback
+    def _write_driver_list(self, _now=None) -> None:
+        self._cancel_write = None
+        self._next_write_at = self.hass.loop.time() + 60
+        self._safe_write_ha_state()
 
-                    def _do_write(_):
-                        try:
-                            self._last_write_ts = _time.time()
-                            self._safe_write_ha_state()
-                        finally:
-                            self._pending_write = False
-
-                    _later(self.hass, delay, _do_write)
-        except Exception:
-            self._safe_write_ha_state()
+    @callback
+    def _cancel_pending_write(self) -> None:
+        if self._cancel_write is not None:
+            self._cancel_write()
+            self._cancel_write = None
 
     def _update_from_coordinator(self) -> bool:
         return _live_models.DriverListModel._update_from_coordinator(self)

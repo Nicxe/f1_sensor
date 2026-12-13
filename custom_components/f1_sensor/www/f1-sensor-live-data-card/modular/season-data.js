@@ -3,7 +3,7 @@ const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version
 const [{ source, array, sessionContext }, { number, positiveInteger, seconds, positionChange, safeImageUrl, archiveSessionStarted, latestArchiveSession }, { normalizeTeamName }] = await Promise.all([
   load('./data.js'), load('./semantics.js'), load('../platform/branding.js'),
 ]);
-const { defaultFields } = await load('./catalog.js');
+const { defaultFields, teammateDuelSources } = await load('./catalog.js');
 const records = value => array(value).filter(item => item && typeof item === 'object' && !Array.isArray(item));
 const text = value => typeof value === 'string' && value.trim() ? value.trim() : null;
 const key = value => value == null ? '' : String(value).trim();
@@ -32,14 +32,15 @@ const usableColor = value => {
   return candidate && /^#[0-9a-f]{6}$/i.test(candidate) ? candidate.toLowerCase() : null;
 };
 const colorKey = value => key(normalizeTeamName(value) ?? value).toLocaleLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-const progressionColor = (teams, item, index) => {
+const knownTeamColor = (...names) => names.map(value => PROGRESSION_TEAM_COLORS[colorKey(value)]).find(Boolean);
+export const progressionColor = (teams, item, index) => {
   const supplied = usableColor(item.rawColor);
   if (!teams) {
     const knownDriver = PROGRESSION_DRIVER_COLORS[key(item.driver).toUpperCase()];
     if (knownDriver) return knownDriver;
     if (supplied) return supplied;
   }
-  const knownTeam = [item.team_id, item.team, item.id, item.name].map(value => PROGRESSION_TEAM_COLORS[colorKey(value)]).find(Boolean);
+  const knownTeam = knownTeamColor(item.team_id, item.team, item.id, item.name);
   return knownTeam ?? supplied ?? PROGRESSION_FALLBACK_COLORS[index % PROGRESSION_FALLBACK_COLORS.length];
 };
 
@@ -116,27 +117,68 @@ function predictions(hass, entry, teams) {
     : session.active && /^(race|sprint)$/i.test(session.name ?? '');
   return { source: selected, active, status, rows: active && selected.status === 'available' && (status === null || status === 'ready') ? rows : [] };
 }
-// The summary contains one revision per exact pairing. Never reuse a round list
-// from another season, constructor, lineup or revision, even if the score ties.
-export function teammateDuelModel(hass, entry, module, { preview = false, retained = false, expandedPair = null } = {}) {
-  const selected = source(hass, entry, 'teammate_duels'), attrs = selected.attributes;
-  const season = Number.isInteger(attrs.season) ? attrs.season : null;
-  const pairs = records(attrs.pairs).filter(pair => text(pair.constructor_id) && Array.isArray(pair.drivers)
-    && pair.drivers.length === 2 && pair.drivers.every(driver => text(driver?.id))).map(pair => ({
+function duelPairs(attrs) {
+  return records(attrs.pairs).filter(pair => text(pair.constructor_id) && Array.isArray(pair.drivers)
+    && pair.drivers.length === 2 && pair.drivers.every(driver => text(driver?.id)) && pair.drivers[0].id !== pair.drivers[1].id).map(pair => ({
     ...pair, id: [pair.constructor_id, ...pair.drivers.map(driver => driver.id)].map(encodeURIComponent).join('/'),
     label: [pair.constructor_name || pair.constructor_id, pair.drivers.map(driver => driver.name || driver.code || driver.id).join(' / ')].join(' · '),
   }));
-  const pair = module.options.pair ? pairs.find(item => item.id === module.options.pair) : pairs[0];
+}
+
+// Each product can arrive independently. A sprint or qualifying pair can be
+// selectable before the first Grand Prix without borrowing another pair's score.
+export function teammateDuelModel(hass, entry, module, { preview = false, retained = false, expandedPair = null, choiceForSeason } = {}) {
+  const products = teammateDuelSources(module).map(key => source(hass, entry, key));
+  const available = products.filter(item => item.status === 'available' && item.data_status !== 'stale'
+    && Number.isInteger(item.attributes.season) && item.attributes.season >= 1950);
+  const season = available.length ? Math.max(...available.map(item => item.attributes.season)) : null;
+  const current = available.filter(item => item.attributes.season === season);
+  const lineups = new Map(), sections = {};
+  for (const product of products) {
+    const active = current.includes(product);
+    const choices = active ? duelPairs(product.attributes) : [];
+    // Keep teams in source order. A reserve driver seen only in qualifying
+    // still belongs beside their team's GP pairing in both selectors.
+    for (const item of choices) {
+      if (!lineups.has(item.constructor_id)) lineups.set(item.constructor_id, new Map());
+      const team = lineups.get(item.constructor_id);
+      if (!team.has(item.id)) team.set(item.id, item);
+    }
+    sections[product.key] = { source: product, active, choices };
+  }
+  const pairs = [...lineups.values()].flatMap(team => [...team.values()]);
+  const choice = season ? choiceForSeason?.(season) : null;
+  const remember = module.options.start_pair === 'last' && module.options.show_selector !== false;
+  const requested = choice?.pair || (remember ? choice?.lastPair : module.options.pair);
+  const match = requested ? pairs.find(item => item.id === requested) : pairs[0];
+  // A saved preference may disappear with a line-up change. An explicit
+  // preset must never silently show a different team under its heading.
+  const pair = match ?? (remember ? pairs[0] : undefined);
+  const lastPairMissing = Boolean(requested && !match && pair);
+  const missingPair = !remember && !pair ? requested : '';
+  const teamColor = pair ? knownTeamColor(pair.constructor_id, pair.constructor_name) ?? usableColor(pair.team_color) : null;
+  for (const section of Object.values(sections)) {
+    section.pair = section.choices.find(item => item.id === pair?.id) ?? null;
+    section.unpaired = section.active ? records(section.source.attributes.unpaired)
+      .filter(item => !pair || item.constructor_id === pair.constructor_id).length : 0;
+  }
+  const selected = current.find(item => sections[item.key].pair) ?? current[0] ?? products[0];
+  const gp = sections.teammate_duels;
   const selection = pair && season ? JSON.stringify([entry.entry_id, season, pair.id]) : null;
-  const eligible = Boolean(selection && pair.revision && !retained && hass?.connection?.connected !== false
-    && (preview || selected.transport === 'direct' && selected.data_status === 'ready'));
-  const expanded = Boolean(selection && selection === expandedPair && module.fields.includes('duel_rounds'));
-  const query = expanded && eligible ? {
+  const connected = !retained && hass?.connection?.connected !== false;
+  const revisions = Object.values(sections).map(section => [section.source.key, section.pair?.revision, section.unpaired]);
+  const snapshot = selection && connected && revisions.some(([, revision]) => revision) ? JSON.stringify([selection, revisions]) : null;
+  // Only GP summaries carry the revision accepted by the detail endpoint.
+  const eligible = Boolean(selection && gp?.pair?.revision && connected
+    && (preview || gp.source.transport === 'direct' && gp.source.data_status === 'ready'));
+  const rounds = module.fields.includes('duel_rounds');
+  const expanded = Boolean(gp?.pair && selection && selection === (choice?.expanded_pair ?? expandedPair) && rounds);
+  const query = eligible && rounds && (expanded || module.options.presentation === 'comparison') ? {
     type: 'f1_sensor/teammate_duels/details', entry_id: entry.entry_id, season, constructor_id: pair.constructor_id,
-    driver_ids: pair.drivers.map(driver => driver.id), revision: pair.revision,
+    driver_ids: pair.drivers.map(driver => driver.id), revision: gp.pair.revision,
   } : null;
-  return { source: selected, context: { season }, pairs, pair, selection, eligible, expanded, query,
-    roundCount: attrs.round_count, unpairedCount: records(attrs.unpaired).filter(item => !pair || item.constructor_id === pair.constructor_id).length };
+  return { source: selected, context: { season }, pairs, pair, teamColor, lastPairMissing, missingPair, sections, selection, snapshot, eligible, expanded, query,
+    roundCount: selected?.attributes.round_count, unpairedCount: gp?.unpaired ?? 0 };
 }
 
 export function teammateDuelRounds(query, state) {
@@ -270,6 +312,10 @@ export function chartAxis(values, discrete = false, zeroBaseline = true) {
 export function archivePlan(module, entryId, read, now = Date.now()) {
   const options = module.options, pinned = module.selection?.mode === 'pinned' && module.selection.source === 'archive' ? module.selection : null;
   const year = pinned?.season ?? options.year;
+  if (options.content === 'pit_stop_statistics') {
+    const pitQuery = { type: 'f1_sensor/history/pit_stops', entry_id: entryId, year };
+    return { year, pinnedSeason: Boolean(pinned), pitQuery, requests: module.enabled ? [pitQuery] : [] };
+  }
   const catalogQuery = { type: 'f1_sensor/history/catalog', entry_id: entryId, year };
   const catalogState = read(catalogQuery), catalog = catalogState.status === 'ready' ? catalogState.data?.payload : null;
   const meetings = number(catalog?.year) === year ? records(catalog.meetings).filter(item => positiveInteger(item.round) && Number(item.round) <= 99) : [];
@@ -298,6 +344,18 @@ export function archiveModel(module, entryId, read, now = Date.now()) {
   const plan = archivePlan(module, entryId, read, now), { meeting, session, resultQuery, lapQuery } = plan, options = module.options;
   const states = plan.requests.map(read), error = states.some(state => state.status === 'error' || state.data?.failed), disconnected = states.some(state => state.status === 'disconnected');
   const loading = states.some(state => ['loading', 'refreshing'].includes(state.status));
+  if (plan.pitQuery) {
+    const payload = states[0]?.data?.payload;
+    const valid = payload?.year === plan.year && payload.provider === 'dhl'
+      && ['ready', 'partial', 'stale', 'pending', 'unsupported', 'unavailable'].includes(payload.status);
+    const statistics = valid && !error && !disconnected ? payload : null;
+    const rows = ['ready', 'partial', 'stale'].includes(statistics?.status)
+      ? records(statistics.teams).filter(row => text(row.team) && positiveInteger(row.stops))
+        .toSorted((a, b) => (number(a.median) ?? Infinity) - (number(b.median) ?? Infinity))
+      : [];
+    return { ...plan, disconnected, loading, statistics, rows,
+      error: error || (!loading && !disconnected && !valid) };
+  }
   const resultState = resultQuery ? read(resultQuery) : null, lapState = lapQuery ? read(lapQuery) : null;
   const ready = state => state?.status === 'ready' && !state.data?.failed ? state.data?.payload : null;
   const candidate = plan.alpha && resultState?.status === 'refreshing' ? resultState.data?.payload : ready(resultState);

@@ -7,7 +7,6 @@ from unittest.mock import Mock
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import async_migrate_entry
 from custom_components.f1_sensor.const import (
@@ -28,6 +27,7 @@ from custom_components.f1_sensor.runtime import (
     ProviderRuntime,
     StaticRuntime,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import TrackMapRuntimeData, TrackMapStore
 from custom_components.f1_sensor.weather import F1RaceWeatherCoordinator
 

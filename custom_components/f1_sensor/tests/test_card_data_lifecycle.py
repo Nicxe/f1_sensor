@@ -12,10 +12,6 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.f1_sensor import (
     F1LapPositionProgressionCoordinator,
@@ -38,6 +34,10 @@ from custom_components.f1_sensor.runtime import active_sensor_demand
 from custom_components.f1_sensor.sensor import F1TrackLimitsSensor
 from custom_components.f1_sensor.signalr import LiveBus
 from custom_components.f1_sensor.starting_grid import StartingGridCoordinator
+from custom_components.f1_sensor.tests.ha_helpers import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 
 class Source:
@@ -591,7 +591,8 @@ async def test_replay_delay_clock_and_final_unsubscribe_are_owned_by_runtime(has
     from datetime import timedelta
 
     from homeassistant.util import dt as dt_util
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.f1_sensor.tests.ha_helpers import async_fire_time_changed
 
     entry, data, owner = setup(hass)
     replay_callbacks = []

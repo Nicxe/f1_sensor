@@ -163,6 +163,7 @@ LAST_RACE_RESULTS_URL = (
     "https://api.jolpi.ca/ergast/f1/current/last/results.json?limit=100"
 )
 # Base URL for season results; pagination will be handled by the coordinator
+QUALIFYING_RESULTS_URL = "https://api.jolpi.ca/ergast/f1/current/qualifying.json"
 SEASON_RESULTS_URL = "https://api.jolpi.ca/ergast/f1/current/results.json"
 
 # Sprint results across the current season

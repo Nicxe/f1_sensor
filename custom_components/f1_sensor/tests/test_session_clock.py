@@ -436,7 +436,7 @@ async def test_session_clock_helper_and_defensive_branch_matrix(
 
     coordinator._session_info = {"Type": "Qualifying", "Name": "Qualifying"}
     assert coordinator._default_clock_total(2) == 900
-    assert coordinator._default_clock_total(9, 700) == 720
+    assert coordinator._default_clock_total(9, 700) == 780
     coordinator._session_info = {
         "Type": "Qualifying",
         "Name": "Sprint Qualifying",
@@ -820,12 +820,12 @@ async def test_session_clock_qualifying_replay_restart_keeps_official_elapsed(
 
     clock_anchor_utc = _utc("2026-03-07T06:10:00.996Z")
     expected_remaining = 586 - int((now_utc - clock_anchor_utc).total_seconds())
-    expected_elapsed = (12 * 60) - expected_remaining
+    expected_elapsed = (13 * 60) - expected_remaining
 
     state = coordinator._build_state()
     assert state["session_part"] == 3
     assert state["session_status"] == "Started"
-    assert state["clock_total_s"] == 12 * 60
+    assert state["clock_total_s"] == 13 * 60
     assert state["clock_remaining_s"] == expected_remaining
     assert state["clock_elapsed_s"] == expected_elapsed
     assert state["session_start_utc"] == "2026-03-07T05:59:00+00:00"
@@ -1385,6 +1385,65 @@ async def test_session_clock_replay_seeking_freezes_clock(hass, monkeypatch) -> 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("red_flag", [False, True])
+async def test_session_clock_paused_forward_seek_rebases_at_heartbeat(
+    hass, monkeypatch, red_flag
+) -> None:
+    """A short seek preserves pause but moves to the new recorded race time."""
+    coordinator = SessionClockCoordinator(hass, session_coord=object())
+    replay = ReplayState.PLAYING
+    mono = time.monotonic()
+    monkeypatch.setattr(coordinator, "_replay_controller_state", lambda: replay)
+    monkeypatch.setattr(time, "monotonic", lambda: mono)
+    _apply_session_clock_events(
+        coordinator,
+        [
+            ("SessionInfo", {"Type": "Race", "Name": "Race"}),
+            ("SessionStatus", {"Status": "Started"}),
+            (
+                "ExtrapolatedClock",
+                {
+                    "Utc": "2026-06-07T13:03:11Z",
+                    "Remaining": "02:00:00",
+                    "Extrapolating": True,
+                },
+            ),
+            ("Heartbeat", {"Utc": "2026-06-07T13:04:10Z"}),
+        ],
+    )
+    if red_flag:
+        coordinator._on_session_status({"Status": "Aborted"})
+        coordinator._on_extrapolated_clock(
+            {"Utc": "2026-06-07T13:04:10Z", "Extrapolating": False}
+        )
+
+    mono += 4
+    replay = ReplayState.PAUSED
+    coordinator._on_replay_state_change({"state": replay.value})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 63
+
+    # Without a new heartbeat the logical pause must not jump backwards.
+    for state in (ReplayState.SEEKING, ReplayState.PAUSED, ReplayState.SEEKING):
+        replay = state
+        coordinator._on_replay_state_change({"state": replay.value})
+        assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 63
+
+    coordinator._on_heartbeat({"Utc": "2026-06-07T13:04:25Z"})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 63
+    mono += 30
+    replay = ReplayState.PAUSED
+    coordinator._on_replay_state_change({"state": replay.value})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 74
+    assert coordinator.data["clock_elapsed_s"] == (59 if red_flag else 74)
+    assert coordinator.data["clock_running"] is False
+
+    mono += 60
+    replay = ReplayState.PLAYING
+    coordinator._on_replay_state_change({"state": replay.value})
+    assert coordinator.data["race_three_hour_remaining_s"] == 10800 - 74
+
+
+@pytest.mark.asyncio
 async def test_session_clock_replay_server_now_utc_uses_heartbeat(
     hass, monkeypatch
 ) -> None:
@@ -1682,3 +1741,60 @@ async def test_session_clock_replay_reset_has_no_tick_cleanup(hass) -> None:
     assert coordinator.data == coordinator._empty_state()
     assert coordinator.data_list == [coordinator._empty_state()]
     await coordinator.async_close()
+
+
+@pytest.mark.parametrize(
+    ("name", "year", "part", "minutes"),
+    [
+        ("Qualifying", 2025, 3, 12),
+        ("Qualifying", 2026, 3, 13),
+        ("Sprint Qualifying", 2026, 1, 12),
+        ("Sprint Qualifying", 2026, 2, 10),
+        ("Sprint Qualifying", 2026, 3, 8),
+        ("Sprint Shootout", 2023, 3, 8),
+    ],
+)
+async def test_qualifying_clock_uses_session_year_and_format(
+    hass, name, year, part, minutes
+):
+    """A late connection can miss the initial clock value for the part."""
+    coordinator = SessionClockCoordinator(hass, session_coord=object())
+    coordinator._on_session_info(
+        {"Type": "Qualifying", "Name": name, "StartDate": f"{year}-03-07T05:00:00"}
+    )
+    assert coordinator._default_clock_total(part, 300) == minutes * 60
+
+
+async def test_qualifying_clock_accepts_new_part_before_its_start(hass, monkeypatch):
+    """Undated Finished in a checkpoint can refer to the previous part."""
+    coordinator = SessionClockCoordinator(hass, session_coord=object())
+    now = _utc("2026-03-28T06:24:00.800Z")
+    monkeypatch.setattr(coordinator, "_server_now_utc", lambda: now)
+    _apply_session_clock_events(
+        coordinator,
+        [
+            ("SessionInfo", {"Type": "Qualifying", "Name": "Qualifying"}),
+            (
+                "SessionData",
+                {
+                    "Series": [
+                        {"Utc": "2026-03-28T05:59:00Z", "QualifyingPart": 1},
+                        {"Utc": "2026-03-28T06:24:00Z", "QualifyingPart": 2},
+                    ],
+                    "StatusSeries": [
+                        {"Utc": "2026-03-28T06:00:00Z", "SessionStatus": "Started"},
+                        {"Utc": "2026-03-28T06:18:00Z", "SessionStatus": "Finished"},
+                    ],
+                },
+            ),
+            ("SessionStatus", {"Status": "Finished"}),
+            (
+                "ExtrapolatedClock",
+                {"Utc": "2026-03-28T06:24:01Z", "Remaining": "00:15:00"},
+            ),
+        ],
+    )
+    state = coordinator._build_state()
+    assert state["session_part"] == 2
+    assert state["clock_elapsed_s"] == 0
+    assert state["clock_remaining_s"] == 900

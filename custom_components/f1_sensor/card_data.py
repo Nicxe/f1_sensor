@@ -26,6 +26,8 @@ from .data_catalog import (
     HISTORY_PRODUCTS,
     LIVE_PRODUCTS,
     NON_SPOILER_PRODUCTS,
+    SEASON_CLASSIFICATIONS,
+    TEAM_STAT_PRODUCTS,
 )
 from .data_helpers import _session_status_mapping_context
 from .static_data_models import (
@@ -191,13 +193,17 @@ class CardDataStore:
         self._waiting_for_source = set(LIVE_PRODUCTS)
         # These push coordinators also receive frames with no dashboard open.
         # A retained value is current only after an accepted post-reset delivery.
+        # A replay rebuild resets every source. Outside replay, a clock tick
+        # or identity change alone cannot validate a retained live observation.
+        replay = (
+            getattr(self.data.get("replay_controller"), "replay_active", False) is True
+        )
         self._retired_timing_revisions = {
             key: revision
-            for key in ("track_status", "race_lap_count")
-            if isinstance(
-                revision := getattr(
-                    self.data.get(LIVE_PRODUCTS[key][0]), "delivery_revision", None
-                ),
+            for key, (source, _) in LIVE_PRODUCTS.items()
+            if (replay or key in {"track_status", "race_lap_count"})
+            and isinstance(
+                revision := getattr(self.data.get(source), "delivery_revision", None),
                 int,
             )
         }
@@ -458,7 +464,7 @@ class CardDataStore:
             coordinator = self.data.get(coordinator_key)
             if coordinator is None:
                 status, reason = "unavailable", "source_not_loaded"
-            elif key == "teammate_duels" and not coordinator.last_update_success:
+            elif key in SEASON_CLASSIFICATIONS and not coordinator.last_update_success:
                 status, reason = "unavailable", "source_update_failed"
             elif coordinator.data is None:
                 status, reason = "loading", "waiting_for_data"
@@ -475,7 +481,7 @@ class CardDataStore:
                     model = self._model_for(key, coordinator)
                     projection = (
                         model._snapshot_for_owner()
-                        if key == "driver_positions"
+                        if key == "driver_positions" or key in TEAM_STAT_PRODUCTS
                         else model.snapshot()
                     )
                 else:
@@ -503,7 +509,7 @@ class CardDataStore:
                     )
                 if key in LIVE_PRODUCTS and not model.available:
                     status, reason, payload = "unavailable", "source_inactive", None
-                elif key == "teammate_duels" and projection.value is None:
+                elif key in SEASON_CLASSIFICATIONS and projection.value is None:
                     status, reason, payload = "unavailable", "waiting_for_data", None
                 elif not getattr(coordinator, "last_update_success", True):
                     status, reason = "stale", "source_update_failed"
@@ -561,7 +567,13 @@ class CardDataStore:
                 "received_at": dt_util.utcnow().isoformat(),
             }
             self._snapshots[key] = candidate
-            if payload is not None and not self.closed:
+            # Team projections are rebuilt from the persistent Jolpica pages.
+            # Do not keep another copy of each full season in card storage.
+            if (
+                payload is not None
+                and not self.closed
+                and key not in TEAM_STAT_PRODUCTS
+            ):
                 self._persisted[key] = {
                     "context": list(context_token),
                     "payload": payload

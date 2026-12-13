@@ -13,7 +13,6 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor import _RC_LOG_EVENT
@@ -33,6 +32,7 @@ from custom_components.f1_sensor.replay_mode import (
     ReplayState,
 )
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 FIXTURE = Path(__file__).parent / "fixtures/race_control_fp3_republished.json"
 MESSAGE = {

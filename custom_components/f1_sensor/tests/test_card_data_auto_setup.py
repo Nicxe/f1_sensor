@@ -6,10 +6,10 @@ from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.data_choice import notification_id
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.mark.parametrize("old_card_selection", [None, [], ["weather"]])

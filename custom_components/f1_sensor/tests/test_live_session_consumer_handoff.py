@@ -8,12 +8,12 @@ from unittest.mock import AsyncMock
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as integration
 from custom_components.f1_sensor.const import DOMAIN, LATEST_TRACK_STATUS
 from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.mark.parametrize("delay", [0, 1], ids=["live", "delayed"])

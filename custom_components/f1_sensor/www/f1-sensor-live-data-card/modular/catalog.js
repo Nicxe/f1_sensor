@@ -195,7 +195,94 @@ export const WEATHER_FIELDS = [
   timestamps: { source: 'utc', received: 'not_provided', updated: 'entity.last_updated', displayed: 'snapshot' },
   presentations: ['summary', 'list'],
 }));
+const TEAM_SOURCES = { standings: 'constructor_standings', gp: 'team_gp_stats', sprint: 'team_sprint_stats', qualifying: 'team_qualifying' };
+// The race results establish the participants. The stop times themselves
+// come from the same on-demand history command as the archive.
+const pitFields = (group, definitions) => definitions.map(([name, type = 'integer']) => {
+  const id = `${group}_pit_${name}`;
+  const property = name === 'points' ? 'points' : name === 'first_lap' ? 'lap' : 'time_ms';
+  return basic(id, `modular.${id}`, 'history/pit_stops', `rounds[].teams.*.*[].${property}`, type, {
+    modes: ['results'], sessions: ['race'], generation: 'season', freshness: 'published',
+    identity: ['entry', 'season', 'round', 'constructor', 'driver'],
+    unit: type === 'percent' ? '%' : ['duration', 'seconds_delta', 'series'].includes(type) ? 's' : null,
+    presentations: ['table', 'comparison', ...(group === 'team' ? ['summary'] : [])],
+    sortable: group === 'team' && type !== 'series', spoiler: true,
+    timestamps: { source: 'not_provided', received: 'response', updated: 'not_provided', displayed: 'snapshot' },
+  });
+});
+const TEAM_PITS = pitFields('team', [
+  ['median', 'duration'], ['fastest', 'duration'], ['slowest', 'duration'], ['stops'], ['races'],
+  ['under_two'], ['under_three_pct', 'percent'], ['five_plus_pct', 'percent'], ['wins'], ['points'],
+  ['spread', 'duration'], ['both_fast'], ['gap', 'seconds_delta'], ['form', 'series'],
+]);
+const DUEL_PITS = pitFields('duel', [
+  ['wins'], ['median', 'duration'], ['fastest', 'duration'], ['slowest', 'duration'],
+  ['under_three'], ['five_plus'], ['stops'], ['avg_stops', 'number'], ['total', 'duration'],
+  ['points'], ['fastest_wins'], ['first_lap', 'number'],
+]);
+export const isPitField = id => FIELDS[id]?.source === 'history/pit_stops';
+const TEAM_FIELDS = [
+  ['team_position', 'standings', 'position'],
+  ['team_points', 'standings', 'points', 'points'],
+  ['team_gp_points', 'gp', 'points', 'points'],
+  ['team_wins', 'gp', 'position'],
+  ['team_podiums', 'gp', 'position'],
+  ['team_fastest_laps', 'gp', 'fastest'],
+  ['team_best_finish', 'gp', 'position'],
+  ['team_avg_finish', 'gp', 'position', 'number'],
+  ['team_avg_points', 'weekend', 'points', 'points'],
+  ['team_one_two', 'gp', 'position'],
+  ['team_double_podium', 'gp', 'position'],
+  ['team_both_points', 'gp', 'points'],
+  ['team_one_points', 'gp', 'points'],
+  ['team_no_points', 'gp', 'points'],
+  ['team_scoreless_weekends', 'weekend', 'points'],
+  ['team_both_classified', 'gp', 'position'],
+  ['team_dnf', 'gp', 'status'],
+  ['team_dns', 'gp', 'status'],
+  ['team_dsq', 'gp', 'status'],
+  ['team_unknown', 'gp', 'status'],
+  ['team_unclassified', 'gp', 'position'],
+  ['team_double_dnf', 'gp', 'status'],
+  ['team_finish_rate', 'gp', 'status', 'percent'],
+  ['team_laps', 'gp', 'laps'],
+  ['team_distance_pct', 'gp', 'laps', 'percent'],
+  ['team_finish_streak', 'gp', 'status'],
+  ['team_qualifying_first', 'qualifying', 'position'],
+  ['team_avg_qualifying', 'qualifying', 'position', 'number'],
+  ['team_q2', 'qualifying', 'q2'],
+  ['team_q3', 'qualifying', 'q3'],
+  ['team_both_q3', 'qualifying', 'q3'],
+  ['team_front_row', 'gp', 'grid'],
+  ['team_qualifying_gain', 'qualifying', 'position', 'number'],
+  ['team_qualifying_gap', 'qualifying', 'gap_ms', 'seconds_delta'],
+  ['team_sprint_points', 'sprint', 'points', 'points'],
+  ['team_sprint_wins', 'sprint', 'position'],
+  ['team_sprint_podiums', 'sprint', 'position'],
+  ['team_sprint_one_two', 'sprint', 'position'],
+  ['team_sprint_both_points', 'sprint', 'points'],
+  ['team_sprint_dnf', 'sprint', 'status'],
+  ['team_sprint_unknown', 'sprint', 'status'],
+  ['team_sprint_share', 'weekend', 'points', 'percent'],
+  ['team_best_weekend', 'weekend', 'points', 'points'],
+  ['team_worst_weekend', 'weekend', 'points', 'points'],
+  ['team_points_streak', 'weekend', 'points'],
+  ['team_scoreless_streak', 'weekend', 'points'],
+].map(([id, kind, property, type = 'integer']) => {
+  const weekend = kind === 'weekend';
+  const path = kind === 'standings' ? `constructor_standings[].${property}` : `rounds[].teams[].cars[].${property}`;
+  return basic(id, `modular.${id}`, weekend ? TEAM_SOURCES.sprint : TEAM_SOURCES[kind], path, type, {
+    modes: ['results'], sessions: weekend ? ['race', 'sprint'] : [({ gp: 'race', standings: 'all' })[kind] ?? kind],
+    identity: ['entry', 'season', 'constructor'], generation: 'season', freshness: 'published',
+    unit: type === 'percent' ? '%' : type === 'seconds_delta' ? 's' : null,
+    presentations: ['summary', 'table'], sortable: true, spoiler: true,
+    timestamps: { source: 'not_provided', received: 'subscription.received_at', updated: 'not_provided', displayed: 'snapshot' },
+  });
+});
+const teamFieldIds = [...TEAM_FIELDS, ...TEAM_PITS].map(field => field.id);
+
 export const FIELDS = Object.fromEntries([
+  ...TEAM_FIELDS, ...TEAM_PITS, ...DUEL_PITS,
   ...SESSION_FIELDS,
   ...RESULT_FIELDS,
   ...TIMING_FIELDS,
@@ -223,8 +310,18 @@ export const FIELDS = Object.fromEntries([
   ...[['replay_selection', 'Replay selection'], ['replay_transport', 'Playback controls'], ['replay_progress', 'Playback progress']].map(([id, sourceText]) => basic(id, sourceText, 'replay_player', 'selected_session + playback_position_s + playback_total_s', 'replay_control', { modes: ['replay'], identity: ['entry', 'replay_session'], timestamps: { source: 'not_provided', updated_position: 'media_position_updated_at', received: 'not_provided', updated: 'entity.last_updated', displayed: 'snapshot' } })),
   ...[['speed', 'Speed', 'km/h'], ['throttle', 'Throttle', '%'], ['brake', 'Brake signal', null], ['gear', 'Gear', null], ['drs', 'DRS code', null], ['rpm', 'Engine speed', 'rpm'], ['delta_s', 'Estimated time delta', 's']].map(([id, sourceText, unit]) => basic(`telemetry_${id}`, sourceText, 'analysis/telemetry_compare', `series[].samples[].${id}`, 'series', { unit, modes: ['replay'], spoiler: true, capability: 'replay_telemetry', estimated: id === 'delta_s', identity: ['entry', 'replay_session', 'driver', 'lap', 'sample'], timestamps: { source: 'not_provided', position: 'time_s', received: 'request.received_at', displayed: 'snapshot' }, presentations: ['chart', 'table'] })),
   basic('lap_series', 'Recorded lap history', 'driver_positions', 'drivers[].laps', 'series', { modes: ['live', 'replay'], spoiler: true, identity: ['entry', 'session', 'driver', 'lap'], presentations: ['chart', 'table'], timestamps: { source: 'not_provided', position: 'lap_number', received: 'not_provided', updated: 'entity.last_updated', displayed: 'snapshot' } }),
-  basic('duel_score', 'Head-to-head score', 'teammate_duels', 'pairs[].wins + pairs[].counted + pairs[].excluded', 'score', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'], spoiler: true }),
-  basic('duel_rounds', 'Round details', 'teammate_duels', 'teammate_duels/details.results[]', 'table', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers', 'round'], presentations: ['detail'], spoiler: true }),
+  basic('duel_score', 'Head-to-head score', 'teammate_duels', 'pairs[].wins + pairs[].counted + pairs[].excluded', 'score', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'], presentations: ['summary', 'comparison'], spoiler: true }),
+  basic('duel_rounds', 'Round details', 'teammate_duels', 'teammate_duels/details.results[]', 'table', { modes: ['results'], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers', 'round'], presentations: ['detail', 'comparison'], spoiler: true }),
+  ...[
+    ['duel_gp_stats', 'GP statistics', 'teammate_gp_stats', 'race', 'pairs[].stats'],
+    ['duel_qualifying', 'Qualifying', 'teammate_qualifying', 'qualifying', 'pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats'],
+    ['duel_sprint', 'Sprint', 'teammate_sprint', 'sprint', 'pairs[].wins + pairs[].counted + pairs[].excluded + pairs[].stats'],
+    ['duel_dnf', 'DNF and race status', 'teammate_gp_stats', 'race', 'pairs[].stats.dnf + dns + dsq + unclassified + unknown_status'],
+  ].map(([id, title, source, session, path]) => basic(id, title, source, path, 'table', {
+    modes: ['results'], sessions: [session], generation: 'season', identity: ['entry', 'season', 'constructor', 'drivers'],
+    presentations: ['table', 'comparison'], freshness: 'published', spoiler: true,
+    timestamps: { source: 'not_provided', received: 'subscription.received_at', updated: 'not_provided', displayed: 'snapshot' },
+  })),
   basic('progression', 'Progression', 'selected_points_progression', 'rounds + competitors.*', 'series', { modes: ['standings'], spoiler: true, presentations: ['chart', 'table'], identity: ['entry', 'season', 'round', 'competitor'] }),
   basic('document_title', 'Document', 'fia_documents', 'documents[].name', 'link', { spoiler: true }),
   basic('document_time', 'Published', 'fia_documents', 'documents[].published', 'datetime', { spoiler: true }),
@@ -321,11 +418,29 @@ export const MODULES = {
     mark_new_messages: { type: 'boolean', default: true, label: 'Mark new messages' },
     show_transcription_status: { type: 'boolean', default: true, label: 'Show transcription status' },
   }, ['team_radio', 'driver_list'], { spoiler: true, focus: ['driver', 'team'], experimental: true, defaultFields: ['radio_driver', 'radio_team', 'radio_audio', 'radio_transcript', 'radio_time'] }),
-  teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds'], {
+  team_statistics: module('team_statistics', 'modular.team_statistics', teamFieldIds, {
+    presentation: { type: 'enum', values: ['auto', 'profile', 'comparison', 'table'], default: 'auto', label: 'modular.team_presentation' },
+    selected: { type: 'source_list', default: [], label: 'modular.team_selected' },
+    period: { type: 'enum', values: ['season', 'last_3', 'last_5', 'last_10', 'custom'], default: 'season', label: 'modular.team_period' },
+    start_round: { type: 'source_choice', default: '', label: 'First round' },
+    end_round: { type: 'source_choice', default: '', label: 'Last round' },
+    sort: { type: 'enum', values: teamFieldIds.filter(id => FIELDS[id].sortable), default: 'team_points', label: 'Sort by' },
+    direction: { type: 'enum', values: ['asc', 'desc'], default: 'desc', label: 'Direction' },
+    show_selector: { type: 'boolean', default: true, label: 'modular.team_show_selector' },
+    show_period: { type: 'boolean', default: true, label: 'modular.team_show_period' },
+    show_form: { type: 'boolean', default: true, label: 'modular.team_show_form' },
+    show_rounds: { type: 'boolean', default: false, label: 'modular.team_show_rounds' },
+    show_drivers: { type: 'boolean', default: false, label: 'modular.team_show_drivers' },
+    team_colors: { type: 'boolean', default: true, label: 'modular.team_colors' },
+    spoiler_placeholder: { type: 'text', default: '', label: 'Spoiler placeholder' },
+  }, Object.values(TEAM_SOURCES), { spoiler: true, defaultFields: ['team_position', 'team_points', 'team_wins', 'team_podiums', 'team_both_points', 'team_dnf'] }),
+  teammate_duels: module('teammate_duels', 'Teammate duels', ['duel_score', 'duel_rounds', 'duel_gp_stats', 'duel_qualifying', 'duel_sprint', 'duel_dnf', ...DUEL_PITS.map(field => field.id)], {
+    presentation: { type: 'enum', values: ['comparison', 'table'], default: 'table', label: 'modular.duel_presentation' },
+    start_pair: { type: 'enum', values: ['last', 'preset'], default: 'preset', label: 'modular.duel_start_pair' },
     pair: { type: 'source_choice', default: '', label: 'modular.duel_pair' },
     show_selector: { type: 'boolean', default: true, label: 'modular.duel_show_selector' },
     spoiler_placeholder: { type: 'text', default: '', label: 'Spoiler placeholder' },
-  }, ['teammate_duels'], { spoiler: true }),
+  }, ['teammate_duels', 'teammate_gp_stats', 'teammate_qualifying', 'teammate_sprint'], { spoiler: true, defaultFields: ['duel_score', 'duel_rounds'] }),
   results: module('results', 'Results', ['result_position', 'driver', 'team', 'grid_position', 'position_change', 'laps', 'result_time', 'result_status', 'points', 'qualifying_position', 'qualifying_time', 'grid_delta', 'qualifying_segment', 'qualifying_delta'], {
     content: { type: 'enum', values: ['latest_race', 'race_results', 'sprint_results', 'starting_grid'], default: 'latest_race', label: 'Result content' },
     round: { type: 'source_choice', default: '', label: 'Round' },
@@ -359,7 +474,7 @@ export const MODULES = {
     round: { type: 'source_choice', default: '', label: 'Grand Prix' },
     session_key: { type: 'source_choice', default: '', label: 'Session' },
     profile: { type: 'enum', values: ['auto', 'custom'], default: 'auto', label: 'Column profile' },
-    content: { type: 'enum', values: ['classification', 'lap_time', 'lap_position'], default: 'classification', label: 'Archive view' },
+    content: { type: 'enum', values: ['classification', 'lap_time', 'lap_position', 'pit_stop_statistics'], default: 'classification', label: 'Archive view' },
     selected: { type: 'source_list', default: [], label: 'Drivers (empty = classification order)' },
     presentation: { type: 'enum', values: ['chart', 'table', 'both'], default: 'chart', label: 'Presentation' },
     show_session_selector: { type: 'boolean', default: true, label: 'Show archive selectors' },
@@ -591,13 +706,49 @@ export const STRATEGY_PROFILES = {
   stints: ['driver', 'tyre', 'stint_first_lap', 'stint_last_lap', 'clean_pace', 'clean_samples', 'analysis_quality'],
   compound_comparison: ['tyre', 'clean_pace', 'compound_gap', 'clean_samples', 'analysis_quality'],
 };
+// The archive's season comparison has fixed, linked columns. Keep the saved
+// classification fields intact when the user switches between archive views.
+const pitStopFields = {
+  team: ['Team', 'text'],
+  stops: ['modular.archive_pits_stops', 'integer'],
+  races: ['modular.archive_pits_races', 'integer'],
+  median: ['modular.archive_pits_median', 'duration'],
+  fastest: ['modular.archive_pits_fastest', 'duration'],
+  under_three: ['modular.archive_pits_quick', 'integer'],
+  five_or_more: ['modular.archive_pits_slow', 'integer'],
+};
+
 export function defaultFields(module) {
+  if (module.type === 'archive' && module.options?.content === 'pit_stop_statistics') return [];
   const definition = MODULES[module.type];
   if (module.type === 'archive' && module.options?.content && module.options.content !== 'classification') return ['lap_series'];
   const profiles = module.type === 'incidents' ? INCIDENT_PROFILES : module.type === 'weather' ? WEATHER_PROFILES : module.type === 'results' ? RESULT_PROFILES : module.type === 'tyres' ? TYRE_PROFILES : module.type === 'strategy' ? STRATEGY_PROFILES : module.type === 'battles' ? BATTLE_PROFILES : null;
   return profiles?.[module.options?.content ?? definition?.options?.content?.default] ?? definition?.defaultFields ?? definition?.fields ?? [];
 }
+// Keep source priority independent of the order selected in the editor.
+export function teammateDuelSources(module) {
+  const fields = module.fields ?? MODULES.teammate_duels.defaultFields;
+  return MODULES.teammate_duels.sources.filter(source => fields.some(id => (isPitField(id) ? 'teammate_duels' : FIELDS[id]?.source) === source));
+}
+export function teamStatisticsFields(module, period = module.options?.period ?? 'season') {
+  const fields = module.fields ?? MODULES.team_statistics.defaultFields;
+  return fields.filter(id => teamFieldIds.includes(id) && (id !== 'team_position' || period === 'season'));
+}
+// GP rounds establish the period and constructor IDs. Optional sessions are
+// shared across every team and card, regardless of the order of the fields.
+export function teamStatisticsSources(module) {
+  const fields = module.fields ?? MODULES.team_statistics.defaultFields;
+  const options = module.options ?? {};
+  const sources = new Set([TEAM_SOURCES.gp, TEAM_SOURCES.standings]);
+  for (const id of fields) {
+    if (teamFieldIds.includes(id) && !isPitField(id)) sources.add(FIELDS[id].source);
+  }
+  if (options.show_drivers || options.show_rounds ||
+    (fields.includes('team_points') && (options.period ?? 'season') !== 'season')) sources.add(TEAM_SOURCES.sprint);
+  return [...sources];
+}
 export function moduleFields(module) {
+  if (module.type === 'archive' && module.options?.content === 'pit_stop_statistics') return Object.keys(pitStopFields);
   if (module.type === 'archive') return module.options?.content === 'classification' ? MODULES.archive.fields.filter(id => id !== 'lap_series') : ['lap_series'];
   if (module.type === 'incidents') return module.options?.content === 'track_limits_summary'
     ? ['driver', 'team', 'track_limit_deletions', 'track_limit_warning', 'track_limit_penalty', 'event_time'] : INCIDENT_PROFILES.investigations;
@@ -621,6 +772,14 @@ export function moduleFields(module) {
   return (MODULES[module.type]?.fields ?? []).filter(id => !(module.type === 'standings' && module.options?.competitors === 'teams' && id === 'driver'));
 }
 export function fieldDefinition(module, id) {
+  if (module.type === 'archive' && module.options?.content === 'pit_stop_statistics' && Object.hasOwn(pitStopFields, id)) {
+    const [name, type] = pitStopFields[id];
+    return basic(id, name, 'history/pit_stops', `teams[].${id}`, type, {
+      capability: 'history', modes: ['history'], sessions: ['race'], generation: 'season', freshness: 'published',
+      identity: ['entry', 'season', 'team'], presentations: ['table'], unit: type === 'duration' ? 's' : null,
+      timestamps: { source: 'not_provided', received: 'request.received_at', displayed: 'snapshot' }, spoiler: true,
+    });
+  }
   let field = MODULES[module.type]?.fieldDefinitions?.[id] ?? FIELDS[id];
   if (module.type === 'archive' && field) return { ...field, source: id === 'lap_series' ? 'history/laps' : 'history/results', capability: 'history', modes: ['history'], freshness: 'published', generation: 'archive_selection', spoiler: true, identity: ['entry', 'season', 'round', 'session', 'driver', ...(id === 'lap_series' ? ['lap'] : [])], timestamps: { source: 'not_provided', received: 'request.received_at', displayed: 'snapshot' },
     path: id === 'lap_series' ? 'laps[].lap_number + lap_duration + position' : `results[].${({ result_position: 'position', grid_position: 'grid', driver: 'driver_id', team: 'constructor_name', result_time: 'duration', result_status: 'status_detail', best_lap: 'fastest_lap_time', q1_time: 'q1', q2_time: 'q2', q3_time: 'q3', position_change: 'grid - position' })[id] ?? id}`,
@@ -679,7 +838,7 @@ export const PRESETS = {
   custom: { label: 'Build your own', modules: [] },
 };
 
-const CONTENT_TITLES = { tyres: { history: 'modular.tyre_history' }, incidents: { investigations: 'Incidents', track_limits: 'Track limits events', track_limits_summary: 'Track limits by driver' }, weather: { automatic_conditions: 'Automatic current weather', weather_overview: 'Weather overview', current_conditions: 'Current circuit weather', race_forecast: 'Race-start forecast', track_conditions: 'Track weather observations' }, strategy: { stints: 'Stint pace and quality', compound_comparison: 'Compound pace comparison', teammates: 'Teammate comparison', crossover: 'Compound crossover estimates', pit_outcomes: 'Observed pit-cycle outcomes' }, battles: { active_battles: 'Current battles', battle_history: 'Battle history', position_exchanges: 'Position exchanges' } };
+const CONTENT_TITLES = { archive: { pit_stop_statistics: 'modular.archive_pits_title' }, tyres: { history: 'modular.tyre_history' }, incidents: { investigations: 'Incidents', track_limits: 'Track limits events', track_limits_summary: 'Track limits by driver' }, weather: { automatic_conditions: 'Automatic current weather', weather_overview: 'Weather overview', current_conditions: 'Current circuit weather', race_forecast: 'Race-start forecast', track_conditions: 'Track weather observations' }, strategy: { stints: 'Stint pace and quality', compound_comparison: 'Compound pace comparison', teammates: 'Teammate comparison', crossover: 'Compound crossover estimates', pit_outcomes: 'Observed pit-cycle outcomes' }, battles: { active_battles: 'Current battles', battle_history: 'Battle history', position_exchanges: 'Position exchanges' } };
 export function moduleTitle(module, language = 'en') {
   if (module.title) return module.title;
   const content = module.options?.content ?? MODULES[module.type]?.options?.content?.default;

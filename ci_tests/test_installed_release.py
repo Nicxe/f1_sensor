@@ -42,6 +42,8 @@ class InstalledReleaseTests(unittest.TestCase):
 
         def smoke(command, **kwargs):
             self.assertEqual(command[1:3], ["-m", "pytest"])
+            config = (Path(kwargs["cwd"]) / "pytest.ini").read_text()
+            self.assertIn("addopts = -p no:respx", config)
             component = Path(kwargs["env"]["F1_INSTALLED_ROOT"])
             self.assertNotEqual(component, Path.cwd() / "custom_components/f1_sensor")
             self.assertEqual((component / "__init__.py").read_bytes(), expected_source)

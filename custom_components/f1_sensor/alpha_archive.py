@@ -23,6 +23,7 @@ from .jolpica import (
     JolpicaError,
     JolpicaRateLimitError,
     JolpicaRouteNotFoundError,
+    is_matching_archive_url,
 )
 
 _ARCHIVE_KEY = "__jolpica_alpha_archive__"
@@ -215,8 +216,8 @@ def _normalize_schedule(payload: Any, year: int) -> dict[str, Any]:
                 raise _InvalidAlphaResponse("Invalid code in the alpha schedule")
             if code not in _CODES:
                 continue
-            if code in sessions or session.get("results_url") != _result_url(
-                round_id, code
+            if code in sessions or not is_matching_archive_url(
+                _result_url(round_id, code), session.get("results_url")
             ):
                 raise _InvalidAlphaResponse("Unverified alpha result route")
             sessions[code] = {

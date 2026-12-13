@@ -72,9 +72,13 @@ def main() -> int:
             'namespace = types.ModuleType("custom_components")\n'
             'namespace.__path__ = [str(Path(__file__).parent / "custom_components")]\n'
             'sys.modules["custom_components"] = namespace\n'
-            'pytest_plugins = "pytest_homeassistant_custom_component"\n'
+            "import orjson, meteorjson\n"
+            "if orjson is not meteorjson:\n"
+            "    raise RuntimeError('Unexpected orjson implementation')\n"
         )
-        (root / "pytest.ini").write_text("[pytest]\nasyncio_mode = auto\n")
+        (root / "pytest.ini").write_text(
+            "[pytest]\nasyncio_mode = auto\naddopts = -p no:respx\n"
+        )
         environment = {
             **os.environ,
             "PYTHONPATH": str(root),

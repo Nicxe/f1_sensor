@@ -9,7 +9,6 @@ from homeassistant.const import Platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import EntityComponent
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import (
     binary_sensor as binary_sensor_platform,
@@ -42,6 +41,7 @@ from custom_components.f1_sensor.entity import (
 )
 from custom_components.f1_sensor.helpers import format_entity_name
 from custom_components.f1_sensor.number import F1LiveDelayNumber
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 

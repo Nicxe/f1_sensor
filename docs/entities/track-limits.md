@@ -16,10 +16,13 @@ Track limits violations per driver (deletions, warnings, penalties).
 
 ## State
 
-- Integer: total number of track limit violations (deletions + warnings) in this session.
+- The number of track limits violations that caused a deletion plus the number of drivers warned in this session.
 - `unknown` during a scheduled break or while waiting for the first live Race Control message.
 
+Race Control can report two violations on the same lap, for example at a corner and at pit entry. Both count. A `NEXT LAP` or `NEXT LAP PIT` notice means the same violation also cost the driver the following lap time. It adds no further violation.
+
 **Example**
+
 ```text
 12
 ```
@@ -29,17 +32,18 @@ Track limits violations per driver (deletions, warnings, penalties).
 | Attribute | Type | Description |
 | --- | --- | --- |
 | by_driver | object | Map of driver TLAs to their violation data |
-| total_deletions | number | Total count of deleted times/laps across all drivers |
-| total_warnings | number | Count of BLACK AND WHITE flags issued for track limits |
-| total_penalties | number | Count of track limits penalties issued |
+| total_deletions | number | Violations that caused a lap time deletion across all drivers |
+| total_warnings | number | Drivers shown a BLACK AND WHITE flag for track limits |
+| total_penalties | number | Drivers given a track limits penalty |
 | last_update | string | ISO-8601 timestamp of last update |
+| session_key | string | Race Control session identifier used to restore the current session after a restart, or `null` before it is known |
 
 ### `by_driver` entries (keyed by driver TLA)
 
 | Field | Type | Description |
 | --- | --- | --- |
 | racing_number | string | Car number |
-| deletions | number | Number of times/laps deleted for this driver |
+| deletions | number | Violations that caused a lap time deletion for this driver |
 | warning | boolean | Whether a BLACK AND WHITE flag has been shown |
 | penalty | string | Penalty text if issued (e.g., "5 SECOND TIME PENALTY"), or null |
 | violations | list | Detailed list of all violations |
@@ -50,7 +54,7 @@ Track limits violations per driver (deletions, warnings, penalties).
 | --- | --- | --- |
 | utc | string | ISO-8601 timestamp of the violation |
 | lap | number | Lap number when violation occurred |
-| turn | number | Turn number where violation occurred (for deletions) |
+| turn | number | Turn number for a deletion, or `null` at pit entry and for warnings or penalties |
 | type | string | Violation type: `time_deleted`, `warning`, or `penalty` |
 | penalty | string | Penalty text (only present when type is `penalty`) |
 

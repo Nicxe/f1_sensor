@@ -7,6 +7,7 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from custom_components.f1_sensor.const import DOMAIN
@@ -73,6 +74,47 @@ def test_race_control_payload_normalization_history_and_icons(monkeypatch) -> No
     assert sensor.state is None
 
 
+async def test_track_limits_preserve_published_driver_history(
+    hass, cleanup_test_entity_components
+):
+    """Later rulings must not rewrite a previous Home Assistant state."""
+    hass.data.setdefault(DOMAIN, {})["entry"] = {
+        "live_state": SimpleNamespace(is_live=True, reason="replay"),
+        "live_bus": SimpleNamespace(last_stream_activity_age=lambda: 0),
+    }
+    coordinator = _ha_coordinator(hass)
+    sensor = F1TrackLimitsSensor(coordinator, "limits", "entry", "F1")
+    component = EntityComponent(logging.getLogger(__name__), "sensor", hass)
+    hass.data.setdefault("_f1_sensor_test_entity_components", []).append(component)
+    await component.async_add_entities([sensor])
+
+    def send(utc, text):
+        msg = {"Utc": utc, "Message": text}
+        coordinator.data_list.append(msg)
+        coordinator.async_set_updated_data(msg)
+        return hass.states.get(sensor.entity_id)
+
+    first = send(
+        "2026-09-13T13:11:03",
+        "CAR 44 (HAM) LAP DELETED - TRACK LIMITS AT TURN 1 LAP 4",
+    )
+    assert first.state == "1"
+    send(
+        "2026-09-13T13:12:43",
+        "CAR 44 (HAM) LAP DELETED - TRACK LIMITS AT TURN 5 LAP 4",
+    )
+    latest = send(
+        "2026-09-13T13:13:38",
+        "BLACK AND WHITE FLAG FOR CAR 44 (HAM) - TRACK LIMITS",
+    )
+    assert latest.state == "3"
+    assert latest.attributes["by_driver"]["HAM"]["warning"] is True
+    previous = first.attributes["by_driver"]["HAM"]
+    assert previous["deletions"] == 1
+    assert previous["warning"] is False
+    assert len(previous["violations"]) == 1
+
+
 def test_track_limits_processes_all_violation_types_and_duplicates() -> None:
     messages = [
         {"Utc": "t1", "Lap": 4, "Message": "No relevant message"},
@@ -111,6 +153,145 @@ def test_track_limits_processes_all_violation_types_and_duplicates() -> None:
     assert sensor.state == 0
 
 
+def _canada_sprint_limits():
+    # Canada Sprint 2026, Race Control lines 69–70. Both notices refer to
+    # Stroll's lap 22, even though the leader was already on lap 23.
+    pit = {
+        "Utc": "2026-05-23T16:34:49",
+        "Lap": 23,
+        "Message": "CAR 18 (STR) TIME 1:17.977 DELETED - TRACK LIMITS AT PIT ENTRY LAP 22 12:32:14",
+    }
+    turn = {
+        "Utc": "2026-05-23T16:36:28",
+        "Lap": 23,
+        "Message": "CAR 18 (STR) TIME 1:17.977 DELETED - TRACK LIMITS AT TURN 14 LAP 22 12:32:12",
+    }
+    return pit, turn
+
+
+def test_track_limits_counts_two_locations_on_one_lap() -> None:
+    """A pit entry violation has a driver lap but no turn number."""
+    pit, turn = _canada_sprint_limits()
+    sensor = F1TrackLimitsSensor(
+        _coordinator(data_list=[pit, pit, turn]), "limits", "entry", "F1"
+    )
+    sensor._process_all_messages()
+    assert sensor.state == 2
+    violations = sensor.extra_state_attributes["by_driver"]["STR"]["violations"]
+    assert [(v["lap"], v["turn"]) for v in violations] == [(22, None), (22, 14)]
+
+
+async def test_track_limits_restore_live_session_and_ignore_repeated_notices(hass):
+    """Match the live session and retain only one copy after reconnecting."""
+    pit, turn = _canada_sprint_limits()
+    warning = {
+        "Utc": "2026-05-23T16:34:51",
+        "Lap": 23,
+        "Message": "BLACK AND WHITE FLAG FOR CAR 18 (STR) - TRACK LIMITS",
+    }
+    penalty = {
+        "Utc": "2026-05-23T16:35:10",
+        "Lap": 23,
+        "Message": "FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 18 (STR) - TRACK LIMITS",
+    }
+    session_info = _ha_coordinator(hass, {"Key": 11286})
+    hass.data.setdefault(DOMAIN, {})["entry"] = {
+        "live_state": SimpleNamespace(is_live=True, reason="live"),
+        "live_bus": SimpleNamespace(last_stream_activity_age=lambda: 0),
+        "session_info_coordinator": session_info,
+    }
+
+    async def mount(messages, saved=None, key="11286"):
+        control = _ha_coordinator(hass, messages[-1])
+        control.data_list = messages
+        control.session_key = key
+        sensor = F1TrackLimitsSensor(control, "limits", "entry", "F1")
+        sensor.hass = hass
+        sensor.entity_id = "sensor.limits"
+        sensor.async_write_ha_state = Mock()
+        sensor.async_get_last_state = AsyncMock(return_value=saved)
+        await sensor.async_added_to_hass()
+        return sensor
+
+    initial = await mount([pit, warning, penalty])
+    saved = SimpleNamespace(
+        state=str(initial.state), attributes=initial.extra_state_attributes
+    )
+    assert saved.attributes["session_key"] == "11286"
+    resumed = await mount([turn], saved)
+    assert resumed.state == 3
+    assert resumed.extra_state_attributes["total_deletions"] == 2
+    assert resumed.extra_state_attributes["total_penalties"] == 1
+    assert len(saved.attributes["by_driver"]["STR"]["violations"]) == 3
+    repeated = await mount([pit, warning, penalty, turn, turn], saved)
+    assert repeated.state == resumed.state
+    assert (
+        repeated.extra_state_attributes["by_driver"]
+        == resumed.extra_state_attributes["by_driver"]
+    )
+    assert len(repeated.extra_state_attributes["by_driver"]["STR"]["violations"]) == 4
+
+    # A delivered session change can precede the separate SessionInfo update.
+    changed = await mount([turn], saved, key="11291")
+    assert changed.state == 1
+    assert changed.extra_state_attributes["session_key"] == "11291"
+    session_info.data = {"Key": 11291}
+    assert (await mount([turn], saved, key="11291")).state == 1
+
+
+def test_track_limits_next_lap_is_not_a_second_infraction() -> None:
+    # Austria 2026, Race Control lines 204–205. Ocon's lap 65 time was
+    # also deleted as a consequence of the turn 10 violation on lap 64.
+    messages = [
+        {
+            "Utc": "2026-06-28T14:29:15",
+            "Lap": 71,
+            "Message": "CAR 31 (OCO) TIME 1:17.875 DELETED - TRACK LIMITS AT TURN 10 LAP 64 16:23:58",
+        },
+        {
+            "Utc": "2026-06-28T14:29:16",
+            "Lap": 71,
+            "Message": "CAR 31 (OCO) TIME 1:16.050 DELETED - TRACK LIMITS AT TURN 10 (NEXT LAP)",
+        },
+    ]
+    sensor = F1TrackLimitsSensor(
+        _coordinator(data_list=messages), "limits", "entry", "F1"
+    )
+    sensor._process_all_messages()
+    assert sensor.state == 1
+    violations = sensor.extra_state_attributes["by_driver"]["OCO"]["violations"]
+    assert [(v["lap"], v["turn"]) for v in violations] == [(64, 10)]
+
+
+def test_track_limits_service_notices_do_not_add_penalty_rows() -> None:
+    issued = "5 SECOND TIME PENALTY FOR CAR 18 (STR) - TRACK LIMITS"
+    messages = [
+        {"Utc": "2026-07-05T15:03:14", "Message": f"FIA STEWARDS: {issued}"},
+        {
+            "Utc": "2026-07-05T15:06:33",
+            "Message": f"FIA STEWARDS: {issued} (5TH OFFENCE)",
+        },
+        {
+            "Utc": "2026-07-05T15:32:11",
+            "Message": f"FIA STEWARDS: PENALTY SERVED - {issued}",
+        },
+        {
+            "Utc": "2026-07-05T15:32:17",
+            "Message": f"FIA STEWARDS: PENALTY SERVED - {issued} (5TH OFFENCE)",
+        },
+    ]
+    sensor = F1TrackLimitsSensor(
+        _coordinator(data_list=messages), "limits", "entry", "F1"
+    )
+    sensor._process_all_messages()
+    attrs = sensor.extra_state_attributes
+    assert attrs["total_penalties"] == 1
+    assert [v["utc"] for v in attrs["by_driver"]["STR"]["violations"]] == [
+        "2026-07-05T15:03:14",
+        "2026-07-05T15:06:33",
+    ]
+
+
 def test_investigations_full_lifecycle_and_expiry() -> None:
     sensor = F1InvestigationsSensor(
         _coordinator(data_list=[]), "investigations", "entry", "F1"
@@ -147,8 +328,8 @@ def test_investigations_full_lifecycle_and_expiry() -> None:
     assert len(sensor.extra_state_attributes["no_further_action"]) == 1
     assert sensor._extract_location("INCIDENT AT PIT EXIT") == "PIT EXIT"
     assert sensor._extract_reason("NOTED - unsafe release") == "UNSAFE RELEASE"
-    assert sensor._find_incident_by_drivers(["XXX"], sensor._noted) is None
-    assert sensor._find_incident_containing_driver("XXX", sensor._noted) is None
+    assert sensor.extra_state_attributes["noted"] == []
+    assert sensor.extra_state_attributes["under_investigation"] == []
 
     sensor._session_time = datetime(2026, 9, 1, 12, 10, tzinfo=UTC)
     assert sensor._expire_nfi_items() is True

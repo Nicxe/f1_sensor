@@ -8,13 +8,13 @@ from unittest.mock import AsyncMock
 
 from homeassistant.config_entries import ConfigEntryState
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import LiveDriversCoordinator
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.live_data_models import CurrentTyresModel
 from custom_components.f1_sensor.replay_mode import ReplayController, ReplayFrame
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.fixture
@@ -436,3 +436,108 @@ async def test_delayed_confirmation_on_reset_stint_cannot_reuse_old_lap_range(
     (current,) = [stint for stint in row["stints"] if stint["is_current"]]
     assert current["compound"] == "MEDIUM"
     assert (current["first_lap"], current["last_lap"]) == (None, None)
+
+
+@pytest.mark.parametrize("builder", ["initial", "checkpoint"])
+@pytest.mark.parametrize(
+    "race,compound,best,soft",
+    [
+        pytest.param("2026-05-03_Race", "MEDIUM", "1:36.607", "2:08.700", id="miami"),
+        pytest.param(
+            "2026-05-24_Race", "INTERMEDIATE", "1:27.677", "1:22.238", id="canada"
+        ),
+    ],
+)
+async def test_seek_preserves_completed_sets_and_excludes_previous_in_lap(
+    tyre_replay, builder, race, compound, best, soft
+):
+    """The last completed lap at a pit exit belongs to the previous set."""
+    harness = tyre_replay
+    source = Path(__file__).parent / "fixtures/replay_stint_bests.json"
+    rows = json.loads(source.read_text())[race]["frames"]
+    frames = [ReplayFrame(row["t"], row["s"], row["p"]) for row in rows]
+    mount = next(
+        i
+        for i, frame in enumerate(frames, 1)
+        if frame.stream == "TimingAppData"
+        and "1" in frame.payload["Lines"]["77"]["Stints"]
+    )
+
+    def verify(expected_soft):
+        stats = harness.coordinator.data["tyre_statistics"]["compounds"]
+        assert [(r["time"], r["stint_index"]) for r in stats["SOFT"]["best_times"]] == (
+            [(expected_soft, 1)] if expected_soft else []
+        )
+        assert [
+            (r["time"], r["stint_index"]) for r in stats[compound]["best_times"]
+        ] == [(best, 0)]
+
+    for frame in frames[:mount]:
+        harness.bus.inject_message(frame.stream, frame.payload)
+    verify(None)
+    for frame in frames[mount:]:
+        harness.bus.inject_message(frame.stream, frame.payload)
+    verify(soft)
+    for limit, expected in ((len(frames), soft), (mount, None)):
+        if builder == "initial":
+            state = harness.manager._build_initial_state(
+                frames, frames[limit - 1].timestamp_ms
+            )
+        else:
+            acc = harness.manager._new_seek_checkpoint_accumulator()
+            for frame in frames[:limit]:
+                harness.manager._accumulate_seek_checkpoint_frame(acc, frame)
+            state = harness.manager._seek_checkpoint_state(acc)
+        harness.coordinator.reset_for_replay()
+        harness.controller._inject_initial_state(state)
+        verify(expected)
+    for frame in frames[mount:]:
+        harness.bus.inject_message(frame.stream, frame.payload)
+    verify(soft)
+
+
+async def test_seek_keeps_explicit_app_times_when_multiple_stints_arrive_together(
+    tyre_replay,
+):
+    """The app feed can report a previous set's best after a later set starts."""
+    harness = tyre_replay
+    frames = [
+        ReplayFrame(0, "SessionInfo", {"Key": 1, "Type": "Race"}),
+        ReplayFrame(
+            1,
+            "TimingAppData",
+            {
+                "Lines": {
+                    "77": {
+                        "Stints": [
+                            {"Compound": "MEDIUM", "TyresNotChanged": "0"},
+                            {"Compound": "HARD", "TyresNotChanged": "0"},
+                        ]
+                    }
+                }
+            },
+        ),
+        ReplayFrame(
+            2,
+            "TimingAppData",
+            {
+                "Lines": {
+                    "77": {
+                        "Stints": {
+                            "0": {"LapNumber": 2, "LapTime": "1:30.000"},
+                            "1": {"LapNumber": 5, "LapTime": "1:31.000"},
+                        }
+                    }
+                }
+            },
+        ),
+    ]
+    for frame in frames:
+        harness.bus.inject_message(frame.stream, frame.payload)
+    stats = harness.coordinator.data["tyre_statistics"]
+    assert stats["fastest_compound"] == "MEDIUM"
+    assert stats["compounds"]["HARD"]["best_times"][0]["time"] == "1:31.000"
+    state = harness.manager._build_initial_state(frames, 2)
+    harness.coordinator.reset_for_replay()
+    harness.controller._inject_initial_state(state)
+    assert harness.coordinator.data["tyre_statistics"] == stats

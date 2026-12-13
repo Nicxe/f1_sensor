@@ -9,7 +9,6 @@ from homeassistant.core import State
 from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import (
     LiveModeCoordinator,
@@ -39,6 +38,7 @@ from custom_components.f1_sensor.sensor import (
     F1TrackWeatherSensor,
 )
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 

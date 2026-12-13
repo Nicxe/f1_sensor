@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
-from custom_components.f1_sensor import history_websocket as ws
+from custom_components.f1_sensor import dhl_archive, history_websocket as ws
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.jolpica import JolpicaError
 from custom_components.f1_sensor.jolpica_pagination import JolpicaPaginationError
@@ -49,6 +50,7 @@ def test_history_websocket_registration_is_idempotent(hass, monkeypatch) -> None
         ws._ws_get_history_results,
         ws._ws_get_history_laps,
         ws._ws_get_live_laps,
+        ws._ws_get_pit_stops,
     ]
 
 
@@ -135,8 +137,47 @@ async def test_history_commands_report_not_loaded(hass, monkeypatch) -> None:
         {"id": 3, **common, "round": 1, "session_type": "Race"},
     )
     ws._ws_get_live_laps(hass, connection, {"id": 4, "entry_id": "missing"})
+    ws._ws_get_pit_stops(
+        hass, connection, {"id": 5, "entry_id": "missing", "year": 2026}
+    )
     await hass.async_block_till_done()
-    assert [error[1] for error in connection.errors] == ["not_loaded"] * 4
+    assert [error[1] for error in connection.errors] == ["not_loaded"] * 5
+
+
+async def test_history_pit_stops_require_only_a_loaded_entry(hass, monkeypatch):
+    monkeypatch.setattr(ws, "runtime_from_hass", lambda *_: _runtime())
+    connection = _Connection()
+    ws._ws_get_pit_stops(hass, connection, {"id": 1, "entry_id": "entry", "year": 2017})
+    await hass.async_block_till_done()
+    assert connection.results[0][1]["status"] == "unsupported"
+    assert connection.results[0][1]["teams"] == []
+
+
+async def test_history_pit_stop_readers_receive_a_reply_during_reload(
+    hass, monkeypatch
+):
+    started = asyncio.Event()
+
+    async def stalled(*_args):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(ws, "runtime_from_hass", lambda *_: _runtime())
+    monkeypatch.setattr(dhl_archive, "build_user_agent", AsyncMock(return_value="Test"))
+    monkeypatch.setattr(dhl_archive.PitStopArchive, "_text", stalled)
+    connection = _Connection()
+    for msg_id in (1, 2):
+        ws._ws_get_pit_stops(
+            hass, connection, {"id": msg_id, "entry_id": "entry", "year": 2025}
+        )
+    await asyncio.wait_for(started.wait(), 1)
+    await dhl_archive.async_close_pit_stop_archive(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert sorted((i, r["status"]) for i, r in connection.results) == [
+        (1, "unavailable"),
+        (2, "unavailable"),
+    ]
+    assert not connection.errors
 
 
 def test_live_laps_returns_empty_or_store_snapshot(hass, monkeypatch) -> None:

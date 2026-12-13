@@ -1,0 +1,16 @@
+{
+  "scope": "Synthetic race-relative updates for late subscriptions, a zero rain assessment and rewind before any measurements.",
+  "frames": [
+    {"t": 0, "s": "SessionStatus", "p": {"Status": "Started", "Started": "Started"}},
+    {"t": 0, "s": "SessionInfo", "p": {"Key": 11436, "Name": "Race", "Type": "Race", "StartDate": "2026-12-06T13:03:30", "GmtOffset": "00:00:00", "Meeting": {"Key": 1302}}},
+    {"t": 3000, "s": "DriverList", "p": {"6": {"RacingNumber": "6", "Tla": "HAD"}}},
+    {"t": 4000, "s": "ExtrapolatedClock", "p": {"Utc": "2026-12-06T13:03:34Z", "Remaining": "01:59:56", "Extrapolating": true}},
+    {"t": 5000, "s": "WeatherData", "p": {"AirTemp": "26.2", "TrackTemp": "30.8"}},
+    {"t": 7000, "s": "RaceControlMessages", "p": {"Messages": {"16": {"Utc": "2026-12-06T13:03:37", "Message": "RISK OF RAIN FOR THE F1 RACE IS 0%"}}}},
+    {"t": 10000, "s": "ChampionshipPrediction", "p": {"Drivers": {"6": {"PredictedPosition": 1, "PredictedPoints": 100}}, "Teams": {"Team A": {"TeamName": "Team A", "PredictedPosition": 1, "PredictedPoints": 200}}}},
+    {"t": 45000, "s": "ChampionshipPrediction", "p": {"Drivers": {"10": {"PredictedPosition": 2, "PredictedPoints": 80}}, "Teams": {"Team B": {"TeamName": "Team B", "PredictedPosition": 2, "PredictedPoints": 150}}}},
+    {"t": 60000, "s": "Heartbeat", "p": {"Utc": "2026-12-06T13:04:30Z"}},
+    {"t": 97000, "s": "WeatherData", "p": {"AirTemp": "26.3", "TrackTemp": "30.7"}},
+    {"t": 120000, "s": "Heartbeat", "p": {"Utc": "2026-12-06T13:05:30Z"}}
+  ]
+}

@@ -1,7 +1,7 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-let chartLoading, mapLoading, radarLoading, telemetryLoading, teamRadioLoading, tyreHistoryLoading;
-const [{ LitElement, html, css, repeat }, { FIELDS, fieldDefinition, moduleFields, moduleFocusKinds, INCIDENT_SIGNALS, label, translatePlural, words }, { formatTime, formatTimingGap, formatDelta, timingStatus, SIGNALS, statusColors, safeImageUrl, compoundMeta, trackSignal, logoDimensions }, { getTeamLogoMeta }, { resolvePresentation }] = await Promise.all([
+let chartLoading, mapLoading, radarLoading, telemetryLoading, teamRadioLoading, tyreHistoryLoading, teamStatisticsLoading;
+const [{ LitElement, html, css, repeat }, { FIELDS, isPitField, fieldDefinition, moduleFields, moduleFocusKinds, INCIDENT_SIGNALS, label, translatePlural, words }, { formatTime, formatTimingGap, formatDelta, timingStatus, SIGNALS, statusColors, safeImageUrl, compoundMeta, trackSignal, logoDimensions }, { getTeamLogoMeta }, { resolvePresentation }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./catalog.js'), load('./semantics.js'), load('../platform/branding.js'), load('./config.js'),
 ]);
 
@@ -182,6 +182,79 @@ export const sharedStyles = css`
   .duel-score { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:0.6em; text-align:center; }
   .duel-score span { overflow-wrap:anywhere; }
   .duel-score strong { font-variant-numeric:tabular-nums; font-size:1.2em; }
+  .duel-sections { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+  .duel-sections .module-context { margin:4px 0 0; }
+  .duel-stats { table-layout:fixed; }
+  .pit-status { margin-top:12px; font-size:.85em; overflow-wrap:anywhere; color:var(--f1-muted); }
+  .pit-status p { margin:4px 0; }
+  .pit-status button { margin-top:6px; min-height:44px; }
+  .duel-stats :is(th,td) { text-align:end; padding:6px 8px; white-space:normal; overflow-wrap:anywhere; }
+  .duel-stats th:first-child { width:52%; text-align:start; }
+  .duel-stats thead th { color:var(--f1-text); }
+  .duel-stats tbody th { background:transparent; font-weight:normal; }
+  .duel-stats tbody tr:last-child th { border-bottom:0; }
+  .duel-stats tr[data-metric=wins] td { font-weight:700; }
+  [part=duel-pits] .duel-stats th:first-child { width:48%; }
+  [part=duel-pits] .duel-stats :is(td,th:not(:first-child)) { padding-inline:4px; }
+  .duel-heading { min-width:0; overflow-wrap:anywhere; }
+  .duel-heading .module-context { margin:0; }
+  .duel-picker { position:relative; display:inline-flex; align-items:center; gap:8px; min-height:44px; margin-inline-start:auto; max-width:100%; min-width:0; padding:7px 12px; border:1px solid var(--f1-border); border-radius:8px; font-size:.9em; font-weight:600; background:var(--f1-panel); }
+  .duel-picker::before,.duel-name b::before { content:""; display:block; width:5px; height:1.15em; border-radius:2px; flex:none; background:var(--duel-accent); }
+  .duel-picker::after { content:""; width:.45em; height:.45em; flex:none; transform:translateY(-2px) rotate(45deg); border:solid currentColor; border-width:0 1.5px 1.5px 0; }
+  .duel-picker span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+  .duel-picker select { position:absolute; inset:0; width:100%; height:100%; min-height:44px; cursor:pointer; opacity:0; font-size:1rem; }
+  .duel-picker:hover { border-color:currentColor; }
+  .duel-picker:focus-within,.duel-more summary:focus-visible { outline:3px solid var(--f1-focus,#56aaff); outline-offset:2px; }
+  .duel-comparison {
+    --duel-light:color-mix(in srgb,var(--duel-accent) 45%,white);
+    --duel-stripe:repeating-linear-gradient(130deg,var(--duel-light) 0 4px,color-mix(in srgb,var(--duel-accent) 70%,white) 4px 6px);
+    container-type:inline-size; gap:6px; font-variant-numeric:tabular-nums;
+  }
+  .duel-board { grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr); gap:6px; background:var(--f1-panel); padding:14px 12px; border-radius:9px; }
+  .duel-name { text-align:start; font-size:.85em; }
+  .duel-name:last-child { text-align:end; }
+  .duel-name b { display:flex; align-items:center; gap:5px; font-weight:700; font-size:1.55em; line-height:1.2; font-family:var(--f1-heading-font,inherit); }
+  .duel-name:last-child b { flex-direction:row-reverse; }
+  .duel-name:last-child b::before,.duel-legend .right { background:var(--duel-stripe); }
+  .duel-board strong { display:block; font-family:var(--f1-heading-font,inherit); font-size:clamp(1.6em,9cqi,2.4em); line-height:1.15; white-space:nowrap; }
+  .duel-board small { display:block; color:var(--f1-muted); font-weight:650; font-size:.73em; letter-spacing:.06em; text-transform:uppercase; }
+  .duel-comparison .module-context { text-align:center; margin:5px 0 6px; }
+  .duel-metric { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,42%) minmax(0,1fr); align-items:center; text-align:center; gap:6px; padding:5px 0; font-size:.9em; }
+  .duel-metric > span { color:var(--f1-muted); font-size:.94em; line-height:1.25; }
+  .duel-side { display:flex; align-items:center; gap:6px; justify-content:flex-start; }
+  .duel-side:last-child { flex-direction:row-reverse; }
+  .duel-side > span { min-width:3ch; text-align:end; }
+  .duel-side:last-child > span { text-align:start; }
+  .duel-metric[data-leader=left] .duel-side:first-child,.duel-metric[data-leader=right] .duel-side:last-child { font-weight:750; }
+  .duel-bar { display:flex; flex:1; height:.67em; background:var(--f1-divider); border-radius:3px; justify-content:flex-end; }
+  .duel-side:last-child .duel-bar { justify-content:flex-start; }
+  .duel-bar i { background:var(--duel-accent); border-radius:3px; }
+  .duel-side:last-child .duel-bar i { background:var(--duel-stripe); }
+  .duel-more,.duel-results { border-top:1px solid var(--f1-divider); margin-top:5px; }
+  .duel-more summary { list-style:none; }
+  .duel-more summary::-webkit-details-marker { display:none; }
+  .duel-more summary,.duel-results button { cursor:pointer; font-size:.92em; min-height:44px; padding:10px 0; font-weight:600; }
+  .duel-results button { border:0; background:none; text-align:start; width:100%; }
+  .duel-more summary::before,.duel-results button::before { display:inline-block; content:""; margin:0 10px 1px 3px; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+  .duel-more[open] summary::before,.duel-results button[aria-expanded=true]::before { transform:rotate(45deg); }
+  .duel-more section,.duel-results { padding-top:10px; }
+  .duel-comparison h3 { font-size:.92em; }
+  .duel-strip,.duel-round-list { padding:0; margin:8px 0; list-style:none; font-size:.82em; }
+  .duel-strip { display:grid; grid-template-columns:repeat(auto-fill,minmax(1.65em,1fr)); gap:3px; }
+  .duel-strip li { text-align:center; line-height:2em; border-radius:4px; font-weight:600; }
+  .duel-strip .left,.duel-legend .left { color:#12161c; background:color-mix(in srgb,var(--duel-accent) 57%,white); }
+  .duel-strip .right { color:#12161c; background:repeating-linear-gradient(130deg,var(--duel-light) 0 3px,white 3px 5px); }
+  .duel-strip .excluded,.duel-legend .excluded { outline:1px dashed var(--f1-muted); outline-offset:-1px; color:var(--f1-muted); font-weight:400; }
+  .duel-legend { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:.8em; }
+  .duel-legend i { display:inline-block; vertical-align:middle; width:.9em; height:.9em; border-radius:3px; margin-inline-end:4px; }
+  .duel-round-list li { padding:7px 0; border-top:1px solid var(--f1-divider); }
+  .duel-round-list span { display:block; }
+  @container (max-width:310px) {
+    .duel-board { padding:10px 7px; }
+    .duel-name { font-size:.83em; }
+    .duel-metric { gap:4px; font-size:.9em; }
+    .duel-side { gap:4px; }
+  }
   #duel-rounds { margin-top:10px; }
   .module-picker { display:block; margin:0 0 14px; }
   .archive-pickers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:0 12px; }
@@ -214,6 +287,15 @@ export const sharedStyles = css`
   .details { padding:14px; white-space:normal; background:var(--f1-panel,rgba(127,127,127,.07)); }
   .details dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin:0; }
   .details dd { margin:2px 0 0; }
+  .archive-pits { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  .archive-pits summary { cursor:pointer; padding-block:12px; }
+  .archive-pits table { table-layout:fixed; }
+  .archive-pits :is(th,td) { text-align:end; padding:7px 5px; }
+  .archive-pits th { white-space:normal; overflow-wrap:anywhere; }
+  .archive-pits th:first-child { width:43%; text-align:start; }
+  .archive-pits tbody th { color:inherit; font-size:inherit; background:transparent; }
+  .archive-pits tbody tr:last-child th { border-bottom:0; }
+  .archive-pits small { display:block; font-weight:normal; }
   .archive-alpha-auto { container: f1-alpha-archive / inline-size; }
   @container f1-alpha-archive (max-width:24rem) {
     .archive-alpha-auto :is(th,td)[data-field] { padding-inline:6px; }
@@ -481,10 +563,17 @@ export class F1ModuleView extends LitElement {
   render() {
     if (!this.module || !this.model) return html``;
     const title = this.module.title || this.model.title;
-    return html`<section part="module-content" aria-label=${title}>
-      ${this.module.show_header !== false || this.model.badge ? html`<div class="section-head" part="module-header"><h2 part="module-title" class=${this.module.show_header === false ? 'sr' : ''}>${title}</h2>${this.model.badge ? html`<span class="chip" part="module-badge">${words(this.language, this.model.badge, this.model.badge)}</span>` : ''}</div>` : html`<h2 class="sr" part="module-title">${title}</h2>`}
+    const duel = this.module.type === 'teammate_duels' && !this.model.blocked;
+    const picker = duel ? this.duelPicker() : '';
+    const heading = html`<h2 part="module-title" class=${this.module.show_header === false ? 'sr' : ''}>${title}</h2>`;
+    const accent = duel && this.settings.appearance?.team_colors && /^#[0-9a-f]{6}$/i.test(this.model.teamColor) ? this.model.teamColor : 'var(--f1-muted)';
+    return html`<section part="module-content" aria-label=${title} style=${duel ? `--duel-accent:${accent}` : ''}>
+      ${this.module.show_header !== false || this.model.badge || picker ? html`<div class="section-head" part="module-header">
+        ${picker ? html`<div class="duel-heading">${heading}${this.contextLine()}</div>` : heading}
+        ${picker}${this.model.badge ? html`<span class="chip" part="module-badge">${words(this.language, this.model.badge, this.model.badge)}</span>` : ''}
+      </div>` : heading}
       ${this.module.focus_mode === 'independent' && moduleFocusKinds(this.module).length ? html`<p class="muted module-focus">${this.w('modular.own_selection')}</p>` : ''}
-      ${this.model.blocked ? this.empty(this.model.blocked) : html`${this.contextLine()}${this.coverageLine()}${this.content()}`}
+      ${this.model.blocked ? this.empty(this.model.blocked) : html`${picker ? '' : this.contextLine()}${this.coverageLine()}${this.content()}${this.model.pits ? this.pitStatus() : ''}`}
       ${this.module.options.show_explanation !== false && this.model.explanation ? html`<details class="analysis-explanation"><summary>${this.model.explanationTitle ?? this.w('modular.about_this_analysis')}</summary><p class="muted">${this.model.explanation}</p></details>` : ''}
       ${this.model.notice ? html`<p class="muted" style="margin-top:10px;font-size:.85em">${this.model.notice}</p>` : ''}
     </section>`;
@@ -499,6 +588,7 @@ export class F1ModuleView extends LitElement {
       case 'minisectors': return this.timing();
       case 'tyres': return this.module.options.content === 'history' ? this.tyreHistory() : this.results();
       case 'teammate_duels': return this.teammateDuels();
+      case 'team_statistics': return this.teamStatistics();
       case 'results': case 'standings': case 'pit_stops': return this.results();
       case 'strategy': return this.strategy();
       case 'battles': case 'timeline': case 'incidents': return this.model.summary || this.module.options.presentation === 'table' ? this.results() : this.incidents();
@@ -514,41 +604,255 @@ export class F1ModuleView extends LitElement {
       default: return this.empty(this.w('modular.this_module_needs_a_newer_card_version_its_settings_are_preserved'));
     }
   }
+  pitStatus() {
+    const { pits, frozen, rows } = this.model;
+    const { loading, disconnected, status, duel } = pits;
+    const notes = [];
+    if (disconnected) notes.push(this.w('modular.home_assistant_is_disconnected_the_archive_will_reload_after_reconnection'));
+    else if (loading) notes.push(this.w('modular.pit_loading'));
+    else if (status === 'unsupported') notes.push(this.w('modular.archive_pits_unsupported'));
+    else if (status === 'pending') notes.push(this.w('modular.archive_pits_pending'));
+    else if (status === 'unavailable') notes.push(this.w('modular.archive_pits_unavailable'));
+    else if (duel) {
+      notes.push(this.w('modular.pit_shared', duel));
+      if (duel.ties && this.module.fields.includes('duel_pit_wins')) notes.push(this.w('modular.pit_ties', { count: duel.ties }));
+      if (this.module.fields.includes('duel_pit_first_lap') && duel.firstLapSamples.some(n => n < duel.races)) {
+        notes.push(this.w('modular.pit_first_samples', { count: duel.firstLapSamples.join(' / ') }));
+      }
+    } else if (rows?.[0]?.pits && [2, 3].includes(this.model.selected.length)) notes.push(this.w('modular.pit_common', rows[0].pits));
+    if (!loading && (duel?.races === 0 || rows?.length && rows.every(row => row.pits?.races === 0))) notes.push(this.w('modular.pit_none'));
+    for (const [state, key] of [['pending', 'archive_pits_missing'], ['failed', 'archive_pits_failed'], ['stale', 'archive_pits_stale'], ['unmatched', 'pit_unmatched']]) {
+      if (pits[state]) notes.push(this.w(`modular.${key}`, { count: pits[state] }));
+    }
+    return html`<div part="pit-coverage" class="pit-status">
+      <div role="status">${notes.map(note => html`<p>${note}</p>`)}</div>
+      <p>${pits.attribution || this.w('modular.archive_pits_source', { year: this.model.context.season })}</p>
+      ${!pits.readonly && !loading && !disconnected && status !== 'unsupported' ? html`
+        <button data-focus="pit-retry" ?disabled=${frozen} @click=${() => this.choose('pit_retry', true)}>${this.w('modular.archive_alpha_recheck')}</button>` : ''}
+    </div>`;
+  }
+  teamStatistics() {
+    if (!this.teamStatisticsRequested) {
+      this.teamStatisticsRequested = true;
+      teamStatisticsLoading ??= load('./team-statistics-view.js').catch(error => { teamStatisticsLoading = null; throw error; });
+      teamStatisticsLoading.catch(() => { this.teamStatisticsError = true; this.requestUpdate(); });
+    }
+    if (this.teamStatisticsError) return this.empty(this.w('modular.this_module_needs_a_newer_card_version_its_settings_are_preserved'));
+    return html`<f1-team-statistics-view part="team-statistics" .module=${this.module} .model=${this.model}
+      .settings=${this.settings} ?compact=${this.compactPresentation}></f1-team-statistics-view>`;
+  }
+  duelPicker() {
+    const { pair, pairs } = this.model;
+    if (!pairs?.length || this.module.options.show_selector === false) return '';
+    return html`<label class="duel-picker" title=${pair?.label ?? this.w('modular.duel_pair')}>
+      <span aria-hidden="true">${pair?.constructor_name || pair?.constructor_id || this.w('modular.duel_pair')}</span>
+      <select aria-label=${this.w('modular.duel_pair')} data-focus="duel-pair" .value=${pair?.id ?? ''} @change=${event => this.choose('pair', event.target.value)}>
+        ${!pair ? html`<option value="">${this.w('modular.saved_selection_unavailable')}</option>` : ''}
+        ${repeat(pairs, item => item.id, item => html`<option value=${item.id} ?selected=${item.id === pair?.id}>${item.label}</option>`)}
+      </select>
+    </label>`;
+  }
   teammateDuels() {
-    const { pair, pairs, expanded, detail, unpairedCount } = this.model;
-    const label = this.w('modular.duel_pair');
-    const selector = this.module.options.show_selector !== false && pairs.length ? html`<label class="module-picker">
-      <span>${label}</span><select data-focus="duel-pair" .value=${pair?.id ?? ''} @change=${event => this.choose('pair', event.target.value)}>
-      ${!pair ? html`<option value="">${this.w('modular.saved_selection_unavailable')}</option>` : ''}
-      ${repeat(pairs, item => item.id, item => html`<option value=${item.id} ?selected=${item.id === pair?.id}>${item.label}</option>`)}
-      </select></label>` : '';
-    const unpaired = unpairedCount ? html`<p class="muted">${this.w('modular.duel_unpaired', { count: unpairedCount })}</p>` : '';
+    const { pair, pairs, sections, unpairedCount, lastPairMissing, missingPair } = this.model;
+    const fields = this.module.fields.filter(id => isPitField(id) || sections[FIELDS[id]?.source]);
+    if (!fields.length) return this.empty(this.w('modular.choose_fields_in_the_editor'));
+    const unpaired = unpairedCount ? html`<p class="module-context">${this.w('modular.duel_unpaired', { count: unpairedCount })}</p>` : '';
+    const gpOnly = Object.keys(sections).every(key => key === 'teammate_duels');
     if (!pair) {
-      const empty = pairs.length ? 'modular.duel_missing_pair' : this.model.roundCount ? 'modular.duel_no_pairs' : 'modular.duel_no_rounds';
-      return html`${selector}${this.empty(this.w(empty))}${unpaired}`;
+      const empty = pairs.length ? 'modular.duel_missing_pair' : !gpOnly ? 'modular.duel_results_pending'
+        : this.model.roundCount ? 'modular.duel_no_pairs' : 'modular.duel_no_rounds';
+      return html`${this.empty(this.w(empty))}${missingPair ? html`<p class="module-context">${missingPair}</p>` : ''}${unpaired}`;
     }
     const names = pair.drivers.map(driver => driver.name || driver.code || driver.id);
-    return html`${selector}${!selector ? html`<h3>${pair.label}</h3>` : ''}
-      ${this.module.fields.includes('duel_score') ? html`<div class="duel-score" part="duel-score">
-        <span>${names[0]}</span><strong>${pair.counted > 0 ? pair.wins.join(' – ') : this.w('modular.duel_no_score')}</strong><span>${names[1]}</span>
-      </div><p class="module-context">${this.w('modular.duel_counted', { count: pair.counted })} · ${this.w('modular.duel_excluded', { count: pair.excluded })}</p>` : ''}
-      ${unpaired}${this.module.fields.includes('duel_rounds') ? html`<button data-focus="duel-rounds" aria-expanded=${String(expanded)} aria-controls="duel-rounds" ?disabled=${!this.model.eligible}
+    const comparison = this.module.options.presentation === 'comparison';
+    const stats = fields.flatMap(id => {
+      if (isPitField(id)) return [];
+      const field = FIELDS[id], section = sections[field.source];
+      return section.pair && id !== 'duel_score' && id !== 'duel_rounds' ? [this.duelStatistics(field, section.pair, section.unpaired)] : [];
+    });
+    const score = fields.includes('duel_score') && sections.teammate_duels?.pair;
+    // Keep the picker focused. A new pair resets the native disclosure, a data update does not.
+    return repeat([pair], current => this.model.selection || current.id, () => html`<div class=${comparison ? 'duel-sections duel-comparison' : 'duel-sections'}>
+      ${lastPairMissing ? html`<p role="status" class="module-context">${this.w('modular.duel_last_missing')}</p>` : ''}
+      ${this.module.options.show_selector === false ? html`<h3>${pair.label}</h3>` : ''}
+      ${comparison && !score ? this.duelBoard(pair, names) : !comparison && !score && this.module.options.show_selector !== false ? html`<h3>${names.join(' / ')}</h3>` : ''}
+      ${repeat(fields, id => id, (id, index) => {
+        if (isPitField(id)) {
+          if (index && isPitField(fields[index - 1])) return '';
+          const end = fields.findIndex((key, i) => i > index && !isPitField(key));
+          const group = this.pitDuelGroup(pair, fields.slice(index, end < 0 ? undefined : end));
+          return comparison ? this.duelMetrics(group) : this.teammateStats(group);
+        }
+        const field = FIELDS[id], section = sections[field.source], result = section.pair;
+        if (!result) {
+          if (id === 'duel_rounds' && fields.includes('duel_score')) return '';
+          const reason = section.active ? 'modular.duel_no_pair_results' : section.source.data_status === 'loading'
+            ? 'modular.source_waiting_for_data' : 'modular.duel_section_unavailable';
+          return html`<section part=${id.replaceAll('_', '-')}><h3>${label(field, this.language)}</h3><p class="muted">${this.w(reason)}</p></section>`;
+        }
+        if (id === 'duel_rounds') return comparison ? this.duelStrip(result, names) : this.teammateRoundDetails(result, names);
+        if (id === 'duel_score') return comparison ? this.duelBoard(pair, names, result) : html`<div>
+          <div class="duel-score" part="duel-score">
+            <span>${names[0]}</span><strong>${result.counted > 0 ? result.wins.join(' – ') : this.w('modular.duel_no_score')}</strong><span>${names[1]}</span>
+          </div><p class="module-context">${!gpOnly ? this.w('modular.grand_prix') + ' · ' : ''}${this.duelCoverage(result)}</p>
+        </div>`;
+        const group = stats.find(item => item.id === id);
+        return comparison ? this.duelMetrics(group) : this.teammateStats(group);
+      })}
+      ${comparison && stats.length ? html`<details class="duel-more"><summary>${this.w('modular.duel_more')}</summary>
+        ${stats.map(group => this.duelMetrics(group, true))}</details>` : ''}
+      ${comparison && fields.includes('duel_rounds') && sections.teammate_duels?.pair
+        ? this.teammateRoundDetails(sections.teammate_duels.pair, names, true) : ''}
+      ${unpaired}</div>`);
+  }
+  pitDuelGroup(pair, fields) {
+    const codes = pair.drivers.map(driver => driver.code || driver.id);
+    const seconds = new Intl.NumberFormat(this.language, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    const numbers = new Intl.NumberFormat(this.language, { maximumFractionDigits: 2 });
+    const rows = fields.map(metric => {
+      const field = FIELDS[metric];
+      const values = this.model.pits?.duel?.stats[metric] ?? [null, null];
+      const display = values.map(value => !Number.isFinite(value) ? '—' : field.unit === 's'
+        ? this.w('modular.archive_pits_seconds', { value: seconds.format(value) }) : numbers.format(value));
+      return { metric, values, display, heading: label(field, this.language), main: field.label };
+    });
+    return { id: 'duel_pits', title: this.w('modular.pit_service'), codes, rows, hints: [], notes: [] };
+  }
+  duelBoard(pair, names, score) {
+    const driver = index => html`<div class="duel-name"><b>${pair.drivers[index].code || pair.drivers[index].id}</b><span class="muted">${names[index]}</span></div>`;
+    return html`<div>
+      <div class="duel-score duel-board" part=${score ? 'duel-score' : 'duel-drivers'}>
+        ${driver(0)}<div>${score ? html`<strong>${score.counted ? score.wins.join(' – ') : '—'}</strong><small>${this.w('modular.duel_gp_score')}</small>` : ''}</div>${driver(1)}
+      </div>
+      ${score ? html`<p class="module-context">${score.counted ? this.w('modular.duel_gp_count', { count: score.counted, total: score.counted + score.excluded }) : this.w('modular.duel_no_score')}</p>` : ''}
+    </div>`;
+  }
+  duelCoverage(pair) {
+    return `${this.w('modular.duel_counted', { count: pair.counted })} · ${this.w('modular.duel_excluded', { count: pair.excluded })}`;
+  }
+  duelStatistics(field, pair, unpaired) {
+    const title = label(field, this.language), stats = pair.stats ?? {};
+    const codes = pair.drivers.map(driver => driver.code || driver.name || driver.id);
+    const metrics = {
+      duel_gp_stats: ['points', 'victories', 'podiums', 'points_finishes', 'avg_grid', 'avg_finish', 'positions_gained', 'fastest_laps', 'faster_laps'],
+      duel_qualifying: ['wins', 'avg_position', 'first_places', 'q2_times', 'q3_times'],
+      duel_sprint: ['wins', 'points', 'victories', 'podiums', 'dnf'],
+      duel_dnf: ['dnf', 'dns', 'dsq', 'unclassified', 'unknown_status'],
+    }[field.id];
+    if (field.id === 'duel_sprint' && stats.unknown_status?.some(count => count > 0)) metrics.push('unknown_status');
+    const rowLabels = { wins: 'modular.duel_score', points: 'legacy.modular.points', victories: 'legacy.modular.wins', unclassified: 'modular.duel_status_unclassified' };
+    const format = new Intl.NumberFormat(this.language, { maximumFractionDigits: 2 });
+    const shared = pair.counted + pair.excluded;
+    const hints = [];
+    const notes = [metrics.includes('wins') ? this.duelCoverage(pair) : this.w('modular.duel_shared_rounds', { count: shared })];
+    if (unpaired) notes.push(this.w('modular.duel_unpaired', { count: unpaired }));
+    if (field.id === 'duel_gp_stats') notes.push(this.w('modular.duel_faster_lap_samples', { count: stats.faster_lap_samples ?? '—' }));
+    if (field.id === 'duel_qualifying') {
+      const gap = stats.gap_seconds;
+      if (Number.isFinite(gap) && stats.gap_samples > 0) {
+        const seconds = new Intl.NumberFormat(this.language, { minimumFractionDigits: 3, maximumFractionDigits: 4 }).format(Math.abs(gap));
+        const gapText = gap === 0 ? this.w('modular.duel_gap_tie') : this.w('modular.duel_gap', { driver: codes[gap < 0 ? 0 : 1], seconds });
+        notes.push(gapText);
+        hints.push(gapText);
+      }
+      notes.push(this.w('modular.duel_gap_samples', { count: stats.gap_samples ?? '—' }));
+    }
+    const main = {
+      duel_gp_stats: { points: 'modular.duel_gp_points', victories: 'modular.duel_gp_victories', podiums: 'modular.duel_gp_podiums' },
+      duel_qualifying: { wins: 'modular.duel_qualifying_wins' },
+      duel_sprint: { wins: 'modular.duel_sprint_wins', points: 'modular.duel_sprint_points' },
+      duel_dnf: { dnf: 'modular.duel_gp_dnf' },
+    }[field.id];
+    const rows = metrics.map(metric => {
+      const values = metric === 'wins' ? (pair.counted > 0 ? pair.wins : null) : stats[metric];
+      const display = codes.map((_, index) => {
+        const value = values?.[index];
+        return Number.isFinite(value) ? (metric === 'positions_gained' && value > 0 ? '+' : '') + format.format(value) : '—';
+      });
+      return { metric, values, display, heading: this.w(rowLabels[metric] ?? `modular.duel_${metric}`), main: main[metric] };
+    });
+    const unknown = stats.unknown_status?.some(count => count > 0);
+    if (metrics.includes('wins') && (pair.excluded || !pair.counted)) hints.push(notes[0]);
+    if (unpaired && metrics.includes('wins')) hints.push(this.w('modular.duel_unpaired', { count: unpaired }));
+    if (unknown && metrics.includes('unknown_status')) hints.push(this.w('modular.duel_unknown_status') + ' · ' + codes.map((code, index) => `${code} ${stats.unknown_status[index] ?? '—'}`).join(' / '));
+    return { id: field.id, title, codes, notes, rows, unknown, hints };
+  }
+  teammateStats({ id, title, codes, rows, notes }) {
+    return html`<section part=${id.replaceAll('_', '-')}>
+      <table class="duel-stats" part="table" aria-label=${title}>
+        <thead><tr><th scope="col">${title}</th>${codes.map(code => html`<th scope="col">${code}</th>`)}</tr></thead>
+        <tbody>${rows.map(row => html`<tr data-metric=${row.metric}>
+          <th scope="row">${row.heading}</th>${row.display.map(value => html`<td>${value}</td>`)}
+        </tr>`)}</tbody>
+      </table>
+      <p class="module-context">${notes.join(' · ')}</p>
+    </section>`;
+  }
+  duelMetrics({ id, title, codes, rows, notes, unknown, hints }, more = false) {
+    const context = more ? notes : hints;
+    return html`<section part=${more ? 'duel-extra' : id.replaceAll('_', '-')}>
+      <h3 class=${more ? '' : 'sr'}>${title}</h3>
+      ${rows.filter(row => Boolean(row.main) !== more).map(({ metric, values, display, heading, main }) => {
+        const [left, right] = values ?? [];
+        const complete = Number.isFinite(left) && Number.isFinite(right);
+        const lower = ['dnf', 'dns', 'dsq', 'unclassified', 'duel_pit_median', 'duel_pit_fastest', 'duel_pit_slowest', 'duel_pit_five_plus'].includes(metric) || metric.startsWith('avg_');
+        const neutral = !complete || left === right || ['duel_pit_stops', 'duel_pit_avg_stops', 'duel_pit_total', 'duel_pit_first_lap'].includes(metric) || metric === 'unknown_status' || (unknown && ['dnf', 'dns'].includes(metric));
+        const leader = neutral ? 'none' : (lower ? left < right : left > right) ? 'left' : 'right';
+        const bars = !metric.startsWith('avg_') && metric !== 'positions_gained' && !(isPitField(metric) && (lower || neutral));
+        const maximum = complete ? Math.max(left, right) : 0;
+        const side = index => html`<div class="duel-side"><span><span class="sr">${codes[index]} </span>${display[index]}</span>
+          ${bars ? html`<div class="duel-bar" aria-hidden="true"><i style=${`width:${maximum ? values[index] / maximum * 100 : 0}%`}></i></div>` : ''}</div>`;
+        return html`<div class="duel-metric" data-metric=${metric} data-leader=${leader}>
+          ${side(0)}<span>${main ? this.w(main) : heading}</span>${side(1)}
+        </div>`;
+      })}
+      ${context.length ? html`<p class="module-context">${context.join(' · ')}</p>` : ''}
+    </section>`;
+  }
+  duelRounds(pair, names, results) {
+    const reasons = ['unclassified', 'missing_classification', 'ambiguous_position', 'incomplete_lineup', 'ambiguous_driver_identity'];
+    return results.map(result => {
+      const driver = pair.drivers.findIndex(item => item.id === result.winner);
+      const reason = reasons.includes(result.reason) ? `modular.duel_${result.reason}` : 'modular.duel_other_exclusion';
+      const outcome = driver >= 0 ? names[driver] : this.w(reason);
+      const race = `${result.round} · ${result.race_name}`;
+      const positions = names.map((name, index) => `${name} ${result.positions[index] ?? '—'}`).join(' / ');
+      return { ...result, race, driver, positionsLabel: positions, outcome };
+    });
+  }
+  duelStrip(pair, names) {
+    const { detail } = this.model;
+    if (detail?.status !== 'ready') return html`<p class="module-context">${this.w(detail?.status === 'loading' ? 'modular.source_waiting_for_data' : 'modular.duel_rounds_unavailable')}</p>`;
+    const items = this.duelRounds(pair, names, detail.results);
+    const legend = [...pair.drivers.map(driver => driver.code || driver.name), this.w('modular.duel_not_counted')];
+    const marks = ['left', 'right', 'excluded'];
+    return html`<section class="duel-results" part="duel-rounds">
+      <h3>${this.w('modular.duel_round_strip')}</h3>
+      <ol class="duel-strip">${items.map(item => {
+        const description = [item.race, item.positionsLabel, item.outcome].join(' · ');
+        return html`<li data-round=${item.round} class=${marks[item.driver] ?? 'excluded'} title=${description} aria-label=${description}>${item.round}</li>`;
+      })}</ol>
+      <div class="duel-legend muted">${legend.map((name, index) => html`<span><i class=${marks[index]}></i>${name}</span>`)}</div>
+    </section>`;
+  }
+  teammateRoundDetails(pair, names, comparison = false) {
+    const { expanded, detail } = this.model;
+    return html`<div class=${comparison ? 'duel-results' : ''}><button data-focus="duel-rounds" aria-expanded=${String(expanded)} aria-controls="duel-rounds" ?disabled=${!this.model.eligible}
         @click=${() => this.choose('expanded_pair', expanded ? '' : this.model.selection)}>${this.w(expanded ? 'modular.duel_hide_rounds' : 'modular.duel_show_rounds')}</button>
-      <div id="duel-rounds" ?hidden=${!expanded}>${expanded ? detail.status === 'ready' ? this.teammateRoundTable(pair, names, detail.results)
-        : this.empty(this.w(detail.status === 'loading' ? 'modular.source_waiting_for_data' : 'modular.duel_rounds_unavailable')) : ''}</div>` : ''}`;
+      <div id="duel-rounds" ?hidden=${!expanded}>${expanded ? detail.status === 'ready'
+        ? comparison ? html`<ol class="duel-round-list">${this.duelRounds(pair, names, detail.results).map(item => html`<li>
+            <b>${item.race}</b><span class="muted">${item.positionsLabel}</span>${this.w('modular.duel_outcome')} · ${item.outcome}
+          </li>`)}</ol>` : this.teammateRoundTable(pair, names, detail.results)
+        : this.empty(this.w(detail.status === 'loading' ? 'modular.source_waiting_for_data' : 'modular.duel_rounds_unavailable')) : ''}</div></div>`;
   }
   teammateRoundTable(pair, names, results) {
-    const reasons = ['unclassified', 'missing_classification', 'ambiguous_position', 'incomplete_lineup', 'ambiguous_driver_identity'];
     const title = this.w('modular.duel_rounds');
     return html`<div class="table-scroll" tabindex="0" role="region" aria-label=${title}><table part="table">
       <caption class="sr">${title}</caption><thead><tr><th scope="col">${this.w('modular.grand_prix')}</th>
       ${names.map(name => html`<th scope="col">${name}</th>`)}<th scope="col">${this.w('modular.duel_outcome')}</th></tr></thead>
-      <tbody>${repeat(results, result => result.round, result => {
-        const driver = pair.drivers.findIndex(item => item.id === result.winner);
-        const reason = reasons.includes(result.reason) ? `modular.duel_${result.reason}` : 'modular.duel_other_exclusion';
-        return html`<tr><th scope="row">${result.round} · ${result.race_name}</th><td>${result.positions[0] ?? '—'}</td>
-          <td>${result.positions[1] ?? '—'}</td><td>${driver >= 0 ? names[driver] : this.w(reason)}</td></tr>`;
-      })}</tbody></table></div>`;
+      <tbody>${repeat(this.duelRounds(pair, names, results), result => result.round, result => html`<tr>
+        <th scope="row">${result.race}</th><td>${result.positions[0] ?? '—'}</td>
+        <td>${result.positions[1] ?? '—'}</td><td>${result.outcome}</td></tr>`)}</tbody></table></div>`;
   }
   tyreHistory() {
     if (!this.tyreHistoryNode) {
@@ -627,6 +931,13 @@ export class F1ModuleView extends LitElement {
     const picker = (key, title, value, choices) => html`<label class="module-picker"><span>${title}</span><select aria-label=${title} data-focus=${`archive-${key}`} .value=${String(value ?? '')} @change=${event => this.choose(key, key === 'year' ? Number(event.target.value) : event.target.value)}>
       ${choices.map(([id, name]) => html`<option value=${String(id)} .selected=${String(id) === String(value ?? '')}>${name}</option>`)}</select></label>`;
     const currentYear = new Date().getUTCFullYear(), lastYear = Math.max(currentYear, model.year), years = Array.from({ length: lastYear - 1950 + 1 }, (_, i) => [lastYear - i, String(lastYear - i)]);
+    if (model.pitQuery) {
+      const seasons = years.filter(([year]) => year === model.year || year >= 2018 && year <= currentYear);
+      return html`<div class="archive-pits">
+        ${options.show_session_selector && !model.pinnedSeason ? picker('year', this.w('modular.year'), model.year, seasons) : ''}
+        ${this.archivePitStops()}
+      </div>`;
+    }
     const meetingChoices = model.meetings.map(item => [String(item.round), `${item.round} · ${item.name}`]);
     const sessionChoices = model.sessions.map(item => [item.session_key, item.name]);
     const selectedRound = model.meeting ? String(model.meeting.round) : model.requestedRound;
@@ -642,7 +953,7 @@ export class F1ModuleView extends LitElement {
     </div>` : ''}
     ${model.session?.cancelled === true ? html`<p class="provenance">${this.w('modular.archive_session_cancelled')}</p>` : ''}
     ${model.alpha ? this.archiveAlphaDetails() : ''}
-    ${errorMessage ? html`${this.empty(errorMessage)}${!model.disconnected ? html`<button @click=${() => this.choose('retry', true)}>${this.w('modular.retry_archive')}</button>` : ''}`
+    ${errorMessage ? html`${this.empty(errorMessage)}${!model.disconnected ? html`<button ?disabled=${model.frozen} @click=${() => this.choose('retry', true)}>${this.w('modular.retry_archive')}</button>` : ''}`
       : model.loading && (!model.alpha || !model.allRows.length) ? this.empty(this.w('modular.loading_archive'))
       : !model.session ? html`${this.empty(this.w('modular.no_session_matches_this_selection_choose_another_event_or_session'))}
         ${!showPicker && model.sessions.length ? html`<button @click=${async () => {
@@ -660,6 +971,48 @@ export class F1ModuleView extends LitElement {
       : model.invalidRange ? this.empty(this.w('modular.the_first_lap_is_after_the_last_lap_adjust_the_range_in_the_editor'))
       : options.content === 'classification' ? this.results() : this.chart()}`;
   }
+  archivePitStops() {
+    const { year, rows, statistics, loading, disconnected, readonly, frozen } = this.model;
+    const status = statistics?.status;
+    const headers = ['team', 'median', 'fastest'], counts = ['team', 'under_three', 'five_or_more'];
+    // A median of two millisecond values can include half a millisecond.
+    const median = new Intl.NumberFormat(this.language, { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+    const fastest = new Intl.NumberFormat(this.language, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    const percent = new Intl.NumberFormat(this.language, { style: 'percent', maximumFractionDigits: 1 });
+    const seconds = (value, format) => Number.isFinite(value) && value > 0
+      ? this.w('modular.archive_pits_seconds', { value: format.format(value) }) : '—';
+    const share = (value, stops) => Number.isInteger(value) && value >= 0 && value <= stops
+      ? html`${percent.format(value / stops)}<small class="muted">${value}/${stops}</small>` : '—';
+    const table = distribution => html`<table part="table">
+      <caption class="sr">${this.w(distribution ? 'modular.archive_pits_distribution' : 'modular.archive_pits_title')}</caption>
+      ${this.tableHeader(distribution ? counts : headers)}
+      <tbody>${rows.map(row => html`<tr part="table-row">
+        <th part="table-cell" scope="row">${row.team}
+          ${distribution ? '' : html`<small class="muted">${this.w('modular.archive_pits_sample', { stops: row.stops, races: row.races, completed: statistics.completed_races })}</small>`}
+        </th>
+        <td part="table-cell">${distribution ? share(row.under_three, row.stops) : seconds(row.median, median)}</td>
+        <td part="table-cell">${distribution ? share(row.five_or_more, row.stops) : seconds(row.fastest, fastest)}</td>
+      </tr>`)}</tbody>
+    </table>`;
+    const empty = disconnected ? 'modular.home_assistant_is_disconnected_the_archive_will_reload_after_reconnection'
+      : loading ? 'modular.loading_archive' : status === 'unsupported' ? 'modular.archive_pits_unsupported'
+      : status === 'pending' ? 'modular.archive_pits_pending' : 'modular.archive_pits_unavailable';
+    return html`<p class="muted">${this.w('modular.archive_pits_source', { year })}</p>
+      ${statistics?.completed_races > 0 ? html`
+        <p class="muted">${this.w('modular.archive_pits_coverage', { published: statistics.published_races, completed: statistics.completed_races })}</p>
+        ${loading && rows.length ? html`<p role="status">${this.w('modular.loading_archive')}</p>` : ''}
+        ${status === 'partial' ? html`<p role="status">${this.w('modular.archive_pits_partial')}</p>` : ''}
+        ${statistics.pending_races ? html`<p>${this.w('modular.archive_pits_missing', { count: statistics.pending_races })}</p>` : ''}
+        ${statistics.failed_races ? html`<p>${this.w('modular.archive_pits_failed', { count: statistics.failed_races })}</p>` : ''}
+        ${statistics.stale_races ? html`<p role="status">${this.w('modular.archive_pits_stale', { count: statistics.stale_races })}</p>` : ''}
+      ` : ''}
+      ${rows.length ? html`
+        ${table(false)}
+        <details><summary>${this.w('modular.archive_pits_distribution')}</summary>${table(true)}</details>
+      ` : this.empty(this.w(empty))}
+      ${!readonly && !loading && !disconnected && status !== 'unsupported' ? html`
+        <button data-focus="archive-pit-retry" ?disabled=${frozen} @click=${() => this.choose('retry', true)}>${this.w(rows.length ? 'modular.archive_alpha_recheck' : 'modular.retry_archive')}</button>` : ''}`;
+  }
   archiveAlphaDetails() {
     const model = this.model, fetchedAt = Date.parse(model.alphaFetchedAt), retryAt = Date.parse(model.alphaRetryAt);
     const dateOptions = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
@@ -669,7 +1022,7 @@ export class F1ModuleView extends LitElement {
       ${model.resultCoverage?.stale === true ? html`<p class="provenance" role="status">${this.w('modular.archive_alpha_cached')}</p>` : ''}
       ${Number.isFinite(retryAt) && !model.loading && !model.disconnected ? html`
         ${waiting ? html`<p class="provenance" id="archive-retry-after">${this.w('modular.archive_alpha_check_after', { time: dateTime(model.alphaRetryAt, this.settings, dateOptions) })}</p>` : ''}
-        <button data-focus="archive-recheck" aria-describedby=${waiting ? 'archive-retry-after' : ''} ?disabled=${waiting} @click=${() => this.choose('recheck', true)}>${this.w('modular.archive_alpha_recheck')}</button>` : ''}`;
+        <button data-focus="archive-recheck" aria-describedby=${waiting ? 'archive-retry-after' : ''} ?disabled=${waiting || model.frozen} @click=${() => this.choose('recheck', true)}>${this.w('modular.archive_alpha_recheck')}</button>` : ''}`;
   }
   contextLine() {
     const context = this.model.context;

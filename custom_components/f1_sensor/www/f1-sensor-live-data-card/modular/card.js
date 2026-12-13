@@ -1,15 +1,20 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, { normalizeConfig, configWarnings, resolveSelection, layoutStacks }, { MODULES, label, moduleTitle, moduleFocusKinds, isPitField, teammateDuelSources, teamStatisticsSources }, data, { SectorStore, safeImageUrl, cardAccent, eventTimestamp }, { watchEntries, watchCardData, watchRaceControl, watchGroup, watchAnalysis, watchTrackMap, watchMinisectors, HistoryResources, callEntityService }, { sharedStyles, translatePlural, words, dateTime }, { visibilityMet, visibilityMediaQueries, hasTimeVisibility }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./data.js'), load('./semantics.js'), load('./connection.js'), load('./view.js'), load('./visibility.js'),
 ]);
 const { makeDemo } = await load('./demo.js');
 // HA recreates the preview card on config changes; its host keeps editor-only choices.
 // Weak keys release the choice when the native preview is removed. Nothing is saved.
 const previewPreferences = new WeakMap();
+// A copied HA card can contain the same preference and module IDs. Reserve
+// separate slots for identical copies in this view until they disconnect.
+const activeDuelKeys = new Set();
 const { ensureTypography } = await load('./typography.js');
 await load('./viewing-controls.js');
-const season = await load('./season-data.js');
+const [season, { teamStatisticsModel, addTeamPitStats }, { duelPitStats }] = await Promise.all([
+  load('./season-data.js'), load('./team-statistics.js'), load('./pit-comparisons.js'),
+]);
 const sessionData = await load('./session-data.js');
 const teamRadioData = await load('./team-radio-data.js');
 const analysisData = await load('./analysis-data.js');
@@ -124,6 +129,7 @@ export class F1SensorCard extends LitElement {
     this.raceTraceAnchors = new Map(); this.raceTraceMarkerWatermark = null;
     this.eventSelection = null; this.eventFocusWatermark = null; this.eventFocusRevisions = new Map();
     this.history = new HistoryResources(() => { this.revision++; });
+    this.duelPreferences = new Map();
     this.telemetry = new HistoryResources(() => { this.revision++; }); this.telemetryRequests = new Map();
     this.viewingRequest = null; this.raceControlRequest = null; this.replayRequests = new Map(); this.teamRadioRequests = new Map(); this.sectors = new SectorStore(); this.choices = new Map(); this.moduleNodes = new Map(); this.cardDataResources = new Map(); this.minisectorResources = new Map(); this.eventState = { data: [], status: 'loading' }; this.analysisState = { data: null, status: 'loading' }; this.mapState = { data: null, status: 'loading' };
   }
@@ -151,7 +157,7 @@ export class F1SensorCard extends LitElement {
     const language = this.hass?.locale?.language ?? this.hass?.language ?? 'en';
     const key = this.previewOptions?.source === 'sample' ? JSON.stringify([this.previewOptions.scene, language, this.config?.f1_entry_id]) : '';
     if (key !== this.sampleKey) {
-      this.stopSources(); this.choices.clear(); this.retainedRoster = null;
+      this.stopSources(); this.clearDuelPreferences(); this.choices.clear(); this.retainedRoster = null;
       this.focus = { driver: this.config?.context.driver, team: this.config?.context.team };
       this.sampleKey = key;
       this.sample = key ? makeDemo(this.previewOptions.scene, language, this.config?.f1_entry_id) : null;
@@ -182,7 +188,7 @@ export class F1SensorCard extends LitElement {
       ${['columns', 'stacks'].includes(this.config.layout) ? html`<p>${this.w('modular.home_assistant_limits_the_preview_width_check_the_full_column_layout_on_your_dashboard')}</p>` : ''}
     </div>`;
   }
-  setConfig(config) { this.cancelActions(); this.choices?.clear(); this.config = normalizeConfig(config); this.syncVisibilityListeners(); }
+  setConfig(config) { this.cancelActions(); this.clearDuelPreferences(); this.choices.clear(); this.config = normalizeConfig(config); this.syncVisibilityListeners(); }
   static getStubConfig() { return normalizeConfig({ modules: [] }); }
   static async getConfigElement() { await load('./editor.js'); return document.createElement('f1-sensor-card-editor'); }
   async getCardSize() {
@@ -263,6 +269,7 @@ export class F1SensorCard extends LitElement {
     this.cancelActions(); this.replayRequests.clear(); this.viewingRequest = null; this.raceControlRequest = null;
     this.media?.removeEventListener('change', this.themeChanged);
     this.clearVisibilityMedia();
+    this.clearDuelPreferences();
     this.stopSources();
   }
   clearVisibilityMedia() {
@@ -331,7 +338,13 @@ export class F1SensorCard extends LitElement {
     const entry = this.entry;
     // Data needed to establish module/session visibility must be acquired before
     // applying that visibility, otherwise a sensor-free card could never start.
-    const wantedData = new Set(this.config.modules.filter(module => module.enabled).flatMap(module => MODULES[module.type]?.sources ?? []).filter(key => entry?.data_api?.enabled?.includes(key)));
+    const usable = module => module.enabled && this.moduleVisible(module) && this.moduleSessionState(module).available && module.when.includes(this.moduleSessionState(module).phase);
+    const wantedData = new Set(this.config.modules.filter(module => module.enabled).flatMap(module => {
+      if (!['teammate_duels', 'team_statistics'].includes(module.type)) return MODULES[module.type]?.sources ?? [];
+      if (!entry || !usable(module) || data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) !== 'clear') return [];
+      if (module.type === 'teammate_duels') return teammateDuelSources(module);
+      return teamStatisticsSources({ ...module, options: { ...module.options, ...this.choices.get(module.id) } });
+    }).filter(key => entry?.data_api?.enabled?.includes(key)));
     const usesEventFocus = this.config.modules.some(module => module.enabled && module.type === 'timeline' && module.options.event_focus)
       || this.config.context.scope === 'group' && this.config.context.share.includes('event_focus');
     if (usesEventFocus && entry?.data_api?.enabled?.includes('driver_positions')) wantedData.add('driver_positions');
@@ -347,27 +360,17 @@ export class F1SensorCard extends LitElement {
       resource.stop = watchCardData(this.sourceHass, entry.entry_id, key, state => { resource.state = state; this.revision++; });
     }
     if (this.viewingRequest && (this.viewingRequest.entryId !== entry?.entry_id || this.viewingRequest.connection !== this.sourceHass.connection)) this.viewingRequest = null;
-    const usable = module => module.enabled && this.moduleVisible(module) && this.moduleSessionState(module).available && module.when.includes(this.moduleSessionState(module).phase);
-    const historyQueries = [], alphaQueries = [];
+    const historyQueries = [], visibleQueries = [];
     if (entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
       for (const module of this.config.modules.filter(module => usable(module) && module.type === 'archive')) {
         const effective = { ...module, selection: resolveSelection(this.config.context, module, this.groupContext), options: { ...module.options, ...this.choices.get(module.id) } };
         const plan = season.archivePlan(effective, entry.entry_id, query => this.history.read(query));
-        historyQueries.push(...plan.requests.filter(query => !plan.alpha || query !== plan.resultQuery));
-        if (plan.alpha && !this.frozen) alphaQueries.push({ id: module.id, query: plan.resultQuery });
+        const visibleOnly = plan.pitQuery ?? (plan.alpha ? plan.resultQuery : null);
+        historyQueries.push(...plan.requests.filter(query => query !== visibleOnly));
+        if (visibleOnly && !this.frozen) visibleQueries.push({ id: module.id, query: visibleOnly });
       }
     }
-    if (entry && !this.frozen && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear') {
-      for (const module of this.config.modules) {
-        if (module.type !== 'teammate_duels' || !usable(module)) continue;
-        const choice = this.choices.get(module.id);
-        if (!choice?.expanded_pair) continue;
-        const effective = { ...module, options: { ...module.options, ...choice } };
-        const { query } = season.teammateDuelModel(this.sourceHass, entry, effective, { expandedPair: choice.expanded_pair });
-        if (query) historyQueries.push(query);
-      }
-    }
-    this.pendingHistoryQueries = { historyQueries, alphaQueries };
+    this.pendingHistoryQueries = { historyQueries, visibleQueries };
     const replay = data.replayModel(this.sourceHass, entry);
     const telemetryContext = replay.loaded && entry && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear' ? JSON.stringify([entry.entry_id, replay.sessionId]) : '';
     if (telemetryContext !== this.telemetryContext) { this.telemetryRequests.clear(); this.telemetryContext = telemetryContext; }
@@ -424,13 +427,24 @@ export class F1SensorCard extends LitElement {
   }
   updated(changed) {
     if (this.pendingHistoryQueries) {
-      const { historyQueries, alphaQueries } = this.pendingHistoryQueries;
+      const { historyQueries, visibleQueries } = this.pendingHistoryQueries;
       this.pendingHistoryQueries = null;
       // The active tab is determined during render. Hidden tabs can load their
-      // classic catalog, but must wait to request an Alpha classification.
-      for (const { id, query } of alphaQueries) {
+      // classic catalog, but not Alpha classifications or season pit stops.
+      for (const { id, query } of visibleQueries) {
         const node = this.moduleNodes.get(id);
         if (node?.isConnected && !node.hidden) historyQueries.push(query);
+      }
+      // Use the rendered pair so hidden tabs, stale snapshots and the prior
+      // selection cannot trigger a round request.
+      if (!this.frozen && this.entry && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
+        for (const module of this.config.modules) {
+          if (!module.enabled || !['teammate_duels', 'team_statistics'].includes(module.type)) continue;
+          const node = this.moduleNodes.get(module.id);
+          if (!node?.isConnected || node.hidden || node.model?.blocked) continue;
+          if (node.model?.query) historyQueries.push(node.model.query);
+          if (node.model?.pitQuery) historyQueries.push(node.model.pitQuery);
+        }
       }
       this.history.sync(this.sourceHass, historyQueries);
     }
@@ -728,14 +742,91 @@ export class F1SensorCard extends LitElement {
     return JSON.stringify([entry?.entry_id, data.sessionContext(this.sourceHass, entry).key, this.savedSources.viewGeneration,
       entry?.card_data?.session_context?.data?.generation ?? null, entry?.card_data?.current_tyres?.data?.generation ?? null]);
   }
+  clearDuelPreferences() {
+    for (const [id, preference] of this.duelPreferences) {
+      activeDuelKeys.delete(preference.key);
+      this.choices.delete(id);
+    }
+    this.duelPreferences.clear();
+  }
+  duelChoice(module, entry, year) {
+    if (!this.isConnected) return {};
+    const user = this.hass?.user?.id;
+    const preview = Boolean(this.preview || this.modelPreview);
+    const scope = JSON.stringify([user, entry.entry_id, year, ...this.locationParts(), module.options.preference_id || '', module.id, preview]);
+    let preference = this.duelPreferences.get(module.id);
+    if (preference?.scope !== scope) {
+      activeDuelKeys.delete(preference?.key);
+      this.choices.delete(module.id);
+      preference = { scope };
+      if (!preview && user && entry.entry_id && module.options.start_pair === 'last' && module.options.show_selector !== false) {
+        const prefix = 'f1_sensor:teammate_duels:' + scope + ':';
+        let slot = 0;
+        while (activeDuelKeys.has(prefix + slot)) slot++;
+        preference.key = prefix + slot;
+        activeDuelKeys.add(preference.key);
+        try { preference.lastPair = window.localStorage.getItem(preference.key); }
+        catch { /* Storage may be disabled. Keep this card's in-memory choice. */ }
+      }
+      this.duelPreferences.set(module.id, preference);
+    }
+    return { lastPair: preference.lastPair, ...this.choices.get(module.id) };
+  }
+  duelModel(hass, entry, module, retained = false) {
+    return season.teammateDuelModel(hass, entry, module, {
+      preview: Boolean(this.modelPreview), retained, choiceForSeason: year => this.duelChoice(module, entry, year),
+    });
+  }
+  addPitComparison(module, model, entry, retained) {
+    if (!module.fields.some(isPitField) || !entry || retained || !module.enabled) return;
+    const duel = module.type === 'teammate_duels';
+    const pair = model.sections?.teammate_duels?.pair;
+    const year = model.context?.season;
+    if (!year || (duel ? !pair : !model.rounds.length || !model.rows.length)) return;
+    // Share across periods and pair selections, but invalidate a dashboard
+    // left open when a new GP result is published.
+    const roundCount = duel ? model.sections.teammate_duels.source.attributes.round_count : model.allRounds.length;
+    const query = { type: 'f1_sensor/history/pit_stops', entry_id: entry.entry_id, year, comparison: true, round_count: roundCount };
+    const state = this.modelPreview ? this.modelPreview.history?.(query) : this.history.read(query);
+    model.pitQuery = query;
+    const payload = state?.data?.payload;
+    const loading = ['loading', 'refreshing'].includes(state?.status);
+    const disconnected = state?.status === 'disconnected';
+    const valid = !disconnected && !state?.data?.failed && state?.status !== 'error'
+      && payload?.provider === 'dhl' && payload.year === year && Array.isArray(payload.rounds);
+    const status = valid && ['ready', 'partial', 'stale', 'pending', 'unsupported'].includes(payload.status)
+      ? payload.status : 'unavailable';
+    const usable = ['ready', 'partial', 'stale'].includes(status);
+    model.pits = { status, loading, disconnected, readonly: Boolean(this.preview || this.modelPreview),
+      attribution: valid ? payload.attribution : null };
+    if (valid) {
+      const covered = duel ? null : new Set(model.rounds.map(item => item.round));
+      const relevant = payload.rounds.filter(race => duel
+        ? pair.drivers.every(car => Object.hasOwn(race?.teams?.[pair.constructor_id] ?? {}, car.id))
+        : covered.has(race?.round));
+      for (const race of relevant) {
+        if (['stale', 'unmatched', 'failed', 'pending'].includes(race.state)) model.pits[race.state] = (model.pits[race.state] ?? 0) + 1;
+      }
+      if (usable) {
+        const expected = duel ? pair.counted + pair.excluded : covered.size;
+        if (payload.rounds.length !== roundCount || relevant.length !== expected) model.pits.status = 'unavailable';
+        else if (duel) model.pits.duel = duelPitStats(payload.rounds, pair.constructor_id, pair.drivers.map(car => car.id));
+        else addTeamPitStats(model, payload.rounds);
+      }
+    }
+    if (module.options.show_explanation !== false) {
+      model.explanation = [model.explanation, this.w(duel ? 'modular.pit_duel_help' : 'modular.pit_team_help'),
+        module.fields.includes('team_pit_spread') && this.w('modular.pit_spread_help'),
+        module.fields.includes('team_pit_gap') && this.w('modular.pit_gap_help')].filter(Boolean).join(' ');
+    }
+  }
   guardFrozenTeammateDuels(models) {
     for (const module of this.config.modules) {
       if (module.type !== 'teammate_duels') continue;
       const previous = models.get(module.id);
       if (!previous?.pair) continue;
-      const effective = { ...module, options: { ...module.options, ...this.choices.get(module.id) } };
-      const current = season.teammateDuelModel(this.sourceHass, this.entry, effective, { preview: Boolean(this.modelPreview) });
-      if (!current.eligible || previous.selection !== current.selection || previous.pair.revision !== current.pair.revision) {
+      const current = this.duelModel(this.sourceHass, this.entry, module);
+      if (!current.snapshot || previous.snapshot !== current.snapshot) {
         models.set(module.id, { title: previous.title, blocked: this.w('modular.duel_snapshot_changed') });
       }
     }
@@ -809,11 +900,29 @@ export class F1SensorCard extends LitElement {
       const viewHass = saved.hass, viewEntry = saved.entry ?? entry, moduleSession = data.sessionContext(viewHass, viewEntry);
       const rainRisk = currentRainRisk ? data.sessionRainRisk(viewHass, viewEntry, this.config.context.spoilers) : null;
       if (module.fields.length && module.fields.every(id => id === 'session_rain_risk') && !rainRisk) { model.hidden = true; models.set(module.id, model); continue; }
+      if (module.type === 'team_statistics') {
+        Object.assign(model, teamStatisticsModel(viewHass, viewEntry, effective));
+        if (effective.options.show_explanation !== false) {
+          model.explanation = [
+            module.fields.some(id => id.endsWith('_dnf')) && this.w('modular.team_status_explanation'),
+            teamStatisticsSources(effective).includes('team_qualifying') && this.w('modular.team_qualifying_explanation'),
+          ].filter(Boolean).join(' ');
+        }
+      }
       if (module.type === 'teammate_duels') {
-        Object.assign(model, season.teammateDuelModel(viewHass, viewEntry, effective, { preview: Boolean(this.modelPreview), retained: saved.retained, expandedPair: this.choices.get(module.id)?.expanded_pair }));
+        Object.assign(model, this.duelModel(viewHass, viewEntry, module, saved.retained));
         const state = model.query && (this.modelPreview ? this.modelPreview.history?.(model.query) : this.history.read(model.query));
         model.detail = season.teammateDuelRounds(model.query, state);
-        if (effective.options.show_explanation !== false) model.explanation = this.w('modular.duel_explanation');
+        if (effective.options.show_explanation !== false && model.source) {
+          model.explanation = Object.keys(model.sections).every(key => key === 'teammate_duels')
+            ? this.w('modular.duel_explanation')
+            : [this.w('modular.duel_sections_explanation'),
+              module.fields.includes('duel_qualifying') && this.w('modular.duel_qualifying_explanation'),
+              module.fields.includes('duel_dnf') && this.w('modular.duel_dnf_explanation')].filter(Boolean).join(' ');
+        }
+      }
+      if (['team_statistics', 'teammate_duels'].includes(module.type)) {
+        this.addPitComparison(effective, model, viewEntry, saved.retained);
       }
       if (module.type === 'results') {
         Object.assign(model, season.resultsModel(viewHass, viewEntry, effective, focus));
@@ -837,6 +946,7 @@ export class F1SensorCard extends LitElement {
       }
       if (module.type === 'archive') {
         Object.assign(model, season.archiveModel(effective, entry?.entry_id, query => this.modelPreview ? this.modelPreview.history?.(query) ?? { status: 'ready', data: { payload: null } } : this.history.read(query), this.modelPreview?.now ?? Date.now()));
+        model.readonly = Boolean(this.preview || this.modelPreview || this.frozen);
         const archiveLabel = this.w('modular.historical_data');
         model.badge = effective.options.show_session_type_badge !== false && model.session?.name ? `${archiveLabel} · ${model.session.name}` : archiveLabel;
         model.notice = effective.options.show_explanation === false ? null : effective.options.content === 'lap_position'
@@ -1151,22 +1261,42 @@ export class F1SensorCard extends LitElement {
           event.stopPropagation();
           if (!this.config.modules.some(item => item.id === event.detail.module)) return;
           const saved = this.config.modules.find(item => item.id === event.detail.module);
+          if (event.detail.key === 'pit_retry') {
+            if (node.model?.pitQuery && !node.hidden && !this.frozen && !this.preview && !this.modelPreview
+              && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
+              this.history.retry([node.model.pitQuery]);
+            }
+            return;
+          }
           if (saved.type === 'archive' && ['retry', 'recheck'].includes(event.detail.key)) {
             const archive = node.model;
             if (archive?.requests && !this.modelPreview && !this.preview && data.spoilerState(this.sourceHass, this.entry, this.config.context.spoilers) === 'clear') {
-              if (event.detail.key === 'retry') this.history.retry(archive.requests);
+              if (event.detail.key === 'retry' && !this.frozen) this.history.retry(archive.requests);
               else if (!this.frozen && archive.alpha && archive.resultQuery && !archive.alphaIdentityConflict) this.history.retry([archive.resultQuery], { recheck: true });
             }
             return;
           }
           const reset = saved.type !== 'archive' ? {} : event.detail.key === 'year' ? { round: '', session_key: '', selected: [] } : event.detail.key === 'round' ? { session_key: '', selected: [] } : event.detail.key === 'session_key' ? { selected: [] } : {};
-          if (saved.type === 'teammate_duels' && event.detail.key === 'pair') reset.expanded_pair = '';
-          this.choices.set(event.detail.module, { ...this.choices.get(event.detail.module), ...reset, [event.detail.key]: event.detail.value });
+          if (saved.type === 'teammate_duels' && event.detail.key === 'pair') {
+            if (saved.options.show_selector === false || !node.model?.pairs?.some(pair => pair.id === event.detail.value)) return;
+            reset.expanded_pair = '';
+            const key = this.duelPreferences.get(saved.id)?.key;
+            if (key && !this.preview && !this.modelPreview) {
+              try { window.localStorage.setItem(key, event.detail.value); }
+              catch { /* Continue with the in-memory choice when storage is unavailable. */ }
+            }
+          }
+          const patch = saved.type === 'team_statistics' && event.detail.key === 'team_options'
+            ? event.detail.value : { [event.detail.key]: event.detail.value };
+          this.choices.set(event.detail.module, { ...this.choices.get(event.detail.module), ...reset, ...patch });
           this.frozen = false; this.revision++;
         });
         this.moduleNodes.set(module.id, node);
       }
-      node.module = models.get(module.id)?.fields ? { ...module, fields: models.get(module.id).fields } : module; node.model = ['replay', 'telemetry', 'race_control', 'team_radio'].includes(module.type) ? { ...models.get(module.id), readonly: Boolean(this.preview || this.modelPreview || this.frozen), frozen: this.frozen, ...(module.type === 'race_control' ? { request: this.raceControlRequest } : {}), ...(module.type === 'team_radio' ? { request: this.teamRadioRequests.get(module.id) ?? null } : {}) } : models.get(module.id); node.settings = settings;
+      node.module = module.type === 'team_statistics' ? { ...module, options: { ...module.options, ...this.choices.get(module.id) } }
+        : models.get(module.id)?.fields ? { ...module, fields: models.get(module.id).fields } : module;
+      node.model = ['replay', 'telemetry', 'race_control', 'team_radio'].includes(module.type) ? { ...models.get(module.id), readonly: Boolean(this.preview || this.modelPreview || this.frozen), frozen: this.frozen, ...(module.type === 'race_control' ? { request: this.raceControlRequest } : {}), ...(module.type === 'team_radio' ? { request: this.teamRadioRequests.get(module.id) ?? null } : {}) } : models.get(module.id); node.settings = settings;
+      if ((module.type === 'archive' || node.model?.pits) && this.frozen) node.model = { ...node.model, frozen: true };
       if (module.type === 'radar' && this.frozen) node.model = { ...node.model, blocked: this.w('modular.radar_frozen') };
       node.hidden = this.config.layout === 'tabs' && active !== module.id;
       node.id = `module-${module.id}`;

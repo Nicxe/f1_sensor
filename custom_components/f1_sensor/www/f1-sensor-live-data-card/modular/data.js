@@ -1,7 +1,7 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const { seconds, number, positiveInteger, lapChange, positionChange, safeImageUrl, readSectors, publishedDate, publishedStart, eventTimestamp, circuitDay, dateHasPassed } = await import(`./semantics.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 
-const { sessionKind, timingFields, moduleFields, fieldDefinition } = await import(`./catalog.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
+const { sessionKind, timingFields, moduleFields, fieldDefinition, teammateDuelSources, teamStatisticsSources } = await import(`./catalog.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 const { segmentStrip } = await import(`./minisector-data.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
 
 export const array = value => Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
@@ -439,10 +439,7 @@ function driverTimingBadges(driver, id, code, selected, session, enabled) {
   ];
   const seen = new Set();
   for (const item of events) {
-    // This value comes from the feed's Utc field. Its explicit provenance lets
-    // us supply a missing Z, while generic timestamps never receive that trust.
-    const rawTime = eventTimestamp({ occurred_at: item.utc, focus_observation: { event_time_basis: 'utc_field' } });
-    const eventTime = rawTime ? new Date(rawTime).toISOString() : null;
+    const eventTime = utcStamp(item.utc);
     const lap = number(item.lap), badge = { type: item.type, seconds: item.seconds, penalty: nonempty(item.penalty),
       reason: nonempty(item.reason), location: nonempty(item.location), event_time: eventTime,
       lap: Number.isInteger(lap) && lap >= 0 ? lap : null, after_race: item.after_race === true,
@@ -537,6 +534,11 @@ export function timingRows(hass, entry, context, sectors, module, focus = {}, mi
     }], [`q${n}_position`, qualifying ? positiveInteger(driver[`q${n}_position`]) : null],
     [`q${n}_gap`, qualifying && qualifyingBest[n] !== null && seconds(driver[`q${n}_time`]) !== null
       ? Math.round((seconds(driver[`q${n}_time`]) - qualifyingBest[n]) * 1000) / 1000 : null]]));
+    // The timing feed can update a valid lap before its best sectors. Compare at the displayed precision.
+    const referenceTime = qualifying ? qualifyingTimes[`q${part}_time`]?.time ?? null : officialBest;
+    const sectorSum = comparable ? bestSectors.reduce((sum, item) => sum + item.time, 0) : null;
+    const theoreticalLap = sectorSum !== null && referenceTime !== null && Math.round(sectorSum * 1000) > Math.round(referenceTime * 1000)
+      ? null : sectorSum;
     return {
       id, driver: person.tla ?? driver.tla ?? id, name: person.full_name ?? person.name ?? driver.full_name ?? driver.name ?? driver.tla ?? id,
       team: person.team ?? driver.team ?? tyre.team ?? null, team_color: person.team_color ?? driver.team_color ?? tyre.team_color ?? null,
@@ -554,7 +556,7 @@ export function timingRows(hass, entry, context, sectors, module, focus = {}, mi
       sector_2_with_minisectors: { time: selectedSectors[1], segments: strips[1] },
       sector_3_with_minisectors: { time: selectedSectors[2], segments: strips[2] },
       best_sector_1: bestSectors[0], best_sector_2: bestSectors[1], best_sector_3: bestSectors[2],
-      theoretical_lap: comparable ? bestSectors.reduce((sum, item) => sum + item.time, 0) : null, ...qualifyingTimes,
+      theoretical_lap: theoreticalLap, ...qualifyingTimes,
       laps: number(driver.completed_laps), history: historyDepth ? laps.slice(-historyDepth).reverse() : [],
       tyre: nonempty(tyre.compound_short ?? tyre.compound), tyre_age: number(tyre.stint_laps),
       status: driver.retired === true ? 'retired' : driver.in_pit === true ? 'in_pit' : driver.pit_out === true ? 'pit_out' : driver.stopped === true ? 'stopped' : nonempty(driver.status),
@@ -803,13 +805,18 @@ export function weatherValues(hass, entry, module = { type: 'weather', options: 
   };
 }
 
+// Only feed fields explicitly defined as UTC can safely omit the zone.
+export function utcStamp(value) {
+  const time = eventTimestamp({ occurred_at: value, focus_observation: { event_time_basis: 'utc_field' } });
+  return time ? new Date(time).toISOString() : null;
+}
+
 export function normalizeEvent(item) {
   if (!item || typeof item !== 'object') return null;
   const message = nonempty(item.message ?? item.Message ?? item.Text);
   if (!message) return null;
   const rawUtc = item.utc ?? item.Utc ?? null;
-  const parsedUtc = rawUtc ? Date.parse(rawUtc) : NaN;
-  const utc = Number.isFinite(parsedUtc) ? new Date(parsedUtc).toISOString() : rawUtc;
+  const utc = utcStamp(rawUtc) ?? rawUtc;
   const category = item.category ?? item.Category ?? 'Other', flag = item.flag ?? item.Flag ?? null;
   // The sensor and log can use different IDs for the same event. Source identity
   // avoids double rendering when a snapshot overlaps a subscribed event.
@@ -944,6 +951,7 @@ function calibrationModel(hass, entry, { online, replay, protection, localSpoile
 // combines a saved primary source with newly received dependency values.
 export function retainedSourceKey(module) {
   const options = module.options;
+  if (module.type === 'teammate_duels') return teammateDuelSources(module)[0] ?? null;
   if (module.type === 'lap_chart' && options.metric === 'cumulative_lap_delta') return null;
   return ({
     timing: 'driver_positions', lap_chart: 'driver_positions',
@@ -953,8 +961,8 @@ export function retainedSourceKey(module) {
     weather: options.content === 'track_conditions' ? 'track_weather' : 'weather',
     calendar: options.range === 'season' ? 'current_season' : 'next_race',
     documents: 'fia_documents',
-    teammate_duels: 'teammate_duels',
     results: ({ latest_race: 'last_race_results', race_results: 'season_results', sprint_results: 'sprint_results', starting_grid: 'starting_grid' })[options.content],
+    team_statistics: 'team_gp_stats',
     standings: options.competitors === 'teams' ? 'constructor_standings' : 'driver_standings',
     progression: options.competitors === 'teams' ? 'constructor_points_progression' : 'driver_points_progression',
   })[module.type] ?? null;
@@ -1023,11 +1031,16 @@ export class RetainedSources {
     return this.rainRiskBarrier !== null && this.rainRiskBarrier === rainRiskFingerprint(hass, entry);
   }
   select(hass, entry, module, definition, preview = false) {
-    const primary = retainedSourceKey(module), selected = primary && source(hass, entry, primary);
+    // Keep an available secondary section visible if the first one fails.
+    // A retained comparison always comes from one entire saved snapshot.
+    const duelKeys = module.type === 'teammate_duels' ? teammateDuelSources(module) : null;
+    const primary = duelKeys?.find(key => source(hass, entry, key).status === 'available') ?? retainedSourceKey(module);
+    const selected = primary && source(hass, entry, primary);
     const sessionBound = ['timing', 'lap_chart', 'tyres', 'pit_stops', 'incidents'].includes(module.type)
       || primary === 'track_weather' || primary === 'starting_grid'
       || module.type === 'standings' && module.fields.some(id => id.startsWith('predicted_'));
-    const signature = JSON.stringify([module.type, primary, module.options.content, module.options.competitors, module.options.range]);
+    const sourceKeys = module.type === 'team_statistics' ? teamStatisticsSources(module) : duelKeys ?? primary;
+    const signature = JSON.stringify([module.type, sourceKeys, module.options.content, module.options.competitors, module.options.range]);
     let saved = this.snapshots.get(module.id);
     if (saved?.signature !== signature) { this.snapshots.delete(module.id); saved = null; }
     const sensitive = definition?.spoiler || ['timing', 'lap_chart', 'tyres', 'pit_stops', 'incidents'].includes(module.type) || primary === 'track_weather';

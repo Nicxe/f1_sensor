@@ -50,8 +50,11 @@ from .team_radio_common import team_radio_clip_id
 from .team_radio_media import team_radio_media_url
 from .tyre_history import tyre_strategy_history
 
+# Count the reported infraction, even at pit entry. A subsequent NEXT LAP
+# notice describes another time lost for that same infraction.
 _TRACK_LIMITS_DELETED = re.compile(
-    "CAR (\\d+) \\(([A-Z]{2,3})\\) (?:TIME [0-9:.]+|LAP) DELETED - TRACK LIMITS AT TURN (\\d+) LAP (\\d+)",
+    r"CAR (\d+) \(([A-Z]{2,3})\) (?:TIME [0-9:.]+|LAP) DELETED - "
+    r"TRACK LIMITS AT (?:TURN (\d+)|PIT ENTRY) LAP (\d+)",
     re.IGNORECASE,
 )
 
@@ -89,7 +92,8 @@ _PENALTY_ISSUED = re.compile(
 _PENALTY_SERVED = re.compile("FIA STEWARDS:\\s*PENALTY SERVED", re.IGNORECASE)
 
 _WILL_BE_INVESTIGATED_AFTER = re.compile(
-    "WILL BE INVESTIGATED AFTER THE (?:RACE|SESSION)", re.IGNORECASE
+    r"WILL BE INVESTIGATED AFTER THE (?:RACE|SESSION|SPRINT)\b(?:\s*-\s*(.+))?",
+    re.IGNORECASE,
 )
 
 _LOCATION_PATTERN = re.compile(
@@ -210,7 +214,7 @@ class LiveProjectionModel(StreamStateMixin, ProjectionModel):
             if name == "_processed_ids":
                 value = set(value or [])
             elif name == "_session_time":
-                value = dt_util.parse_datetime(value) if value else None
+                value = _to_utc(value, None) if isinstance(value, str) else None
             setattr(self, name, value)
 
     context_bindings = {}
@@ -1223,6 +1227,7 @@ class TrackLimitsModel(LiveProjectionModel):
             "total_warnings": 0,
             "total_penalties": 0,
             "last_update": None,
+            "session_key": None,
         }
 
     def _handle_live_state(self, is_live: bool, reason: str | None) -> None:
@@ -1243,7 +1248,9 @@ class TrackLimitsModel(LiveProjectionModel):
         Returns True if a new violation was detected.
         """
         message_text = msg.get("Message") or ""
-        if "TRACK LIMITS" not in message_text.upper():
+        if "TRACK LIMITS" not in message_text.upper() or _PENALTY_SERVED.search(
+            message_text
+        ):
             return False
         msg_id = self._build_message_id(msg)
         if msg_id in self._processed_ids:
@@ -1254,25 +1261,18 @@ class TrackLimitsModel(LiveProjectionModel):
         match = _TRACK_LIMITS_DELETED.search(message_text)
         if match:
             racing_number, tla, turn, violation_lap = match.groups()
-            lap_value = lap
-            try:
-                if violation_lap:
-                    lap_value = int(violation_lap)
-            except (TypeError, ValueError):
-                lap_value = lap
-            self._add_violation(
+            return self._add_violation(
                 tla=tla.upper(),
                 racing_number=racing_number,
                 violation_type="time_deleted",
                 utc=utc,
-                lap=lap_value,
-                turn=int(turn),
+                lap=int(violation_lap),
+                turn=int(turn) if turn else None,
             )
-            return True
         match = _TRACK_LIMITS_WARNING.search(message_text)
         if match:
             racing_number, tla = match.groups()
-            self._add_violation(
+            return self._add_violation(
                 tla=tla.upper(),
                 racing_number=racing_number,
                 violation_type="warning",
@@ -1280,11 +1280,10 @@ class TrackLimitsModel(LiveProjectionModel):
                 lap=lap,
                 turn=None,
             )
-            return True
         match = _TRACK_LIMITS_PENALTY.search(message_text)
         if match:
             penalty_text, racing_number, tla = match.groups()
-            self._add_violation(
+            return self._add_violation(
                 tla=tla.upper(),
                 racing_number=racing_number,
                 violation_type="penalty",
@@ -1293,7 +1292,6 @@ class TrackLimitsModel(LiveProjectionModel):
                 turn=None,
                 penalty=penalty_text.upper(),
             )
-            return True
         return False
 
     def _add_violation(
@@ -1306,26 +1304,36 @@ class TrackLimitsModel(LiveProjectionModel):
         lap: int | None,
         turn: int | None,
         penalty: str | None = None,
-    ) -> None:
-        """Add a violation to the driver's record."""
-        if tla not in self._by_driver:
-            self._by_driver[tla] = {
+    ) -> bool:
+        """Return whether a notice adds a new violation to the driver's record."""
+        driver_data = self._by_driver.get(tla)
+        if driver_data is None:
+            driver_data = {
                 "racing_number": racing_number,
                 "deletions": 0,
                 "warning": False,
                 "penalty": None,
                 "violations": [],
             }
-        driver_data = self._by_driver[tla]
         violation = {"utc": utc, "lap": lap, "turn": turn, "type": violation_type}
+        if violation_type == "penalty":
+            violation["penalty"] = penalty
+        # A restored HA state has the public rows, but no raw message IDs.
+        # Distinguish two locations on the same lap and the different sanctions.
+        violations = driver_data.get("violations", [])
+        if utc and violation in violations:
+            return False
+        # Older HA states share unmodified driver rows. Replace the changed
+        # row and its history together so those states remain snapshots.
+        driver_data = {**driver_data, "violations": [*violations, violation]}
         if violation_type == "time_deleted":
-            driver_data["deletions"] += 1
+            driver_data["deletions"] = driver_data.get("deletions", 0) + 1
         elif violation_type == "warning":
             driver_data["warning"] = True
         elif violation_type == "penalty":
             driver_data["penalty"] = penalty
-            violation["penalty"] = penalty
-        driver_data["violations"].append(violation)
+        self._by_driver[tla] = driver_data
+        return True
 
     def _process_all_messages(self) -> None:
         """Process all messages from the coordinator."""
@@ -1351,6 +1359,7 @@ class TrackLimitsModel(LiveProjectionModel):
             "total_warnings": total_warnings,
             "total_penalties": total_penalties,
             "last_update": dt_util.utcnow().isoformat(timespec="seconds"),
+            "session_key": getattr(self.coordinator, "session_key", None),
         }
 
     def refresh_data(self) -> None:
@@ -1385,7 +1394,96 @@ class TrackLimitsModel(LiveProjectionModel):
             "total_warnings": 0,
             "total_penalties": 0,
             "last_update": None,
+            "session_key": None,
         }
+
+
+_INCIDENT_TIME = re.compile(r"\(\d{2}:\d{2}:\d{2}\)")
+
+
+def incident_key(case: dict) -> str:
+    """Distinguish repeated reports on different laps, also after HA restore."""
+    drivers = tuple(sorted(case.get("drivers") or []))
+    return f"{drivers}|{case.get('location')}|{case.get('reason')}|{case.get('lap')}"
+
+
+def _take_incident(
+    collections,
+    drivers,
+    location,
+    reason,
+    *,
+    update=False,
+    penalty=False,
+    warning=False,
+):
+    """Match one case using the incident time printed by the stewards.
+
+    The UTC of the decision is its publication time. A sanction may name only
+    one participant and an explicit update may correct the participant list.
+    """
+    candidates = []
+    stamp = _INCIDENT_TIME.search(reason or "")
+    description = _INCIDENT_TIME.sub("", reason or "").strip()
+    participants = set(drivers)
+    for cases in collections:
+        for key, case in cases.items():
+            involved = set(case.get("drivers") or [])
+            turn = case.get("location")
+            if turn and location and turn != location:
+                continue
+            original = case.get("reason") or ""
+            when = _INCIDENT_TIME.search(original)
+            if stamp and when and stamp[0] != when[0] and not update:
+                continue
+            matches = (
+                bool(stamp and when and stamp[0] == when[0]),
+                bool(
+                    description
+                    and description == _INCIDENT_TIME.sub("", original).strip()
+                ),
+                bool(location and location == turn),
+            )
+            if warning:
+                if not (participants <= involved and matches[0] and matches[1]):
+                    continue
+            elif involved != participants and not (
+                (penalty and participants < involved)
+                or (update and (participants < involved or involved < participants))
+                # A replacement driver needs a unique, fully identified event.
+                or (update and all(matches))
+            ):
+                continue
+            if penalty and description and original and not any(matches):
+                # An unrelated sanction alone cannot resolve an open case.
+                continue
+            candidates.append(
+                ((*matches, update and involved == participants), cases, key)
+            )
+    if not candidates:
+        return None
+    best = max(rank for rank, _, _ in candidates)
+    choices = [(cases, key) for rank, cases, key in candidates if rank == best]
+    # Indistinguishable repeated reports are handled in publication order.
+    # A generic penalty must never clear multiple or unrelated cases.
+    if len(choices) > 1 and (
+        penalty
+        or warning
+        or len(
+            {
+                (
+                    tuple(cases[key].get("drivers") or []),
+                    cases[key].get("location"),
+                    cases[key].get("reason"),
+                )
+                for cases, key in choices
+            }
+        )
+        > 1
+    ):
+        return None
+    cases, key = choices[0]
+    return cases.pop(key)
 
 
 class InvestigationsModel(LiveProjectionModel):
@@ -1413,42 +1511,6 @@ class InvestigationsModel(LiveProjectionModel):
             "last_update": None,
             "session_key": None,
         }
-
-    def _make_incident_key(
-        self, drivers: list[str], location: str | None, reason: str | None
-    ) -> str:
-        """Create a unique key for matching incidents.
-
-        Uses sorted drivers so BEA/LAW matches LAW/BEA.
-        """
-        sorted_drivers = tuple(sorted(drivers))
-        return f"{sorted_drivers}|{location or ''}|{reason or ''}"
-
-    def _find_incident_by_drivers(
-        self, driver_tlas: list[str], collection: dict[str, dict]
-    ) -> str | None:
-        """Find an incident key in a collection by matching drivers exactly (any order).
-
-        Returns the key if found, None otherwise.
-        """
-        sorted_input = set(driver_tlas)
-        for key, incident in collection.items():
-            if set(incident.get("drivers", [])) == sorted_input:
-                return key
-        return None
-
-    def _find_incident_containing_driver(
-        self, driver_tla: str, collection: dict[str, dict]
-    ) -> str | None:
-        """Find an incident where the driver is involved (partial match).
-
-        Used for penalty matching where only one driver is mentioned.
-        Returns the key if found, None otherwise.
-        """
-        for key, incident in collection.items():
-            if driver_tla in incident.get("drivers", []):
-                return key
-        return None
 
     def _current_session_key(self) -> str | None:
         """Return the current live-timing session identity when available."""
@@ -1513,15 +1575,14 @@ class InvestigationsModel(LiveProjectionModel):
         expired_keys = []
         for key, item in self._nfi.items():
             nfi_utc = item.get("nfi_utc")
-            if nfi_utc:
-                with suppress((ValueError, TypeError)):
-                    nfi_time = dt_util.parse_datetime(nfi_utc)
-                    if (
-                        nfi_time
-                        and (self._session_time - nfi_time).total_seconds()
-                        > self.NFI_EXPIRY_SECONDS
-                    ):
-                        expired_keys.append(key)
+            if isinstance(nfi_utc, str):
+                nfi_time = _to_utc(nfi_utc, None)
+                if (
+                    nfi_time
+                    and (self._session_time - nfi_time).total_seconds()
+                    > self.NFI_EXPIRY_SECONDS
+                ):
+                    expired_keys.append(key)
         for key in expired_keys:
             del self._nfi[key]
         return len(expired_keys) > 0
@@ -1531,6 +1592,14 @@ class InvestigationsModel(LiveProjectionModel):
 
         Returns True if state changed.
         """
+        # Flags and other Race Control updates also advance the replay clock.
+        utc = msg.get("Utc") or msg.get("utc")
+        if isinstance(utc, str):
+            msg_time = _to_utc(utc, None)
+            if msg_time and (
+                self._session_time is None or msg_time > self._session_time
+            ):
+                self._session_time = msg_time
         message_text = msg.get("Message") or ""
         message_upper = message_text.upper()
         if not any(
@@ -1541,37 +1610,36 @@ class InvestigationsModel(LiveProjectionModel):
                 "INVESTIGATED",
                 "PENALTY",
                 "REPRIMAND",
+                "WARNING FOR CAR",
                 "NO FURTHER",
             ]
         ):
             return False
-        if "TRACK LIMITS" in message_upper:
-            if (
-                "PENALTY" not in message_upper
-                and "INVESTIGATION" not in message_upper
-                and ("NOTED" not in message_upper)
-            ):
-                return False
-            if "DELETED" in message_upper:
-                return False
+        if "TRACK LIMITS" in message_upper and "DELETED" in message_upper:
+            return False
         msg_id = self._build_message_id(msg)
         if msg_id in self._processed_ids:
             return False
         self._processed_ids.add(msg_id)
-        utc = msg.get("Utc") or msg.get("utc")
         lap = msg.get("Lap")
-        if utc:
-            with suppress((ValueError, TypeError)):
-                msg_time = dt_util.parse_datetime(utc)
-                if msg_time and (
-                    self._session_time is None or msg_time > self._session_time
-                ):
-                    self._session_time = msg_time
         drivers = self._extract_drivers(message_text)
         location = self._extract_location(message_text)
         reason = self._extract_reason(message_text)
         driver_tlas = [d[1] for d in drivers]
         racing_numbers = [d[0] for d in drivers]
+        if message_upper.startswith("FIA STEWARDS: WARNING FOR CAR ") and drivers:
+            # A warning concludes the matching investigation without creating
+            # a penalty to serve or a no-further-action decision.
+            return (
+                _take_incident(
+                    (self._noted, self._under_investigation),
+                    driver_tlas,
+                    location,
+                    message_upper.partition(" - ")[2],
+                    warning=True,
+                )
+                is not None
+            )
         if served := _PENALTY_SERVED.search(message_text):
             # A served notice identifies one sanction, not every penalty held
             # by that driver. Keep ambiguous candidates, but stop presenting
@@ -1594,6 +1662,15 @@ class InvestigationsModel(LiveProjectionModel):
                         == _penalty_service_key(detail.group(1))
                     )
                 ]
+                if detail and len(candidates) > 1:
+                    offence = detail.string[detail.end() :].lstrip(" -").upper()
+                    matching = [
+                        i
+                        for i in candidates
+                        if offence and self._penalties[i].get("reason") == offence
+                    ]
+                    if len(matching) == 1:
+                        candidates = matching
                 if len(candidates) == 1 and (detail is not None or generic):
                     remove.update(candidates)
                 else:
@@ -1611,141 +1688,72 @@ class InvestigationsModel(LiveProjectionModel):
             penalty_text = match.group(1).upper()
             racing_number = match.group(2)
             tla = match.group(3).upper()
-            key_noted = self._find_incident_containing_driver(tla, self._noted)
-            if key_noted:
-                del self._noted[key_noted]
-            key_inv = self._find_incident_containing_driver(
-                tla, self._under_investigation
+            offence = message_upper[match.end() :].lstrip(" -")
+            _take_incident(
+                (self._noted, self._under_investigation),
+                [tla],
+                location,
+                offence,
+                penalty=True,
             )
-            if key_inv:
-                del self._under_investigation[key_inv]
             self._penalties.append(
                 {
                     "driver": tla,
                     "racing_number": racing_number,
                     "penalty": penalty_text,
-                    "reason": reason,
+                    "reason": offence or None,
                     "utc": utc,
                     "lap": lap,
                 }
             )
             return True
-        if _NO_FURTHER_INVESTIGATION.search(message_text):
-            if drivers:
-                key = self._find_incident_by_drivers(driver_tlas, self._noted)
-                incident = None
-                if key:
-                    incident = self._noted.pop(key)
-                else:
-                    key = self._find_incident_by_drivers(
-                        driver_tlas, self._under_investigation
-                    )
-                    if key:
-                        incident = self._under_investigation.pop(key)
-                nfi_key = self._make_incident_key(driver_tlas, location, reason)
-                self._nfi[nfi_key] = {
-                    "utc": incident.get("utc") if incident else utc,
-                    "lap": incident.get("lap") if incident else lap,
-                    "drivers": sorted(driver_tlas),
-                    "racing_numbers": racing_numbers,
-                    "location": location,
-                    "reason": reason,
-                    "nfi_utc": utc,
-                }
-            return True
-        if _UNDER_INVESTIGATION.search(message_text):
-            if drivers:
-                key = self._find_incident_by_drivers(driver_tlas, self._noted)
-                if key:
-                    incident = self._noted.pop(key)
-                    new_key = self._make_incident_key(
-                        driver_tlas, location, reason or incident.get("reason")
-                    )
-                    self._under_investigation[new_key] = {
-                        "utc": incident.get("utc"),
-                        "lap": incident.get("lap"),
-                        "drivers": sorted(driver_tlas),
-                        "racing_numbers": racing_numbers,
-                        "location": location or incident.get("location"),
-                        "reason": reason or incident.get("reason"),
-                    }
-                    return True
-                new_key = self._make_incident_key(driver_tlas, location, reason)
-                if new_key not in self._under_investigation:
-                    self._under_investigation[new_key] = {
-                        "utc": utc,
-                        "lap": lap,
-                        "drivers": sorted(driver_tlas),
-                        "racing_numbers": racing_numbers,
-                        "location": location,
-                        "reason": reason,
-                    }
-                    return True
+        closed = _NO_FURTHER_INVESTIGATION.search(message_text)
+        deferred = _WILL_BE_INVESTIGATED_AFTER.search(message_text)
+        investigating = _UNDER_INVESTIGATION.search(message_text)
+        noted = _INCIDENT_NOTED.search(message_text)
+        if not drivers or not (closed or deferred or investigating or noted):
             return False
-        if _WILL_BE_INVESTIGATED_AFTER.search(message_text):
-            if drivers:
-                key = self._find_incident_by_drivers(driver_tlas, self._noted)
-                if key:
-                    incident = self._noted.pop(key)
-                    new_key = self._make_incident_key(
-                        driver_tlas, location, reason or incident.get("reason")
-                    )
-                    self._under_investigation[new_key] = {
-                        "utc": incident.get("utc"),
-                        "lap": incident.get("lap"),
-                        "drivers": sorted(driver_tlas),
-                        "racing_numbers": racing_numbers,
-                        "location": location or incident.get("location"),
-                        "reason": reason or incident.get("reason"),
-                        "after_race": True,
-                    }
-                else:
-                    new_key = self._make_incident_key(driver_tlas, location, reason)
-                    self._under_investigation[new_key] = {
-                        "utc": utc,
-                        "lap": lap,
-                        "drivers": sorted(driver_tlas),
-                        "racing_numbers": racing_numbers,
-                        "location": location,
-                        "reason": reason,
-                        "after_race": True,
-                    }
-            return True
-        is_update = message_upper.startswith("UPDATE:")
-        if _INCIDENT_NOTED.search(message_text):
-            if drivers:
-                if is_update:
-                    key = self._find_incident_by_drivers(driver_tlas, self._noted)
-                    if key:
-                        incident = self._noted.pop(key)
-                        new_key = self._make_incident_key(
-                            driver_tlas, location or incident.get("location"), reason
-                        )
-                        self._noted[new_key] = {
-                            "utc": incident.get("utc"),
-                            "lap": incident.get("lap"),
-                            "drivers": sorted(driver_tlas),
-                            "racing_numbers": racing_numbers,
-                            "location": location or incident.get("location"),
-                            "reason": reason,
-                        }
-                        return True
-                new_key = self._make_incident_key(driver_tlas, location, reason)
-                existing = self._find_incident_by_drivers(driver_tlas, self._noted)
-                if existing and reason is None:
-                    return False
-                if existing:
-                    del self._noted[existing]
-                self._noted[new_key] = {
-                    "utc": utc,
-                    "lap": lap,
-                    "drivers": sorted(driver_tlas),
-                    "racing_numbers": racing_numbers,
-                    "location": location,
-                    "reason": reason,
-                }
-            return True
-        return False
+        if deferred:
+            reason = (deferred.group(1) or "").strip().upper() or None
+        update = bool(re.search(r"\b(?:UPDATE|CORRECTION)\b", message_upper))
+        original = {}
+        if not noted or update:
+            original = (
+                _take_incident(
+                    (self._noted,)
+                    if noted or (investigating and not update)
+                    else (self._noted, self._under_investigation),
+                    driver_tlas,
+                    location,
+                    reason,
+                    update=update,
+                )
+                or {}
+            )
+        location = location or original.get("location")
+        reason = reason or original.get("reason")
+        case = {
+            "utc": original.get("utc", utc),
+            "lap": original.get("lap", lap),
+            "drivers": sorted(driver_tlas),
+            "racing_numbers": racing_numbers,
+            "location": location,
+            "reason": reason,
+        }
+        if closed:
+            target = self._nfi
+            case["nfi_utc"] = utc
+        elif deferred or investigating:
+            target = self._under_investigation
+            if deferred:
+                case["after_race"] = True
+        else:
+            target = self._noted
+        key = incident_key(case)
+        if key in target:
+            return False
+        target[key] = case
+        return True
 
     def _process_all_messages(self) -> None:
         """Process all messages from the coordinator."""

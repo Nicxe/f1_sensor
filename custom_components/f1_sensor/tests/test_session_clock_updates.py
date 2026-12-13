@@ -224,3 +224,69 @@ async def test_finished_status_freezes_all_clocks_before_sessiondata_arrives(
         }
     )
     assert coordinator.data["clock_elapsed_s"] == 98
+
+
+@pytest.mark.parametrize("status_first", [False, True])
+@pytest.mark.parametrize("name", ["Race", "Sprint"])
+async def test_seek_after_finish_uses_first_dated_terminal(
+    hass, monkeypatch, name, status_first
+):
+    """Late seeks can deliver undated Finished before the replay heartbeat."""
+    coordinator = SessionClockCoordinator(hass, object())
+    replay = ReplayState.SEEKING
+    monkeypatch.setattr(coordinator, "_replay_controller_state", lambda: replay)
+    coordinator._on_session_info({"Type": "Race", "Name": name})
+    coordinator._on_session_data(
+        {
+            "StatusSeries": [
+                {"Utc": "2026-05-23T16:03:15.847Z", "SessionStatus": "Started"}
+            ]
+        }
+    )
+    coordinator._on_extrapolated_clock(
+        {
+            "Utc": "2026-05-23T16:03:16.034Z",
+            "Remaining": "00:59:59" if name == "Sprint" else "01:59:59",
+            "Extrapolating": True,
+        }
+    )
+    # Canada Sprint 2026. A restored checkpoint can initially expose only
+    # the start clock, and a short seek can expose a pre-finish heartbeat.
+    if status_first:
+        coordinator._on_heartbeat({"Utc": "2026-05-23T16:31:55.935Z"})
+        coordinator._on_session_status({"Status": "Finished"})
+    coordinator._on_session_data(
+        {
+            "StatusSeries": [
+                {"Utc": "2026-05-23T16:32:07.015Z", "SessionStatus": "Finished"},
+                {"Utc": "2026-05-23T16:37:21.908Z", "SessionStatus": "Finalised"},
+            ]
+        }
+    )
+    if not status_first:
+        coordinator._on_session_status({"Status": "Finished"})
+    assert coordinator.data["clock_elapsed_s"] == 1731
+    coordinator._on_heartbeat({"Utc": "2026-05-23T16:38:00Z"})
+    replay = ReplayState.PAUSED
+    coordinator._on_replay_state_change({"state": replay.value})
+    assert coordinator.data["clock_phase"] == "finished"
+    assert coordinator.data["clock_elapsed_s"] == 1731
+    assert coordinator.data["clock_remaining_s"] == (1869 if name == "Sprint" else 5469)
+    assert coordinator.data["race_three_hour_remaining_s"] == (
+        None if name == "Sprint" else 9068
+    )
+
+
+async def test_live_finished_clock_stays_frozen_when_a_later_date_arrives(
+    running_clock,
+):
+    """A later SessionData event cannot advance a frozen live display."""
+    coordinator, now, _, _, _ = running_clock
+    now[0] += timedelta(seconds=100)
+    coordinator._on_session_status({"Status": "Finished"})
+    now[0] += timedelta(seconds=30)
+    coordinator._on_session_data(
+        {"StatusSeries": [{"Utc": now[0].isoformat(), "SessionStatus": "Finished"}]}
+    )
+    assert coordinator.data["clock_elapsed_s"] == 100
+    assert coordinator.data["race_three_hour_remaining_s"] == 10700

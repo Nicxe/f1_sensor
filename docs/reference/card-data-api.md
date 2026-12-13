@@ -32,6 +32,28 @@ Subscribe to `teammate_duels` for current-season Grand Prix scores. Its summary 
 
 When someone opens a pairing, send `f1_sensor/teammate_duels/details` with the subscribed `entry_id`, integer `season`, `constructor_id`, ordered `driver_ids` and that pairing's `revision`. The response contains the individual races for that pairing. The lookup reads the season results already held by the integration. A different season or an outdated pairing revision returns `changed`. Clear old rows when the summary changes or protection takes effect.
 
+## Read team statistics
+
+The [Team statistics module](/cards/cards-overview#team-statistics-module) subscribes to `team_gp_stats` and `constructor_standings` for the current season. Add `team_qualifying` for qualifying measures and `team_sprint_stats` for sprint measures, weekend totals, driver contributions or round details. Each subscription covers all constructors. Changing the team selection uses the same results.
+
+The three team datasets return `season` and `rounds` under `payload.attributes`. Each round contains `round`, `race_name` and `teams`. Each team has an `id`, a `name` and a list of `cars` with driver `id` and `code`. Match teams by constructor ID within the same entry, season and round. A driver can change teams.
+
+| Dataset | Result fields |
+| --- | --- |
+| `team_gp_stats` | Each car has `position`, `classified`, `grid`, `points`, `laps`, `status` and `fastest`. The round includes `winner_laps` and `sprint_scheduled`. |
+| `team_sprint_stats` | The same car fields and `winner_laps` for the sprint race. |
+| `team_qualifying` | Each car has `position`, flags `q2` and `q3` for recorded times, and the signed gap `gap_ms` to the fastest qualifier in their last shared timed segment. |
+
+The race `status` is `finished`, `dnf`, `dns`, `dsq` or `unknown_status`. Read `classified` separately because a driver who retires can still receive a classified position. Preserve `null` for missing values. For example, `sprint_scheduled: false` confirms a weekend without a sprint, while `null` means the calendar cannot confirm the schedule.
+
+## Read pit service for teams and teammates
+
+With current GP results loaded for the entry and spoilers clear, send `f1_sensor/history/pit_stops` with `entry_id`, the integer `year` of those results and `comparison: true`. Omitting the flag keeps the original archive summary. Include `round_count` from all published GP results to refresh both views together when a new round arrives. Share the request across selections. Check the returned provider, year and status before joining rows. Discard old results on an entry, season or lineup change.
+
+Both views return `refresh_after` in seconds for supported seasons. Share one refresh timer per active request. Pause it in a hidden tab and cancel it when the last reader leaves. A temporary connection failure without a response can be retried after 15 minutes.
+
+The comparison uses the same cached DHL tables and returns `rounds`. Each item carries the Jolpica `round`, a `state` (`ready`, `stale`, `pending`, `failed` or `unmatched`) and `teams[constructorId][driverId]` with the published stops. Each stop has a positive integer `time_ms`, optional `lap` and optional DHL `points`. Zero points count. An empty array indicates no usable stop for that entrant. Only ready and explicitly labelled stale rounds supply times. The integration excludes a race if it cannot reliably match the venue, team or driver. If the calendar lists the start of the weekend, the verified leaderboard stops can confirm a GP date one or two days later at the same circuit.
+
 ## Read envelopes
 
 Every snapshot includes `protocol_version`, `entry_id`, `dataset`, `source`, `context`, `generation`, `revision`, `status`, `reason`, `timestamps` and `payload`. `payload` contains processed `state` and `attributes`. Status is `ready`, `stale`, `loading`, `unavailable`, `blocked`, `unsupported` or `closed`.

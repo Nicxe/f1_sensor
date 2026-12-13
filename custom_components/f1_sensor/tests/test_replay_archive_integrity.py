@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock, Mock
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.entity_component import EntityComponent
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor import replay_mode
@@ -25,6 +24,7 @@ from custom_components.f1_sensor.replay_mode import (
 )
 from custom_components.f1_sensor.sensor import F1TrackStatusSensor
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _session():
@@ -83,12 +83,13 @@ def _mock_download(hass, manager, monkeypatch, payloads):
     return mocked
 
 
+@pytest.mark.parametrize("old_version", [None, 2])
 async def test_old_parser_cache_is_downloaded_again_and_then_reused(
-    hass, tmp_path, monkeypatch
+    hass, tmp_path, monkeypatch, old_version
 ):
     manager = _manager(hass, tmp_path)
     session = _session()
-    _cache(tmp_path, session)
+    _cache(tmp_path, session, normalization_version=old_version)
     download = _mock_download(
         hass,
         manager,
@@ -144,6 +145,273 @@ async def test_equal_timestamp_order_is_independent_of_download_completion(
         ("SessionStatus", {"Status": "Started"}),
     ]
     assert index.archive_identity["status"] == "matched"
+
+
+async def test_cached_start_cannot_seed_observations_from_the_future(hass, tmp_path):
+    """Rebuild the old index locally while keeping data known at session start."""
+    manager = _manager(hass, tmp_path)
+    session = _session()
+    frames, index_file = _cache(
+        tmp_path, session, normalization_version=replay_mode.NORMALIZATION_VERSION
+    )
+    early = {"TrackStatus": {"Status": "1"}, "SessionStatus": {"Status": "Started"}}
+    later = {
+        "SessionData": {
+            "StatusSeries": {
+                "1": {"SessionStatus": "Started", "Utc": "2026-01-01T00:02:03.456Z"}
+            }
+        },
+        "RaceControlMessages": {"Messages": [{"Message": "LAP DELETED"}]},
+        "WeatherData": {"AirTemp": "22.7"},
+        "TeamRadio": {"Captures": [{"RacingNumber": "14", "Path": "ALO.mp3"}]},
+    }
+    metadata = json.loads(index_file.read_text())
+    metadata.update(
+        cache_version=20,
+        identity_version=replay_mode.ARCHIVE_IDENTITY_VERSION,
+        archive_identity={"session_id": session.unique_id, "status": "missing"},
+        initial_state={**early, **later},
+    )
+    index_file.write_text(json.dumps(metadata))
+    rows = [
+        replay_mode.ReplayFrame(offset, name, payload)
+        for offset, group in ((123456, early), (164710, later))
+        for name, payload in group.items()
+    ]
+    contents = "".join(
+        json.dumps({"t": row.timestamp_ms, "s": row.stream, "p": row.payload}) + "\n"
+        for row in rows
+    )
+    frames.write_text(contents)
+    index = await manager._download_and_index_session(session)
+    assert index.initial_state == early
+    assert manager._build_initial_state(rows, 123456) == early
+    assert later.keys() <= index.seek_checkpoints[-1]["state"].keys()
+    assert frames.read_text() == contents
+    assert not manager._http.mock_calls
+
+
+@pytest.mark.parametrize("version", [21, 24])
+async def test_seek_across_dutch_red_flag_preserves_race_clock(
+    hass, tmp_path, version, monkeypatch
+):
+    """A later lap, track status and restart must not replace the first start."""
+    manager = _manager(hass, tmp_path)
+    session = ReplaySession(
+        2026,
+        1,
+        "Dutch GP",
+        2,
+        "Race",
+        "Race",
+        "2026/dutch/race",
+        datetime(2026, 8, 23, 13, tzinfo=UTC),
+        None,
+    )
+    info = {"Type": "Race", "Name": "Race", "StartDate": "2026-08-23T13:00:00Z"}
+    start = {"SessionStatus": "Started", "Utc": "2026-08-23T13:03:28.567Z"}
+    aborted = {"SessionStatus": "Aborted", "Utc": "2026-08-23T13:05:27.956Z"}
+    yellow = {"TrackStatus": "Yellow", "Utc": "2026-08-23T13:08:00.704Z"}
+    restart = {"SessionStatus": "Started", "Utc": "2026-08-23T13:33:00Z"}
+    rows = [
+        (0, "SessionInfo", info),
+        (15_000, "SessionStatus", {"Status": "Started"}),
+        (15_000, "SessionData", {"StatusSeries": {"4": start}}),
+        (120_000, "SessionData", {"Series": {"1": {"Lap": 2}}}),
+        (135_000, "SessionData", {"StatusSeries": {"6": aborted}}),
+        (
+            136_000,
+            "ExtrapolatedClock",
+            {
+                "Utc": "2026-08-23T13:05:28.003Z",
+                "Remaining": "01:58:01",
+                "Extrapolating": False,
+            },
+        ),
+        (750_000, "SessionData", {"StatusSeries": {"9": yellow}}),
+        (1_800_000, "SessionData", {"StatusSeries": {"11": restart}}),
+    ]
+    frames, index_file = _cache(
+        tmp_path, session, normalization_version=replay_mode.NORMALIZATION_VERSION
+    )
+    content = "".join(json.dumps({"t": t, "s": s, "p": p}) + "\n" for t, s, p in rows)
+    frames.write_text(content)
+    metadata = json.loads(index_file.read_text())
+    metadata.update(
+        cache_version=version,
+        identity_version=replay_mode.ARCHIVE_IDENTITY_VERSION,
+        archive_identity={"session_id": session.unique_id, "status": "missing"},
+        seek_checkpoints=[
+            {"t": t, "state": {"SessionInfo": info, "SessionData": payload}}
+            for t, stream, payload in rows
+            if stream == "SessionData"
+        ],
+    )
+    index_file.write_text(json.dumps(metadata))
+    index = await manager._download_and_index_session(session)
+    for point in (120_000, 750_000, 1_800_000):
+        state = next(cp["state"] for cp in index.seek_checkpoints if cp["t"] == point)
+        clock = f1.SessionClockCoordinator(hass, session_coord=object())
+        try:
+            clock._on_session_info(state["SessionInfo"])
+            clock._on_session_data(state["SessionData"])
+            if "ExtrapolatedClock" in state:
+                clock._on_extrapolated_clock(state["ExtrapolatedClock"])
+            assert (
+                clock._build_state()["race_three_hour_cap_utc"]
+                == "2026-08-23T16:03:28+00:00"
+            )
+            if point == 750_000:
+                # The cap must use the dated milliseconds, even though its
+                # published timestamp has second precision.
+                monkeypatch.setattr(
+                    clock,
+                    "_server_now_utc",
+                    lambda: datetime(2026, 8, 23, 13, 15, 46, 300000, tzinfo=UTC),
+                )
+                assert clock._build_state()["race_three_hour_remaining_s"] == 10_062
+                assert (
+                    clock._status_from_events(datetime(2026, 8, 23, 14, tzinfo=UTC))
+                    == "Aborted"
+                )
+        finally:
+            await clock.async_close()
+    manager._scan_merged_frames_sync = Mock(
+        side_effect=AssertionError("Already upgraded")
+    )
+    assert (
+        await manager._download_and_index_session(session)
+    ).seek_checkpoints == index.seek_checkpoints
+    assert frames.read_text() == content
+    assert not manager._http.mock_calls
+
+
+@pytest.mark.parametrize("info_first", [True, False])
+async def test_mexico_race_clock_rejects_yesterdays_start(hass, info_first):
+    """The full race-day snapshot repeats the previous day's Started."""
+    case = json.loads(
+        (
+            Path(__file__).parent / "fixtures/issue_1033_session_restarts.json"
+        ).read_text()
+    )["before_race"]
+    clock = f1.SessionClockCoordinator(hass, session_coord=object())
+    try:
+        if info_first:
+            clock._on_session_info(case["info"])
+        clock._on_extrapolated_clock(
+            {
+                "Utc": "2026-10-31T17:32:53Z",
+                "Remaining": "01:59:59",
+                "Extrapolating": True,
+            }
+        )
+        for _, stream, payload in case["frames"]:
+            if stream == "SessionData":
+                clock._on_session_data(payload)
+        if not info_first:
+            clock._on_session_info(case["info"])
+        assert clock._build_state()["race_start_utc"] == "2026-11-01T20:03:25+00:00"
+        clock._on_session_info({"SessionStatus": "Started"})
+        clock._on_heartbeat({"Utc": "2026-11-01T20:04:18.11Z"})
+        state = clock._build_state()
+        assert state["reference_utc"] is None
+        assert state["race_three_hour_cap_utc"] == "2026-11-01T23:03:25+00:00"
+        assert state["session_start_utc"] == "2026-11-01T20:03:25+00:00"
+    finally:
+        await clock.async_close()
+
+
+@pytest.mark.parametrize(
+    ("state", "heartbeat", "expected_at_120"),
+    [
+        (ReplayState.PAUSED, "2026-11-03T05:04:36.3096756Z", 10680),
+        (ReplayState.PLAYING, "2026-10-31T17:33:04.254Z", 10680),
+        (ReplayState.PAUSED, None, 10680),
+        (ReplayState.PAUSED, "2026-11-01T20:05:20.110Z", 10685),
+        (ReplayState.IDLE, "2026-11-03T05:04:36.3096756Z", 0),
+    ],
+)
+async def test_replay_clock_rejects_another_days_heartbeat(
+    hass, monkeypatch, state, heartbeat, expected_at_120
+):
+    """Mexico's downloaded heartbeat belongs to a different day than its race."""
+    playback = {
+        "position_ms": 922499,
+        "session_start_ms": 802499,
+        "playback_start_ms": 0,
+    }
+    controller = SimpleNamespace(state=state, get_playback_status=lambda: playback)
+    clock = f1.SessionClockCoordinator(
+        hass, session_coord=object(), replay_controller=controller
+    )
+    monkeypatch.setattr(clock, "_replay_controller_state", lambda: controller.state)
+    try:
+        clock._on_session_info({"Name": "Race", "Type": "Race"})
+        start = {"SessionStatus": "Started", "Utc": "2026-11-01T20:03:25.510Z"}
+        clock._on_session_data({"StatusSeries": [start]})
+        clock._on_extrapolated_clock(
+            {
+                "Utc": "2026-11-01T20:03:26.011Z",
+                "Remaining": "01:59:59",
+                "Extrapolating": True,
+            }
+        )
+        if heartbeat:
+            clock._on_heartbeat({"Utc": heartbeat})
+        if state == ReplayState.PAUSED:
+            clock._on_replay_state_change({"state": state.value})
+        result = clock._build_state()
+        assert result["race_three_hour_remaining_s"] == expected_at_120
+        if expected_at_120 == 10680:
+            assert result["clock_remaining_s"] == 7080
+            assert result["last_server_utc"] == "2026-11-01T20:05:25+00:00"
+            playback["position_ms"] = 862499
+            assert clock._build_state()["race_three_hour_remaining_s"] == 10740
+    finally:
+        await clock.async_close()
+
+
+def test_dated_start_before_session_type_survives_lap_delta(hass, tmp_path):
+    """Late SessionInfo should not make a seek lose an observed start."""
+    manager = _manager(hass, tmp_path)
+    start = {"SessionStatus": "Started", "Utc": "2026-03-15T07:03:00Z"}
+    frames = [
+        replay_mode.ReplayFrame(0, "SessionData", {"StatusSeries": [start]}),
+        replay_mode.ReplayFrame(1, "SessionData", {"Series": {"1": {"Lap": 2}}}),
+        replay_mode.ReplayFrame(2, "SessionInfo", {"Type": "Race"}),
+    ]
+    state = manager._build_initial_state(frames, 2)
+    assert state["SessionData"]["StatusSeries"] == {"0": start}
+
+
+@pytest.mark.parametrize("field", ["Key", "SessionKey", "Path"])
+async def test_clock_resets_only_at_confirmed_session_change(hass, field):
+    """Preserve sparse dates, ignore malformed ones and clear a previous race."""
+    clock = f1.SessionClockCoordinator(hass, session_coord=object())
+    try:
+        clock._on_session_info(
+            {
+                field: "1",
+                "Type": "Race",
+                "Name": "Race",
+                "StartDate": "2026-02-31T12:00:00",
+            }
+        )
+        clock._on_session_info({"StartDate": "2026-03-15T15:00:00"})
+        clock._on_session_data(
+            {
+                "StatusSeries": [
+                    {"Utc": "2026-03-15T09:55:00Z", "SessionStatus": "Started"}
+                ]
+            }
+        )
+        clock._on_session_info({"GmtOffset": "05:00:00"})
+        assert clock._build_state()["race_start_utc"] == "2026-03-15T09:55:00+00:00"
+        clock._on_session_info({field: "2", "Type": "Practice", "Name": "Practice 1"})
+        assert clock._segment_start(0) is None
+        assert clock._scheduled_race_start_utc is None
+    finally:
+        await clock.async_close()
 
 
 async def test_cached_mexico_race_starts_on_race_day(hass, tmp_path):

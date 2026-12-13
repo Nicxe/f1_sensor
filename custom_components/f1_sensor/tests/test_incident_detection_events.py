@@ -7,7 +7,6 @@ import logging
 from typing import Any
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import (
     _INCIDENT_EVENT,
@@ -16,6 +15,7 @@ from custom_components.f1_sensor import (
 )
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import TrackMapPosition, TrackMapStore
 
 

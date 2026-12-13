@@ -13,7 +13,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.f1_sensor.tests.ha_helpers import async_fire_time_changed
 
 BLUEPRINT_SOURCE = Path(__file__).resolve().parent / "fixtures" / "f1_track_status.yaml"
 BLUEPRINT_DEST = Path("blueprints/automation/homeassistant/f1_track_status.yaml")

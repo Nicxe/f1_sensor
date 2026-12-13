@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import sensor as sensor_platform
 from custom_components.f1_sensor.auth import evaluate_f1tv_auth_header
@@ -31,6 +30,7 @@ from custom_components.f1_sensor.sensor import (
     F1TopThreePositionSensor,
     F1TrackStatusSensor,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _coordinator(data=None, data_list=None):
@@ -185,7 +185,8 @@ def test_driver_list_update_guards_and_rate_limiting(hass, monkeypatch) -> None:
     sensor._update_from_coordinator = Mock(
         side_effect=lambda: setattr(sensor, "_attr_native_value", 2) or True
     )
-    monkeypatch.setattr("time.time", lambda: 100.0)
+    clock = SimpleNamespace(now=100.0)
+    monkeypatch.setattr(hass.loop, "time", lambda: clock.now)
     sensor._handle_coordinator_update()
     sensor._safe_write_ha_state.assert_called_once()
 
@@ -197,20 +198,17 @@ def test_driver_list_update_guards_and_rate_limiting(hass, monkeypatch) -> None:
         callback = scheduled
         return Mock()
 
-    sensor._last_write_ts = 90.0
-    sensor._pending_write = False
+    clock.now += 10.0
     sensor._update_from_coordinator = Mock(
         side_effect=lambda: setattr(sensor, "_attr_native_value", 3) or True
     )
-    monkeypatch.setattr(
-        "homeassistant.helpers.event.async_call_later",
-        _later,
-    )
+    monkeypatch.setattr(sensor_platform, "async_call_later", _later)
     sensor._handle_coordinator_update()
-    assert sensor._pending_write is True
+    sensor._safe_write_ha_state.assert_called_once()
     assert callback is not None
+    clock.now += 50.0
     callback(None)
-    assert sensor._pending_write is False
+    assert sensor._cancel_write is None
     assert sensor._safe_write_ha_state.call_count == 2
 
 

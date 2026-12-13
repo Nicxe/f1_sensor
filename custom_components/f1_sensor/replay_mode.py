@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Itera
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from contextlib import suppress
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from functools import partial
@@ -42,7 +42,13 @@ from .lap_history import MAX_TYRE_STINTS_PER_DRIVER, record_lap_time
 from .live_window import race_start_is_stale
 from .replay_start import ReplayStartReferenceController
 from .replay_timestamp import parse_replay_timestamp_ms
+from .sector_bests import SectorBests, pit_finish_correction
 from .signalr import timing_source_payload
+from .starting_grid import (
+    GridStream,
+    parse_grid_position,
+    resolve_grid_positions,
+)
 from .track_map import (
     TRACK_MAP_POSITION_STREAM,
     parse_position_z_line,
@@ -86,6 +92,26 @@ REPLAY_CORE_STREAMS = frozenset(
     }
 )
 
+# Never backfill time-sensitive observations from a later frame. They arrive
+# through normal playback or a checkpoint once the replay reaches them.
+_NO_FUTURE_INITIAL_DATA = frozenset(
+    {
+        "ChampionshipPrediction",
+        "ExtrapolatedClock",
+        "Heartbeat",
+        "LapCount",
+        "PitStopSeries",
+        "RaceControlMessages",
+        "SessionData",
+        "TeamRadio",
+        "TimingData",
+        "TrackStatus",
+        "WeatherData",
+    }
+)
+
+_SECTOR_STREAMS = frozenset({"TimingData", "TrackStatus", "RaceControlMessages"})
+
 STATIC_BASE = "https://livetiming.formula1.com/static"
 MAX_SESSIONS_TO_SHOW = 150  # ~24 race weekends * 5 sessions + testing
 # The official archive is useful from 2018 onward. Years are discovered only
@@ -97,8 +123,10 @@ INDEX_STATUS_NO_DATA = "no_data"
 INDEX_STATUS_ERROR = "error"
 # Index upgrades may rescan compatible frames. A normalization change must
 # instead download the original streams; rescanning cannot recover lost precision.
-CACHE_VERSION = 20
-NORMALIZATION_VERSION = 2
+CACHE_VERSION = 30
+NORMALIZATION_VERSION = 3
+_DAY_MS = 86_400_000
+_RADIO_CLOCK_WINDOW = timedelta(hours=12)
 ARCHIVE_IDENTITY_VERSION = 1
 FORMATION_SEARCH_WINDOW = timedelta(seconds=90)
 FORMATION_HTTP_TIMEOUT = 20
@@ -218,6 +246,69 @@ class ReplayFrame:
     payload: dict
 
 
+def _correct_pit_finishes(frame: ReplayFrame) -> ReplayFrame:
+    """Apply raw corrections before both bests and snapshots inherit a lap count."""
+    lines = frame.payload.get("Lines")
+    if frame.stream != "TimingData" or not isinstance(lines, dict):
+        return frame
+    corrections = {
+        rn: corrected
+        for rn, row in lines.items()
+        if isinstance(row, dict)
+        and (corrected := pit_finish_correction(row)) is not None
+    }
+    if not corrections:
+        return frame
+    payload = {**frame.payload, "Lines": {**lines, **corrections}}
+    return ReplayFrame(frame.timestamp_ms, frame.stream, payload)
+
+
+def _without_future_grid(payload: dict) -> dict:
+    """Retain the first tyre data but never reveal a future grid correction."""
+    snapshot = deepcopy(payload)
+    rows = snapshot.get("Lines") if isinstance(snapshot, dict) else None
+    if isinstance(rows, dict):
+        for row in rows.values():
+            if isinstance(row, dict):
+                row.pop("GridPos", None)
+                row.pop("Line", None)
+    return snapshot
+
+
+@dataclass
+class _ReplayGrid(GridStream):
+    """Preserve pre-start evidence while building replay checkpoints."""
+
+    positions: dict[str, tuple[int, int | None]] = field(default_factory=dict)
+
+    def observe_timing(self, payload: dict, history: dict) -> None:
+        rows = payload.get("Lines") if isinstance(payload, dict) else None
+        if isinstance(rows, dict):
+            self.merge(
+                self.positions,
+                rows,
+                has_laps=lambda rn: bool(history.get(rn, {}).get("completed_laps")),
+            )
+
+    def export(self, timingapp: dict, history: dict) -> None:
+        """Save the pre-start lines even when the latest Line is running order."""
+        rows = timingapp.get("Lines")
+        if not isinstance(rows, dict):
+            return
+        timingapp["_f1_pre_start_lines"] = self.lines.copy()
+        timingapp["_f1_grid_started"] = self.started
+        for rn, (slot, _) in self.positions.items():
+            if parse_grid_position(rows[rn].get("GridPos")) != slot:
+                rows[rn]["GridPos"] = str(slot)
+        resolved = resolve_grid_positions(self.positions)
+        resolved.update(dict.fromkeys(self.cleared))
+        for rn, position in resolved.items():
+            driver = history.setdefault(
+                rn, {"laps": {}, "last_recorded_lap": 0, "completed_laps": 0}
+            )
+            driver["grid_position"] = str(position) if position is not None else None
+
+
 # Equal-time archive snapshots and deltas must bind identity and context before
 # dependent streams. Python's stable sort keeps the source order of other rows.
 _REPLAY_CONTEXT_ORDER = {"SessionInfo": 0, "LapHistory": 1, "SessionData": 2}
@@ -227,13 +318,64 @@ def _replay_frame_order(frame: ReplayFrame) -> int:
     return _REPLAY_CONTEXT_ORDER.get(frame.stream, 3)
 
 
-def _ordered_replay_frames(lines: Iterable[bytes]) -> Iterator[ReplayFrame]:
+def _scheduled_race_start(session: ReplaySession | None) -> datetime | None:
+    if getattr(session, "session_type", None) not in ("Race", "Sprint"):
+        return None
+    return session.start_utc
+
+
+def _race_control_in_window(payload: Any, start: datetime) -> Any:
+    """Previous sessions can appear alongside valid notices in one archive update."""
+
+    def keep(item: Any) -> bool:
+        if not isinstance(item, dict):
+            return True
+        stamp = (
+            item.get("Utc")
+            or item.get("utc")
+            or item.get("processedAt")
+            or item.get("timestamp")
+        )
+        when = _parse_optional_utc(stamp) if isinstance(stamp, str) else None
+        if when is None or not race_start_is_stale(when, start):
+            return True
+        # Race Control also publishes a three-hour pre-race bulletin. It can
+        # arrive alongside flags long after the time of the observation.
+        return (
+            when >= start - timedelta(hours=3)
+            and "BEFORE THE F1 RACE" in str(item.get("Message", "")).upper()
+        )
+
+    if isinstance(payload, list):
+        return [item for item in payload if keep(item)]
+    if not isinstance(payload, dict):
+        return payload
+    messages = payload.get("Messages")
+    if isinstance(messages, dict):
+        return {**payload, "Messages": {k: v for k, v in messages.items() if keep(v)}}
+    if isinstance(messages, list):
+        return {**payload, "Messages": [item for item in messages if keep(item)]}
+    return payload if keep(payload) else {"Messages": []}
+
+
+def _decode_replay_frame(line: bytes, race_start_utc: datetime | None) -> ReplayFrame:
+    """Apply the same session boundary during indexing, seeking and playback."""
+    data = json.loads(line)
+    stream = str(data["s"])
+    payload = data["p"]
+    if stream == "RaceControlMessages" and race_start_utc is not None:
+        payload = _race_control_in_window(payload, race_start_utc)
+    return ReplayFrame(int(data["t"]), stream, payload)
+
+
+def _ordered_replay_frames(
+    lines: Iterable[bytes], race_start_utc: datetime | None = None
+) -> Iterator[ReplayFrame]:
     """Read one timestamp group at a time, including older physical cache orders."""
     group: list[ReplayFrame] = []
     for line in lines:
         try:
-            data = json.loads(line)
-            frame = ReplayFrame(int(data["t"]), str(data["s"]), data["p"])
+            frame = _decode_replay_frame(line, race_start_utc)
         except (UnicodeDecodeError, ValueError, KeyError, TypeError):
             continue
         if group and frame.timestamp_ms != group[0].timestamp_ms:
@@ -263,6 +405,7 @@ class ReplayIndex:
     lap_start_ms: dict[int, int] | None = None
     qualifying_part_start_ms: dict[int, int] | None = None
     archive_identity: dict[str, Any] | None = None
+    race_start_utc: datetime | None = None
 
 
 def _seek_offset_for_ms(
@@ -793,6 +936,7 @@ class ReplaySessionManager:
                 data.get("qualifying_part_start_ms")
             ),
             archive_identity=data.get("archive_identity"),
+            race_start_utc=_scheduled_race_start(session),
         )
 
     def _write_replay_index_atomic(self, index_file: Path, data: dict) -> None:
@@ -921,7 +1065,18 @@ class ReplaySessionManager:
                             )
                         )
                     )
-                    if cached_version != CACHE_VERSION or not identity_current:
+                    # Older indexes retained only the last SessionData delta.
+                    # Compatible frames already contain the missing clock evidence.
+                    missing_clock_history = not data.get("session_clock_history") and (
+                        bool(data.get("seek_checkpoints"))
+                        or "SessionData" in (data.get("streams") or ())
+                        or "SessionData" in (data.get("initial_state") or {})
+                    )
+                    if (
+                        cached_version != CACHE_VERSION
+                        or not identity_current
+                        or missing_clock_history
+                    ):
                         scan = await self._hass.async_add_executor_job(
                             self._scan_merged_frames_sync,
                             frames_file,
@@ -1231,11 +1386,13 @@ class ReplaySessionManager:
         with suppress(FileNotFoundError):
             path.unlink()
 
-    def _session_clock_origin_sync(
+    def _radio_clock_sync(
         self, downloaded: dict[str, Path], session: ReplaySession
-    ) -> datetime | None:
-        """Require agreement between independent, session-local clock frames."""
+    ) -> tuple[datetime | None, int]:
+        """Return the agreed clock origin and last safe radio timestamp."""
         origins: list[datetime] = []
+        dated_starts: dict[int, datetime] = {}
+        clocks: list[datetime] = []
         for stream in ("SessionData", "ExtrapolatedClock"):
             if (path := downloaded.get(stream)) is None:
                 continue
@@ -1258,6 +1415,7 @@ class ReplaySessionManager:
                     elif not isinstance(entries, list):
                         continue
                     candidates = set()
+                    inherited = set()
                     for entry in entries:
                         value = entry.get("Utc") if isinstance(entry, dict) else None
                         utc = self._parse_utc(value) if isinstance(value, str) else None
@@ -1268,14 +1426,33 @@ class ReplaySessionManager:
                             candidate = utc - timedelta(milliseconds=frame["t"])
                         except OverflowError:
                             continue
-                        if abs(candidate - session.start_utc) <= timedelta(hours=12):
+                        if abs(candidate - session.start_utc) <= _RADIO_CLOCK_WINDOW:
                             candidates.add(candidate)
+                        elif (
+                            frame["t"] >= _DAY_MS
+                            and abs(utc - session.start_utc) <= _RADIO_CLOCK_WINDOW
+                            and not race_start_is_stale(utc, session.start_utc)
+                            and (
+                                stream == "ExtrapolatedClock"
+                                or entry.get("SessionStatus") == "Started"
+                            )
+                        ):
+                            inherited.add(candidate)
                     if len(candidates) == 1:
                         # A snapshot contributes at most one vote, never its size.
                         origins.append(candidates.pop())
                         samples += 1
                         if samples >= 128:
                             break
+                    elif not candidates and len(inherited) == 1:
+                        if stream == "SessionData":
+                            if len(dated_starts) < 128:
+                                dated_starts[frame["t"]] = inherited.pop()
+                        elif len(clocks) < 128:
+                            clocks.append(inherited.pop())
+        # An inherited clock must never displace ordinary clock evidence.
+        if not origins and dated_starts and clocks:
+            origins = [*dated_starts.values(), *clocks]
         # Millisecond truncation can put otherwise matching clocks 1 ms apart.
         origins.sort()
         first = 0
@@ -1285,16 +1462,39 @@ class ReplaySessionManager:
                 first += 1
             if last - first + 1 > len(best):
                 best = origins[first : last + 1]
-        if len(best) >= 2 and len(best) * 2 > len(origins):
-            return best[len(best) // 2]
-        return None
+        if len(best) < 2 or len(best) * 2 <= len(origins):
+            return None, _DAY_MS - 1
+        origin = best[len(best) // 2]
+        if abs(origin - session.start_utc) <= _RADIO_CLOCK_WINDOW:
+            return origin, _DAY_MS - 1
+
+        # A previous day's origin is valid only when both clocks agree and
+        # SessionStatus confirms the dated start at that exact elapsed time.
+        status = downloaded.get("SessionStatus")
+        if status is not None and set(clocks).intersection(best):
+            confirmed = False
+            last_ms = 0
+            with status.open(encoding="utf-8") as handle:
+                for line in handle:
+                    frame = json.loads(line)
+                    if not isinstance(frame["p"], dict):
+                        continue
+                    if (
+                        frame["p"].get("Status") == "Started"
+                        and dated_starts.get(frame["t"]) in best
+                    ):
+                        confirmed = True
+                    last_ms = max(last_ms, frame["t"])
+            if confirmed:
+                return origin, last_ms
+        return None, _DAY_MS - 1
 
     def _align_team_radio_stream_sync(
         self, downloaded: dict[str, Path], session: ReplaySession
     ) -> tuple[int, int]:
         """Align each capture UTC before merge/indexing; keep sorting bounded."""
         path = downloaded["TeamRadio"]
-        origin = self._session_clock_origin_sync(downloaded, session)
+        origin, last_ms = self._radio_clock_sync(downloaded, session)
         rejected = 0
         accepted = 0
 
@@ -1333,13 +1533,17 @@ class ReplaySessionManager:
                             continue
                         value = capture.get("Utc")
                         utc = self._parse_utc(value) if isinstance(value, str) else None
+                        if last_ms >= _DAY_MS and (
+                            utc is None
+                            or race_start_is_stale(utc, session.start_utc)
+                            or abs(utc - session.start_utc) > _RADIO_CLOCK_WINDOW
+                        ):
+                            continue
                         if origin is not None and utc is not None:
                             timestamp = (utc - origin) // timedelta(milliseconds=1)
                         else:
                             timestamp = frame["t"]
-                        # Without clock evidence a day-long radio prefix must not
-                        # inflate an ordinary F1 session. Preserve normal feeds.
-                        if not 0 <= timestamp < 86_400_000:
+                        if not 0 <= timestamp <= last_ms:
                             continue
                         kept = True
                         yield {
@@ -1497,11 +1701,7 @@ class ReplaySessionManager:
         lap_start_ms: dict[int, int] = {}
         qualifying_part_start_ms: dict[int, int] = {}
         current_qualifying_part: int | None = None
-        race_start_utc = (
-            expected_session.start_utc
-            if getattr(expected_session, "session_type", None) in ("Race", "Sprint")
-            else None
-        )
+        race_start_utc = _scheduled_race_start(expected_session)
         identity: dict[str, Any] = {
             "status": "missing",
             "session_id": expected_session.unique_id if expected_session else None,
@@ -1602,7 +1802,15 @@ class ReplaySessionManager:
                         current_qualifying_part = part
 
             for frame in group:
-                first_payloads.setdefault(frame.stream, deepcopy(frame.payload))
+                if (
+                    frame.stream not in _NO_FUTURE_INITIAL_DATA
+                    and frame.stream not in first_payloads
+                ):
+                    first_payloads[frame.stream] = (
+                        _without_future_grid(frame.payload)
+                        if frame.stream == "TimingAppData"
+                        else deepcopy(frame.payload)
+                    )
                 self._accumulate_seek_checkpoint_frame(accumulator, frame)
                 if (
                     frame.stream == "SessionStatus"
@@ -1655,12 +1863,7 @@ class ReplaySessionManager:
                 line_offset = offset
                 offset += len(raw_line)
                 try:
-                    decoded = json.loads(raw_line)
-                    frame = ReplayFrame(
-                        timestamp_ms=int(decoded["t"]),
-                        stream=str(decoded["s"]),
-                        payload=decoded["p"],
-                    )
+                    frame = _decode_replay_frame(raw_line, race_start_utc)
                 except (
                     UnicodeDecodeError,
                     json.JSONDecodeError,
@@ -1689,8 +1892,7 @@ class ReplaySessionManager:
         if initial_state is None:
             initial_state = {}
         for stream, payload in first_payloads.items():
-            if stream != "PitStopSeries":
-                initial_state.setdefault(stream, payload)
+            initial_state.setdefault(stream, payload)
         if (
             formation_best_delta is not None
             and formation_best_delta > FORMATION_SEARCH_WINDOW.total_seconds()
@@ -1699,6 +1901,7 @@ class ReplaySessionManager:
             formation_initial_state = None
         return {
             "total_frames": total_frames,
+            "session_clock_history": True,
             "duration_ms": duration_ms,
             "session_started_at_ms": session_started_at_ms,
             "formation_started_at_ms": formation_started_at_ms,
@@ -1926,6 +2129,73 @@ class ReplaySessionManager:
     def _has_timingapp_state(state: dict[str, Any]) -> bool:
         return isinstance(state, dict) and bool(state)
 
+    @staticmethod
+    def _observe_replay_sectors(
+        bests: SectorBests, timing: dict[str, Any], frame: ReplayFrame
+    ) -> None:
+        """Accumulate confirmed splits before the replay merges raw deltas."""
+        previous_part = bests.part
+        interrupted = bests.interrupted
+        bests.observe(frame.stream, frame.payload)
+        new_part = previous_part is not None and bests.part != previous_part
+        if new_part or (interrupted and not bests.interrupted):
+            # Neither a previous qualifying part nor an interrupted lap can
+            # seed the current splits. Confirmed bests are restored separately.
+            for line in timing.get("Lines", {}).values():
+                line.pop("Sectors", None)
+
+        if frame.stream != "TimingData" or not isinstance(
+            frame.payload.get("Lines"), dict
+        ):
+            return
+        for rn, row in frame.payload["Lines"].items():
+            if not isinstance(row, dict) or not isinstance(
+                delta := row.get("Sectors"), dict
+            ):
+                continue
+            line = timing.get("Lines", {}).get(rn, {})
+            old = line.get("Sectors")
+            if not isinstance(old, (dict, list)):
+                continue
+            # Preserve flags and mini-sectors. Only clear times that would
+            # otherwise reappear when a checkpoint merges separate deltas.
+            if (
+                row.get("InPit", line.get("InPit"))
+                and isinstance(delta.get("2"), dict)
+                and delta["2"].get("Value") == ""
+                and isinstance(row.get("LastLapTime"), dict)
+            ):
+                # A pit stop may clear the finish before clearing S1/S2.
+                clear = (0, 1)
+            elif (
+                isinstance(delta.get("0"), dict)
+                and delta["0"].get("Value")
+                and bests.raw.get(rn, {}).get(0, {}).get("candidate")
+            ):
+                # Match live progress even when S1 omits the usual resets.
+                clear = (1, 2)
+            elif isinstance(delta.get("1"), dict) and delta["1"].get("Value"):
+                # S2 can start an out-lap without a preceding S1 reset.
+                slots = bests.raw.get(rn, {})
+                second = slots.get(1, {}).get("candidate")
+                finish = slots.get(2, {}).get("candidate")
+                if (
+                    not second
+                    or not finish
+                    or (second["lap"] or 0) <= (finish["lap"] or 0)
+                ):
+                    continue
+                clear = (2,)
+            else:
+                continue
+            for i in clear:
+                if isinstance(old, list):
+                    split = old[i] if i < len(old) else None
+                else:
+                    split = old.get(str(i))
+                if isinstance(split, dict):
+                    split.pop("Value", None)
+
     def _merge_timingdata_state(self, state: dict[str, Any], payload: dict) -> None:
         """Accumulate TimingData frames into a replay bootstrap snapshot."""
         if not isinstance(payload, dict):
@@ -1983,7 +2253,9 @@ class ReplaySessionManager:
 
     @staticmethod
     def _has_timingdata_state(state: dict[str, Any]) -> bool:
-        return isinstance(state, dict) and bool(state.get("Lines"))
+        return isinstance(state, dict) and (
+            bool(state.get("Lines")) or state.get("SessionPart") is not None
+        )
 
     def _merge_lap_history_state(
         self,
@@ -2217,9 +2489,11 @@ class ReplaySessionManager:
         }
         timingapp_state: dict[str, Any] = {}
         timingdata_state: dict[str, Any] = {}
+        sector_bests = SectorBests()
         lap_history_state: dict[str, Any] = {}
         last_lap_times: dict[str, str] = {}
         tyre_boundary_state: dict[str, Any] = {}
+        grid = _ReplayGrid()
         session_start_index = 0
 
         for frame_index, frame in enumerate(frames):
@@ -2227,6 +2501,9 @@ class ReplaySessionManager:
                 break
             if frame.stream in skip_initial:
                 continue
+            if frame.stream in _SECTOR_STREAMS and isinstance(frame.payload, dict):
+                frame = _correct_pit_finishes(frame)
+                self._observe_replay_sectors(sector_bests, timingdata_state, frame)
             if frame.stream == "SessionInfo" and isinstance(frame.payload, dict):
                 info, changed = self._merge_replay_session_info(
                     initial_state.get("SessionInfo", {}), frame.payload
@@ -2236,23 +2513,34 @@ class ReplaySessionManager:
                     topthree_state = {"lines": [None, None, None], "withheld": False}
                     timingapp_state.clear()
                     timingdata_state.clear()
+                    sector_bests = SectorBests()
                     lap_history_state.clear()
                     last_lap_times.clear()
                     tyre_boundary_state.clear()
+                    grid = _ReplayGrid()
                     session_start_index = frame_index
                 initial_state["SessionInfo"] = info
+            elif frame.stream == "SessionData" and isinstance(frame.payload, dict):
+                self._merge_session_data(initial_state, frame.payload)
             elif frame.stream == "TopThree" and isinstance(frame.payload, dict):
                 self._merge_topthree_state(topthree_state, frame.payload)
             elif frame.stream == "TimingAppData" and isinstance(frame.payload, dict):
+                grid.observe_timing(frame.payload, lap_history_state)
+                self._merge_timingapp_state(timingapp_state, frame.payload)
                 self._merge_timingapp_lap_history_state(
                     lap_history_state, frame.payload
                 )
-                self._merge_timingapp_state(timingapp_state, frame.payload)
             elif frame.stream == "TimingData" and isinstance(frame.payload, dict):
                 self._merge_lap_history_state(
                     lap_history_state, last_lap_times, frame.payload
                 )
                 self._merge_timingdata_state(timingdata_state, frame.payload)
+            elif frame.stream == "ChampionshipPrediction" and isinstance(
+                frame.payload, dict
+            ):
+                self._deep_merge_replay_state(
+                    initial_state.setdefault(frame.stream, {}), frame.payload
+                )
             elif frame.stream == "DriverRaceInfo" and isinstance(frame.payload, dict):
                 self._extract_grid_from_driver_race_info(
                     lap_history_state, frame.payload
@@ -2266,6 +2554,8 @@ class ReplaySessionManager:
                     initial_state.setdefault("LapCount", {}).update(frame.payload)
                 else:
                     initial_state[frame.stream] = frame.payload
+            if frame.stream in ("SessionInfo", "SessionStatus"):
+                grid.observe_status(frame.payload)
             accumulate_tyre_boundaries(
                 tyre_boundary_state,
                 frame.stream,
@@ -2281,13 +2571,15 @@ class ReplaySessionManager:
         if self._has_timingapp_state(timingapp_state):
             initial_state["TimingAppData"] = timingapp_state
         if self._has_timingdata_state(timingdata_state):
+            timingdata_state["_f1_sector_bests"] = sector_bests.snapshot()
             initial_state["TimingData"] = timingdata_state
+        grid.export(timingapp_state, lap_history_state)
         export_tyre_boundaries(tyre_boundary_state, lap_history_state)
         if self._has_lap_history_state(lap_history_state):
             initial_state["LapHistory"] = lap_history_state
 
         streams_needing_first = (
-            set(REPLAY_STREAMS) - set(initial_state.keys()) - skip_initial
+            set(REPLAY_STREAMS) - set(initial_state) - _NO_FUTURE_INITIAL_DATA
         )
         if streams_needing_first:
             for frame in frames[session_start_index:]:
@@ -2305,7 +2597,9 @@ class ReplaySessionManager:
                     elif frame.stream == "TimingAppData" and isinstance(
                         frame.payload, dict
                     ):
-                        self._merge_timingapp_state(timingapp_state, frame.payload)
+                        self._merge_timingapp_state(
+                            timingapp_state, _without_future_grid(frame.payload)
+                        )
                         if self._has_timingapp_state(timingapp_state):
                             initial_state["TimingAppData"] = timingapp_state
                             streams_needing_first.discard("TimingAppData")
@@ -2340,9 +2634,11 @@ class ReplaySessionManager:
             },
             "timingapp_state": {},
             "timingdata_state": {},
+            "sector_bests": SectorBests(),
             "lap_history_state": {},
             "last_lap_times": {},
             "tyre_boundary_state": {},
+            "grid": _ReplayGrid(),
         }
 
     @staticmethod
@@ -2441,6 +2737,32 @@ class ReplaySessionManager:
                     )
                     current_entries[str(item_key)] = deepcopy(item)
 
+    @staticmethod
+    def _merge_session_data(state: dict[str, Any], payload: dict) -> None:
+        """Keep dated part and status events together without retaining every lap."""
+        old = state.get("SessionData")
+        current = state["SessionData"] = deepcopy(payload)
+        if not isinstance(old, dict):
+            return
+        for series, event_key in (
+            ("Series", "QualifyingPart"),
+            ("StatusSeries", "SessionStatus"),
+        ):
+            previous = old.get(series)
+            delta = current.get(series, {})
+            if not isinstance(previous, (dict, list)) or not isinstance(delta, dict):
+                continue
+            rows = (
+                previous.items() if isinstance(previous, dict) else enumerate(previous)
+            )
+            events = {
+                str(key): row
+                for key, row in rows
+                if isinstance(row, dict) and row.get(event_key)
+            }
+            if events:
+                current[series] = {**events, **delta}
+
     def _accumulate_seek_checkpoint_frame(
         self,
         accumulator: dict[str, Any],
@@ -2448,6 +2770,12 @@ class ReplaySessionManager:
     ) -> None:
         if not isinstance(frame.payload, dict):
             return
+
+        if frame.stream in _SECTOR_STREAMS:
+            frame = _correct_pit_finishes(frame)
+            self._observe_replay_sectors(
+                accumulator["sector_bests"], accumulator["timingdata_state"], frame
+            )
 
         state: dict[str, Any] = accumulator["state"]
         if frame.stream == "SessionInfo":
@@ -2459,13 +2787,18 @@ class ReplaySessionManager:
                 accumulator.update(self._new_seek_checkpoint_accumulator())
                 state = accumulator["state"]
             state["SessionInfo"] = info
+        elif frame.stream == "SessionData":
+            self._merge_session_data(state, frame.payload)
         elif frame.stream == "TopThree":
             self._merge_topthree_state(accumulator["topthree_state"], frame.payload)
         elif frame.stream == "TimingAppData":
+            accumulator["grid"].observe_timing(
+                frame.payload, accumulator["lap_history_state"]
+            )
+            self._merge_timingapp_state(accumulator["timingapp_state"], frame.payload)
             self._merge_timingapp_lap_history_state(
                 accumulator["lap_history_state"], frame.payload
             )
-            self._merge_timingapp_state(accumulator["timingapp_state"], frame.payload)
         elif frame.stream == "TimingData":
             self._merge_lap_history_state(
                 accumulator["lap_history_state"],
@@ -2477,12 +2810,12 @@ class ReplaySessionManager:
             self._merge_race_control_checkpoint_state(state, frame.payload)
         elif frame.stream == "PitStopSeries":
             self._merge_pitstop_checkpoint_state(state, frame.payload)
-        elif frame.stream in {"DriverList", "DriverRaceInfo"}:
+        elif frame.stream in {"DriverList", "DriverRaceInfo", "ChampionshipPrediction"}:
             if frame.stream == "DriverList":
                 self._extract_grid_from_driverlist(
                     accumulator["lap_history_state"], frame.payload
                 )
-            else:
+            elif frame.stream == "DriverRaceInfo":
                 self._extract_grid_from_driver_race_info(
                     accumulator["lap_history_state"], frame.payload
                 )
@@ -2495,6 +2828,8 @@ class ReplaySessionManager:
             state.setdefault("LapCount", {}).update(frame.payload)
         else:
             state[frame.stream] = deepcopy(frame.payload)
+        if frame.stream in ("SessionInfo", "SessionStatus"):
+            accumulator["grid"].observe_status(frame.payload)
         accumulate_tyre_boundaries(
             accumulator["tyre_boundary_state"],
             frame.stream,
@@ -2520,9 +2855,12 @@ class ReplaySessionManager:
 
         timingdata_state = accumulator["timingdata_state"]
         if self._has_timingdata_state(timingdata_state):
-            state["TimingData"] = deepcopy(timingdata_state)
+            snapshot = deepcopy(timingdata_state)
+            snapshot["_f1_sector_bests"] = accumulator["sector_bests"].snapshot()
+            state["TimingData"] = snapshot
 
         lap_history_state = deepcopy(accumulator["lap_history_state"])
+        accumulator["grid"].export(state.get("TimingAppData", {}), lap_history_state)
         export_tyre_boundaries(accumulator["tyre_boundary_state"], lap_history_state)
         if self._has_lap_history_state(lap_history_state):
             state["LapHistory"] = deepcopy(lap_history_state)
@@ -3021,7 +3359,9 @@ class ReplayTransport:
                     with open(self._index.frames_file, "rb") as f:
                         if start_offset > 0:
                             f.seek(start_offset)
-                        for frame in _ordered_replay_frames(f):
+                        for frame in _ordered_replay_frames(
+                            f, self._index.race_start_utc
+                        ):
                             if self._closed:
                                 break
                             try:
@@ -3399,13 +3739,14 @@ class ReplayController:
         start_exclusive_ms: int,
         end_inclusive_ms: int,
         seek_index: list[dict[str, int]] | None = None,
+        race_start_utc: datetime | None = None,
     ) -> list[ReplayFrame]:
         frames: list[ReplayFrame] = []
         start_offset = _seek_offset_for_ms(seek_index, start_exclusive_ms)
         with open(frames_file, "rb") as handle:
             if start_offset > 0:
                 handle.seek(start_offset)
-            for frame in _ordered_replay_frames(handle):
+            for frame in _ordered_replay_frames(handle, race_start_utc):
                 if frame.timestamp_ms > end_inclusive_ms:
                     break
                 if frame.timestamp_ms > start_exclusive_ms:
@@ -3447,6 +3788,7 @@ class ReplayController:
                 start_exclusive_ms=start_exclusive_ms,
                 end_inclusive_ms=end_inclusive_ms,
                 seek_index=index.seek_index,
+                race_start_utc=index.race_start_utc,
             )
         )
         if not self._control_is_current(index, generation):

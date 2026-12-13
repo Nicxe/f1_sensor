@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import math
 from typing import Any
 
+from .data_helpers import _parse_lap_time_to_secs
 from .lap_history import MAX_TYRE_STINTS_PER_DRIVER
 
 _BOUNDARY_CONTEXT = (
@@ -307,12 +309,51 @@ def observe_tyre_boundaries(
     return changed
 
 
+def _update_best(stint: dict, time: Any) -> bool:
+    """Keep a single best, including when restoring untrusted checkpoint data."""
+    if not isinstance(time, str) or not time.strip():
+        return False
+    try:
+        seconds = _parse_lap_time_to_secs(time.strip())
+    except (ValueError, OverflowError):
+        return False
+    current = stint.get("best_lap_time_secs")
+    if (
+        not math.isfinite(seconds)
+        or seconds <= 0
+        or (current is not None and current <= seconds)
+    ):
+        return False
+    stint.update(best_lap_time=time, best_lap_time_secs=seconds)
+    return True
+
+
+def record_stint_best(
+    history: dict, time: Any, source_index: int | None = None
+) -> bool:
+    """Use the active set at the finish line, or the explicitly timed app row."""
+    stints = history.get("stints", [])
+    index = (
+        source_index if source_index is not None else history.get("current_stint_index")
+    )
+    if not isinstance(index, int) or not 0 <= index < len(stints):
+        return False
+    # A same-set continuation contributes to its physical set.
+    for i in range(index, -1, -1):
+        stint = stints[i]
+        if stint.get("source_seen") is not False and not is_tyre_continuation(
+            stints, stint
+        ):
+            return _update_best(stint, time)
+    return False
+
+
 def accumulate_tyre_boundaries(
     drivers: dict, stream: str, payload: dict, *, session_lap: int | None
 ) -> None:
     """Observe the same chronological anchors while indexing recorded frames.
 
-    This bounded replay summary stores boundary evidence only. Live tyre
+    This bounded summary also keeps the best time for each set. Live tyre
     compounds and counters still come from the ordinary TimingAppData snapshot.
     """
     if stream == "LapCount":
@@ -335,6 +376,11 @@ def accumulate_tyre_boundaries(
         history = entry["tyre_history"]
         previous = history.get("current_stint_index")
         if stream == "TimingData":
+            last = row.get("LastLapTime")
+            if last:
+                record_stint_best(
+                    history, last.get("Value") if isinstance(last, dict) else last
+                )
             if (count := lap_count(row.get("NumberOfLaps"))) is not None:
                 history["timing_completed_laps"] = count
             if isinstance(row.get("InPit"), bool):
@@ -384,6 +430,8 @@ def accumulate_tyre_boundaries(
                     first_seen=first_seen,
                     compound_updated="Compound" in values,
                 )
+                if values.get("LapTime"):
+                    record_stint_best(history, values["LapTime"], index)
                 if (
                     "TotalLaps" in values
                     and (target.get("total_laps") or 0) > before_laps
@@ -405,7 +453,9 @@ def export_tyre_boundaries(drivers: dict, lap_history: dict) -> None:
         }
         metadata["stints"] = {
             str(stint["stint_index"]): {
-                key: stint[key] for key in _STINT_BOUNDARIES if key in stint
+                key: stint[key]
+                for key in (*_STINT_BOUNDARIES, "best_lap_time")
+                if key in stint
             }
             for stint in history["stints"]
             if stint.get("source_seen") is True
@@ -430,7 +480,8 @@ def restore_tyre_boundaries(entry: dict, metadata: Any) -> bool:
         ):
             history[key] = value
     summaries = metadata.get("stints", {})
-    if isinstance(summaries, dict):
+    if isinstance(summaries, dict) and summaries:
+        history["replay_bests_restored"] = True
         for key, values in summaries.items():
             index = lap_count(key)
             if (
@@ -442,6 +493,7 @@ def restore_tyre_boundaries(entry: dict, metadata: Any) -> bool:
             stints = history["stints"]
             while len(stints) <= index:
                 stints.append({"stint_index": len(stints), "source_seen": False})
+            _update_best(stints[index], values.get("best_lap_time"))
             for name in _STINT_BOUNDARIES:
                 value = lap_count(values.get(name))
                 if (

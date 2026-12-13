@@ -10,12 +10,12 @@ from unittest.mock import AsyncMock
 
 from homeassistant.helpers.entity_platform import async_get_platforms
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import binary_sensor, sensor
 from custom_components.f1_sensor.const import DOMAIN
 from custom_components.f1_sensor.entity import F1BaseEntity
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.mark.asyncio

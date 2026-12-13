@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock
 
 from homeassistant.config_entries import ConfigEntryState
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor.analysis import Phase4AnalysisStore
@@ -22,6 +21,7 @@ from custom_components.f1_sensor.replay_mode import (
     ReplayState,
 )
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.tests.test_phase_4_analysis import _timing_pair
 
 

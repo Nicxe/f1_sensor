@@ -1,15 +1,27 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, defaultFields, fieldDefinition, moduleFields, timingFields, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
+const [{ LitElement, html, css, repeat }, configAPI, { MODULES, PRESETS, FIELDS, isPitField, defaultFields, fieldDefinition, moduleFields, timingFields, teammateDuelSources, teamStatisticsFields, teamStatisticsSources, INCIDENT_SIGNALS, label, moduleTitle, moduleFocusKinds }, { sharedStyles, words }, { watchEntries, watchCardData, HistoryResources }, { visibilityMet }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./config.js'), load('./catalog.js'), load('./view.js'), load('./connection.js'), load('./visibility.js'),
 ]);
 await load('./arranger.js');
+const { teamStatisticsModel } = await load('./team-statistics.js');
 const { source, array, sessionContext, lapChartModel, spoilerState, accentTeams } = await load('./data.js');
 const { telemetryPlan, telemetryModel } = await load('./telemetry-data.js');
 const { replayModel } = await load('./data.js');
 const { cardAccent, PALETTES, SIGNALS } = await load('./semantics.js');
 let telemetryLoading;
 const { teammateDuelModel, resultChoices, resultsModel, standingsModel, progressionModel, archiveModel, archivePlan } = await load('./season-data.js');
+
+const teamPresets = {
+  team_overview: MODULES.team_statistics.defaultFields,
+  team_performance: ['team_gp_points', 'team_wins', 'team_podiums', 'team_fastest_laps', 'team_best_finish', 'team_avg_finish', 'team_avg_points'],
+  team_pair: ['team_one_two', 'team_double_podium', 'team_both_points', 'team_one_points', 'team_no_points', 'team_both_classified'],
+  team_status: ['team_dnf', 'team_dns', 'team_dsq', 'team_unknown', 'team_unclassified', 'team_double_dnf', 'team_finish_rate', 'team_laps', 'team_distance_pct', 'team_finish_streak'],
+  team_qualifying: ['team_qualifying_first', 'team_avg_qualifying', 'team_q2', 'team_q3', 'team_both_q3', 'team_front_row', 'team_qualifying_gain', 'team_qualifying_gap'],
+  team_sprint: ['team_sprint_points', 'team_sprint_wins', 'team_sprint_podiums', 'team_sprint_one_two', 'team_sprint_both_points', 'team_sprint_dnf', 'team_sprint_unknown', 'team_sprint_share'],
+  team_pits: MODULES.team_statistics.fields.filter(isPitField),
+  team_form: ['team_points', 'team_avg_points', 'team_best_weekend', 'team_worst_weekend', 'team_scoreless_weekends', 'team_points_streak', 'team_scoreless_streak'],
+};
 
 export class F1SensorCardEditor extends LitElement {
   static properties = { hass: { attribute: false }, config: { state: true }, selected: { state: true }, error: { state: true }, pendingPreset: { state: true }, entries: { state: true }, transfer: { state: true }, templateName: { state: true }, pendingTemplate: { state: true }, templateEntry: { state: true }, arranging: { state: true } };
@@ -88,7 +100,7 @@ export class F1SensorCardEditor extends LitElement {
     const module = this.config?.modules.find(item => item.id === this.selected);
     this.syncEditorSource(entry, module);
     this.telemetry.sync(this.hass, this.isConnected && entry && module?.type === 'telemetry' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? telemetryPlan(module, entry, replayModel(this.hass, entry), query => this.telemetry.read(query)).requests : []);
-    this.archive.sync(this.hass, this.isConnected && entry && module?.type === 'archive' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? archivePlan(module, entry.entry_id, query => this.archive.read(query)).requests : []);
+    this.archive.sync(this.hass, this.isConnected && entry && module?.type === 'archive' && module.options.content !== 'pit_stop_statistics' && spoilerState(this.hass, entry, this.config.context.spoilers) === 'clear' ? archivePlan(module, entry.entry_id, query => this.archive.read(query)).requests : []);
   }
   editorDataEntry(entry) {
     if (!entry) return null;
@@ -101,9 +113,12 @@ export class F1SensorCardEditor extends LitElement {
   syncEditorSource(entry, module) {
     const wanted = new Set();
     if (this.isConnected && this.hass?.connection && entry) {
-      if (module?.type === 'teammate_duels') {
+      if (module?.type === 'team_statistics' || (module?.type === 'teammate_duels' && module.options.start_pair === 'preset')) {
         wanted.add('session_context');
-        if (spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') wanted.add('teammate_duels');
+        if (module.enabled && spoilerState(this.hass, this.editorDataEntry(entry), this.config.context.spoilers) === 'clear') {
+          const keys = module.type === 'team_statistics' ? teamStatisticsSources(module) : teammateDuelSources(module);
+          for (const key of keys) wanted.add(key);
+        }
       }
       if (module?.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta') wanted.add('driver_list');
     }
@@ -153,6 +168,7 @@ export class F1SensorCardEditor extends LitElement {
     const missing = saved && !this.entries.some(entry => entry.entry_id === saved);
     if (missing && !this.templateEntry) { this.error = this.w('modular.choose_an_f1_sensor_installation_for_this_template'); return; }
     const card = configAPI.copyConfig(this.pendingTemplate.card);
+    for (const module of card.modules) configAPI.renewDuelPreference(module);
     if (missing) card.f1_entry_id = this.templateEntry;
     this.updateConfig(() => card);
     this.selected = card.modules[0]?.id ?? '';
@@ -197,9 +213,46 @@ export class F1SensorCardEditor extends LitElement {
           if (key === 'session_key') module.options.selected = [];
         }
         module.options[key] = value;
+        if (module.type === 'teammate_duels' && key === 'start_pair' && value === 'last' && !module.options.preference_id) {
+          configAPI.renewDuelPreference(module);
+        }
       }
       return config;
     });
+  }
+  teamStatisticsPreset(module) {
+    const current = Object.keys(teamPresets).find(key => JSON.stringify(teamPresets[key]) === JSON.stringify(module.fields));
+    return this.select(this.w('modular.team_preset'), current ?? '', [
+      ...(current ? [] : [['', this.w('modular.team_custom')]]), ...Object.keys(teamPresets).map(key => [key, this.w(`modular.${key}`)]),
+    ], preset => {
+      if (preset) this.setModule('fields', [...teamPresets[preset]]);
+    });
+  }
+  teamStatisticsOptions(module, entry, key, option, title, value) {
+    if (key === 'sort') {
+      const fields = teamStatisticsFields(module).filter(id => FIELDS[id].sortable);
+      if (!fields.length) return '';
+      return this.select(title, fields.includes(value) ? value : fields[0],
+        fields.map(id => [id, this.fieldName(module, id)]), next => this.setOption(key, next));
+    }
+    if (key === 'period' || key === 'presentation') {
+      return this.select(title, value, option.values.map(id => [id, this.w(`modular.team_${key}_${id}`)]), next => this.setOption(key, next));
+    }
+    if (key !== 'selected' && module.options.period !== 'custom') return '';
+    const selected = this.editorDataEntry(entry);
+    const clear = module.enabled && selected && spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
+    const model = clear ? teamStatisticsModel(this.hass, selected, module, { spoilers: this.config.context.spoilers }) : null;
+    const rounds = model?.allRounds ?? [];
+    if (key === 'selected') {
+      const teams = new Map(model?.teams.map(team => [team.id, team.name]));
+      for (const id of value) if (!teams.has(id)) teams.set(id, `${id} · ${this.w('modular.saved_selection_unavailable')}`);
+      return html`<p>${title}</p><p class="muted">${this.w(model?.teams.length ? 'modular.team_selection_help' : 'modular.team_options_empty')}</p>
+        ${[...teams].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) =>
+          this.check(name, value.includes(id), checked => this.setOption(key, checked ? [...value, id] : value.filter(item => item !== id))))}`;
+    }
+    const choices = rounds.map(item => [String(item.round), `${item.round} · ${item.race_name ?? ''}`]);
+    if (value && !choices.some(([id]) => id === value)) choices.push([value, this.w('modular.saved_selection_unavailable')]);
+    return this.select(title, value, [['', this.w('modular.all_available_rounds')], ...choices], next => this.setOption(key, next));
   }
   telemetryPicker(module) {
     const entry = this.config.f1_entry_id ? this.entries.find(entry => entry.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
@@ -379,7 +432,8 @@ export class F1SensorCardEditor extends LitElement {
     const archiveFields = archiveState?.fields ?? null;
     const module = saved.type === 'timing' ? { ...saved, fields: timingFields(saved, sessionContext(this.hass, entry).name) } : archiveFields ? { ...saved, fields: archiveFields } : saved;
     const available = moduleFields(module), tyreHistory = module.type === 'tyres' && module.options.content === 'history';
-    const fields = tyreHistory ? ['position', 'tyre_age'] : [...module.fields, ...available.filter(id => !module.fields.includes(id))];
+    const seasonPits = module.type === 'archive' && module.options.content === 'pit_stop_statistics';
+    const fields = seasonPits ? [] : tyreHistory ? ['position', 'tyre_age'] : [...module.fields, ...available.filter(id => !module.fields.includes(id))];
     const index = this.config.modules.findIndex(item => item.id === module.id);
     return html`<section class="selected-module" aria-label=${this.w('modular.selected_module')}><div class="selected-module-heading"><span class="module-number" aria-hidden="true">${index + 1}</span><div><p class="scope-kicker">${this.w('modular.editing_module_value_of_length', { value: index + 1, length: this.config.modules.length })}</p><h4>${moduleTitle(module, this.language)}</h4><p class="scope-description">${this.w('modular.only_this_module_is_affected_by_the_settings_below')}</p></div></div>
       ${this.input(this.w('modular.module_title'), module.title, value => this.setModule('title', value))}
@@ -399,7 +453,8 @@ export class F1SensorCardEditor extends LitElement {
         <p class="muted">${this.w('modular.session_details_and_status_labels_remain_visible_when_the_title_is_hidden')}</p>
       </details>
       ${['timing', 'archive'].includes(module.type) && module.options.profile !== 'custom' && (module.type !== 'archive' || module.options.content === 'classification') ? html`<p class="muted">${this.w('modular.this_profile_chooses_the_columns_changing_a_checkbox_or_order_switches_to_custom_columns')}</p>` : ''}
-      <details open><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
+      ${module.type === 'team_statistics' ? this.teamStatisticsPreset(module) : ''}
+      <details ?open=${module.type !== 'team_statistics'}><summary>${this.w('modular.content_and_columns')}</summary>${module.type === 'map' ? html`<p class="muted"><strong>${this.w('modular.track_markings')} · ${this.w('modular.experimental')}.</strong> ${this.w('modular.track_markings_experimental_note')}</p>` : ''}${seasonPits ? html`<p class="muted">${this.w('modular.archive_pits_help')}</p>` : ''}${tyreHistory ? html`<p class="muted">${this.w('modular.tyre_history_fixed_columns')}</p>` : ''}${module.type === 'timing' ? html`<p class="muted">${this.w('modular.timing_position_change_help')}</p>` : ''}${['teammate_duels', 'team_statistics'].includes(module.type) ? html`<p class="muted">${this.w('modular.pit_field_help')}</p>` : ''}${repeat(fields, id => id, id => html`<div class="field-row">
         ${this.check(this.fieldName(module, id, archiveState?.sessionKind), module.fields.includes(id), checked => this.toggleField('fields', module.fields, id, checked))}
         ${module.fields.includes(id) && !tyreHistory ? html`<button aria-label=${`${this.w('modular.move_up')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === 0} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]]; this.setModule('fields', fields); }}>↑</button><button aria-label=${`${this.w('modular.move_down')} ${label(fieldDefinition(module, id), this.language) || id}`} ?disabled=${module.fields.indexOf(id) === module.fields.length - 1} @click=${() => { const fields = [...module.fields], index = fields.indexOf(id); [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]]; this.setModule('fields', fields); }}>↓</button>` : ''}
         ${!available.includes(id) ? html`<small class="muted">${this.w('modular.saved_not_used_by_this_view')}</small>` : ''}
@@ -418,6 +473,9 @@ export class F1SensorCardEditor extends LitElement {
       </details>` : ''}
       <details><summary>${this.w('modular.module_options')}</summary>${Object.entries(definition?.options ?? {}).map(([key, option]) => {
         const title = module.type === 'incidents' && module.options.content === 'track_limits_summary' && key === 'rows' ? this.w('modular.maximum_drivers') : label(option, this.language), value = module.options[key];
+        if (module.type === 'team_statistics' && ['selected', 'period', 'presentation', 'sort', 'start_round', 'end_round'].includes(key)) {
+          return this.teamStatisticsOptions(module, entry, key, option, title, value);
+        }
         if (module.type === 'radar' && key === 'zoom') return html`${this.select(title, String(value), Array.from({ length: option.max - option.min + 1 }, (_, index) => { const zoom = String(option.min + index); return [zoom, zoom]; }), value => this.setOption(key, Number(value)))}<p class="muted">${this.w('modular.radar_default_zoom_help')}</p>`;
         if (module.type === 'radar' && key === 'show_circuit_selector') return html`${this.check(title, value, value => this.setOption(key, value))}<p class="muted">${this.w('modular.radar_circuit_selector_help')}</p>`;
         const trace = module.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta';
@@ -427,6 +485,7 @@ export class F1SensorCardEditor extends LitElement {
           if (trace && key === 'anchor_lap') return html`${this.input(title, value, value => this.setOption(key, value), 'number')}<p class="muted">${this.w('modular.race_trace_anchor_help')}</p>`;
         }
         if (module.type === 'archive') {
+          if (seasonPits && !['content', 'year', 'show_session_selector', 'spoiler_placeholder'].includes(key)) return '';
           const chart = module.options.content !== 'classification';
           if (chart && ['profile', 'sort', 'direction', 'rows'].includes(key) || !chart && ['presentation', 'start_lap', 'end_lap', 'series_limit'].includes(key)) return '';
           if (['source_choice', 'source_list'].includes(option.type)) {
@@ -493,11 +552,18 @@ export class F1SensorCardEditor extends LitElement {
           if (value && !choices.some(([id]) => id === value)) choices.push([value, `${value} · ${this.w('modular.saved_selection')}`]);
           return this.select(title, value, [['', this.w('modular.all_available_rounds')], ...choices], value => this.setOption(key, value));
         }
+        if (module.type === 'teammate_duels' && option.type === 'enum') {
+          if (key === 'start_pair' && !module.options.show_selector) return '';
+          const names = key === 'presentation'
+            ? { comparison: 'modular.duel_comparison', table: 'modular.duel_table' }
+            : { last: 'modular.duel_start_last', preset: 'modular.duel_start_preset' };
+          return this.select(title, value, option.values.map(id => [id, this.w(names[id])]), next => this.setOption(key, next));
+        }
         if (module.type === 'teammate_duels' && key === 'pair') {
-          const entry = this.config.f1_entry_id ? this.entries.find(item => item.entry_id === this.config.f1_entry_id) : this.entries.length === 1 ? this.entries[0] : null;
+          if (module.options.start_pair !== 'preset') return '';
           const selected = this.editorDataEntry(entry);
-          const clear = spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
-          const choices = clear ? teammateDuelModel(this.hass, selected, module).pairs.map(pair => [pair.id, pair.label]) : [];
+          const clear = module.enabled && selected && spoilerState(this.hass, selected, this.config.context.spoilers) === 'clear';
+          const choices = clear ? teammateDuelModel(this.hass, selected, module, { preview: true }).pairs.map(pair => [pair.id, pair.label]) : [];
           if (value && !choices.some(([id]) => id === value)) choices.push([value, this.w('modular.saved_selection_unavailable')]);
           return this.select(title, value, [['', this.w('modular.duel_first_pair')], ...choices], value => this.setOption(key, value));
         }
@@ -531,6 +597,7 @@ export class F1SensorCardEditor extends LitElement {
   optionName(value) {
     const calendarLabels = { none: ['None'], round: ['Round'], circuit: ['Circuit'], location: ['Location'], show: ['Show'], dim: ['Mark past starts'], label: ['Show label'] };
     if (calendarLabels[value]) return this.w(...calendarLabels[value]);
+    if (value === 'pit_stop_statistics') return this.w('modular.archive_pits_title');
     if (value === 'history') return this.w('modular.tyre_history');
     if (value === 'cumulative_lap_delta') return this.w('modular.race_trace_title');
     if (value === 'time_s') return this.w('modular.time_from_lap_start_s');

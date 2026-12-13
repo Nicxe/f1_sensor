@@ -11,15 +11,15 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components import f1_sensor as f1
 from custom_components.f1_sensor.const import DOMAIN, SUPPORTED_SENSOR_KEYS
 from custom_components.f1_sensor.replay_mode import ReplayState
 from custom_components.f1_sensor.session_rain_risk import parse_session_rain_risk
+from custom_components.f1_sensor.tests.ha_helpers import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 from custom_components.f1_sensor.tests.test_replay_seek import _build_index
 
 

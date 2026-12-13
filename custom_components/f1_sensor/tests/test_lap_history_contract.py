@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import LiveDriversCoordinator
 from custom_components.f1_sensor.card_data import CardDataStore
@@ -16,6 +15,7 @@ from custom_components.f1_sensor.live_delay import LiveDelayController
 from custom_components.f1_sensor.live_window import LiveAvailabilityTracker
 from custom_components.f1_sensor.no_spoiler import NoSpoilerModeManager
 from custom_components.f1_sensor.signalr import timing_source_payload
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 @pytest.mark.parametrize("number", [2, "2", "02"])

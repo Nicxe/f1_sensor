@@ -1768,6 +1768,49 @@ test('historical archive shows lap gaps, inverted positions and accessible data 
   await expect(page.getByRole('combobox', { name: 'Session', exact: true })).toHaveCount(0);
 });
 
+for (const [session, action] of [['race', 'Retry archive'], ['practice', 'Check for updated results']]) {
+  test(`archive classification disables "${action}" until the frozen card resumes`, async ({ page }) => {
+    await page.evaluate(session => {
+      window.mountModular({ config: { context: { show_freeze_control: true }, modules: [{ type: 'archive', options: {
+        year: 2024, round: '1', session_key: `demo:2024:1:${session}`,
+      } }] } });
+      const card = window.fixtureCard, demo = window.fixtureDemo;
+      const connection = new EventTarget(); connection.connected = true;
+      connection.subscribeEvents = async () => () => {};
+      connection.subscribeMessage = async () => () => {};
+      window.resultRequests = 0;
+      card.previewData = null;
+      card.hass = { ...demo.hass, connection, callWS: async query => {
+        if (query.type === 'f1_sensor/entities') return demo.preview.entries;
+        const payload = demo.preview.history(query).data.payload;
+        if (query.type === 'f1_sensor/history/catalog') {
+          payload.meetings[0].sessions[0].coverage = { results: 'on_demand' };
+          return payload;
+        }
+        if (query.type !== 'f1_sensor/history/results') throw new Error('Unexpected request');
+        window.resultRequests++;
+        if (session === 'race' && window.resultRequests === 1) throw new Error('Temporary failure');
+        payload.results[0].driver_name = `Result ${window.resultRequests}`;
+        if (session === 'race') return payload;
+        return { ...payload, year: query.year, round: query.round, session_key: query.session_key, session_type: query.session_type,
+          coverage: { source: 'jolpica_alpha', results: 'available' }, retry_at: '2024-02-14T00:00:00Z' };
+      } };
+    }, session);
+    const refresh = page.getByRole('button', { name: action, exact: true });
+    await expect(refresh).toBeEnabled();
+    await page.getByRole('button', { name: 'Freeze view', exact: true }).click();
+    await expect(refresh).toBeDisabled();
+    await refresh.evaluate(button => button.click());
+    expect(await page.evaluate(() => window.resultRequests)).toBe(1);
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(refresh).toBeEnabled();
+    const count = await page.evaluate(() => window.resultRequests);
+    await refresh.click();
+    await expect(page.getByRole('button', { name: new RegExp(`Result ${count + 1}`) })).toBeVisible();
+    expect(await page.evaluate(() => window.resultRequests)).toBe(count + 1);
+  });
+}
+
 test('archive discards late sessions, retries manually, and clears requests and results under spoiler protection', async ({ page }) => {
   await page.evaluate(() => {
     window.mountModular({ config: { modules: [{ type: 'archive', options: { year: 2024 } }] } });
@@ -1909,6 +1952,157 @@ test('Alpha archive reads only a visible selected session and presents practice 
   await expect(page.getByText('Spoiler protection is active.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Jolpica · Alpha' })).toHaveCount(0);
   expect(await page.evaluate(() => window.fixtureCard.history.resources.size)).toBe(0);
+});
+
+test('season pit stops request only a visible year and show coverage and saved results on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 900 });
+  await page.evaluate(() => {
+    window.mountModular({ config: { layout: 'tabs', modules: [{ type: 'overview' }, { type: 'archive', options: {
+      year: 2024, content: 'pit_stop_statistics',
+    } }] } });
+    const card = window.fixtureCard, demo = window.fixtureDemo;
+    const connection = new EventTarget(); connection.connected = true;
+    connection.subscribeEvents = async () => () => {};
+    connection.subscribeMessage = async () => () => {};
+    window.pitRequests = [];
+    card.previewData = null;
+    card.hass = { ...demo.hass, connection, callWS: async query => {
+      if (query.type === 'f1_sensor/entities') return demo.preview.entries;
+      window.pitRequests.push(query);
+      if (query.type !== 'f1_sensor/history/pit_stops') throw new Error('Unexpected request');
+      const payload = demo.preview.history(query).data.payload;
+      if (query.year === 2023) return { ...payload, status: 'pending', teams: [], published_races: 0 };
+      return window.pitRequests.length === 1
+        ? { ...payload, status: 'partial', completed_races: 5, stale_races: 1, failed_races: 1, pending_races: 1 }
+        : payload;
+    } };
+  });
+  const tab = page.getByRole('button', { name: 'Pit stops by team', exact: true });
+  await expect(tab).toBeVisible();
+  expect(await page.evaluate(() => window.pitRequests)).toEqual([]);
+  await tab.click();
+  const table = page.getByRole('table', { name: 'Pit stops by team' });
+  await expect(table).toContainText('Demo Racing');
+  await expect(table).toContainText('2.515 s');
+  await expect(table).toContainText('2.12 s');
+  await expect(table).toContainText('Stops: 7 · 2/5 GP');
+  await expect(page.getByText('Stationary time · 2024 · DHL InMotion')).toBeVisible();
+  await expect(page.getByText('Grands Prix using saved times after a failed update: 1')).toBeVisible();
+  await expect(page.getByText('Grands Prix without published times: 1')).toBeVisible();
+  await expect(page.getByText('Unavailable Grands Prix: 1')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Grand Prix' })).toHaveCount(0);
+  await page.locator('summary').filter({ hasText: 'Stops by duration' }).click();
+  const counts = page.getByRole('table', { name: 'Stops by duration' });
+  await expect(counts).toContainText('80%');
+  await expect(counts).toContainText('0/10');
+  expect(await page.locator('f1-module-view:not([hidden]) table').evaluateAll(tables =>
+    tables.length === 2 && tables.every(t => [...t.querySelectorAll('th,td')].every(cell => cell.scrollWidth <= cell.clientWidth + 1)))).toBe(true);
+  await page.getByRole('button', { name: 'Check for updated results' }).click();
+  await expect(table).toContainText('Stops: 7 · 2/3 GP');
+  await page.getByRole('combobox', { name: 'Year' }).selectOption('2023');
+  await expect(page.getByText('No stationary times have been published for this season yet.')).toBeVisible();
+  await expect(table).toHaveCount(0);
+  expect(await page.evaluate(() => window.pitRequests.map(request => request.year))).toEqual([2024, 2024, 2023]);
+  await page.evaluate(() => { const card = window.fixtureCard; card.hass = { ...card.hass, states: { ...card.hass.states, 'switch.f1_demo_spoilers': { state: 'on', attributes: {} } } }; });
+  await expect(page.getByText('Spoiler protection is active.')).toBeVisible();
+  expect(await page.evaluate(() => window.fixtureCard.history.resources.size)).toBe(0);
+});
+
+async function mountPitArchive(page) {
+  await page.evaluate(() => {
+    window.mountModular({ config: { context: { show_freeze_control: true }, modules: [{ type: 'archive', options: {
+      year: 2024, content: 'pit_stop_statistics',
+    } }] } });
+    const card = window.fixtureCard, demo = window.fixtureDemo;
+    const connection = new EventTarget(); connection.connected = true;
+    connection.subscribeEvents = async () => () => {};
+    connection.subscribeMessage = async () => () => {};
+    window.pitRequests = [];
+    card.previewData = null;
+    card.hass = { ...demo.hass, connection, callWS: async query => {
+      if (query.type === 'f1_sensor/entities') return demo.preview.entries;
+      if (query.type !== 'f1_sensor/history/pit_stops') throw new Error('Unexpected request');
+      window.pitRequests.push(query);
+      const payload = demo.preview.history(query).data.payload;
+      const stats = value => ({ team: 'Team ' + value, stops: 1, races: 1, median: value, fastest: value,
+        under_three: Number(value < 3), five_or_more: Number(value >= 5) });
+      if (query.year === 2024) return { ...payload, completed_races: 1, published_races: 1,
+        teams: [stats(1.8), stats(2.999), stats(4.999), stats(5),
+          { ...stats(2.999), team: 'Even', stops: 2, median: 2.9995 }] };
+      const failed = Number(query.year !== 2022), pending = Number(query.year !== 2021);
+      return { ...payload, status: failed ? 'unavailable' : 'pending', completed_races: failed + pending,
+        failed_races: failed, pending_races: pending, published_races: 0, teams: [] };
+    } };
+  });
+  await expect(page.getByRole('table', { name: 'Pit stops by team' })).toBeVisible();
+}
+
+test('season pit stops keep precision at duration thresholds', async ({ page }) => {
+  await mountPitArchive(page);
+  const table = page.getByRole('table', { name: 'Pit stops by team' });
+  await page.locator('summary').filter({ hasText: 'Stops by duration' }).click();
+  const stats = page.getByRole('table', { name: 'Stops by duration' });
+  for (const [time, fastest, under, over] of [
+    [1.8, '1.80', '100%', '0%'], [2.999, '2.999', '100%', '0%'],
+    [4.999, '4.999', '0%', '0%'], [5, '5.00', '0%', '100%'],
+  ]) {
+    const row = table.getByRole('row').filter({ hasText: 'Team ' + time });
+    await expect(row.getByRole('cell')).toHaveText([time.toFixed(3) + ' s', fastest + ' s']);
+    const counts = stats.getByRole('row').filter({ hasText: 'Team ' + time }).getByRole('cell');
+    await expect(counts).toHaveText([under, over].map(value => value + (value === '100%' ? '1/1' : '0/1')));
+  }
+  await expect(table.getByRole('row').filter({ hasText: 'Even' })).toContainText('2.9995 s');
+});
+
+test('season pit stops disable refresh until the frozen card resumes', async ({ page }) => {
+  await mountPitArchive(page);
+  const refresh = page.getByRole('button', { name: 'Check for updated results' });
+  await expect(refresh).toBeEnabled();
+  await page.getByRole('button', { name: 'Freeze view', exact: true }).click();
+  await expect(refresh).toBeDisabled();
+  await refresh.evaluate(button => button.click());
+  expect(await page.evaluate(() => window.pitRequests.length)).toBe(1);
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(refresh).toBeEnabled();
+  const count = await page.evaluate(() => window.pitRequests.length);
+  await refresh.click();
+  await expect.poll(() => page.evaluate(() => window.pitRequests.length)).toBe(count + 1);
+});
+
+test('season pit stops separate unpublished and failed races without any results', async ({ page }) => {
+  await mountPitArchive(page);
+  const year = page.getByRole('combobox', { name: 'Year' });
+  const missing = page.getByText('Grands Prix without published times: 1');
+  const failed = page.getByText('Unavailable Grands Prix: 1');
+  for (const [season, pending, failures] of [['2023', 1, 1], ['2022', 1, 0], ['2021', 0, 1]]) {
+    await year.selectOption(season);
+    await expect(page.getByText(failures ? 'Stationary stop times are currently unavailable.'
+      : 'No stationary times have been published for this season yet.')).toBeVisible();
+    await expect(missing).toHaveCount(pending);
+    await expect(failed).toHaveCount(failures);
+    await expect(page.getByRole('table', { name: 'Pit stops by team' })).toHaveCount(0);
+  }
+  await year.selectOption('2024');
+  await expect(page.getByRole('table', { name: 'Pit stops by team' })).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  await expect(missing).toHaveCount(0);
+});
+
+test('season pit stops editor hides session options and preserves the custom classification', async ({ page }) => {
+  await page.evaluate(() => window.mountModular({ editor: true, config: { modules: [{
+    type: 'archive', fields: ['driver', 'points'], options: { year: 2024, round: '1' },
+  }] } }));
+  const settings = page.getByRole('region', { name: 'Selected module' });
+  await settings.getByText('Module options', { exact: true }).click();
+  const view = settings.getByRole('combobox', { name: 'Archive view', exact: true });
+  await view.selectOption({ label: 'Pit stops by team' });
+  await expect(settings.getByRole('combobox', { name: 'Grand Prix', exact: true })).toHaveCount(0);
+  await expect(settings.getByText(/Loads stationary stop times/)).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Pit stops by team' })).toBeVisible();
+  await view.selectOption('classification');
+  expect(await page.evaluate(() => window.savedConfig.modules[0])).toMatchObject({
+    fields: ['driver', 'points'], options: { year: 2024, round: '1', profile: 'custom' },
+  });
 });
 
 test('archive editor saves source choices and fields, resetting dependent choices only when the context changes', async ({ page }) => {

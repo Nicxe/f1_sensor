@@ -12,7 +12,6 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.f1_sensor.binary_sensor import F1RaceWeekSensor
 from custom_components.f1_sensor.calendar import F1SeasonCalendar
@@ -24,6 +23,7 @@ from custom_components.f1_sensor.static_data_models import (
     NextRaceModel,
     TrackTimeModel,
 )
+from custom_components.f1_sensor.tests.ha_helpers import async_fire_time_changed
 
 _LOGGER = logging.getLogger(__name__)
 _OFF_SEASON = datetime(2026, 12, 14, 12, tzinfo=UTC)

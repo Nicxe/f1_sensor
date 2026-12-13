@@ -96,6 +96,7 @@ from .const import (
     OPERATION_MODE_LIVE,
     OPT_IN_SENSOR_KEYS,
     PLATFORMS,
+    QUALIFYING_RESULTS_URL,
     RACE_SWITCH_GRACE,
     RCM_OVERTAKE_DISABLED,
     RCM_OVERTAKE_ENABLED,
@@ -112,6 +113,7 @@ from .const import (
 from .data_catalog import card_feature_requirements, static_source_requirements
 from .data_choice import async_dismiss_card_data_notice, async_notify_card_data
 from .data_helpers import _session_status_mapping_context
+from .dhl_archive import async_close_pit_stop_archive, async_remove_pit_stop_archive
 from .entity import (
     async_prepare_translation_names,
     register_entry_name_settings,
@@ -134,7 +136,12 @@ from .helpers import (
     normalize_track_status,
     parse_fia_documents,
 )
-from .history import LAP_ANALYSIS_STREAMS, HistoryService, LapAnalysisStore
+from .history import (
+    LAP_ANALYSIS_STREAMS,
+    HistoryService,
+    LapAnalysisStore,
+    merge_analysis_session_info,
+)
 from .history_websocket import HISTORY_WS_MARKER, async_register_history_websocket
 from .incident_detection import (
     CONFIDENCE_ORDER,
@@ -219,6 +226,12 @@ from .schedule_laps import (
     scheduled_laps_query_url,
     validate_session_page,
 )
+from .sector_bests import (
+    INTERRUPTED,
+    SectorBests,
+    completed_sector_lap,
+    pit_finish_correction,
+)
 from .session_rain_risk import SessionRainRiskCoordinator
 from .signalr import (
     AUTH_GATED_LIVE_STREAMS,
@@ -227,7 +240,12 @@ from .signalr import (
     LiveBus,
     build_live_subscribe_streams,
 )
-from .starting_grid import StartingGridCoordinator
+from .starting_grid import (
+    GridStream,
+    StartingGridCoordinator,
+    parse_grid_position,
+    resolve_grid_positions,
+)
 from .storage import async_remove_entry_storage
 from .team_radio_common import resolve_team_radio_source_url
 from .team_radio_media import async_register_team_radio_media_view
@@ -254,6 +272,7 @@ from .tyre_history import (
     normalize_compound,
     observe_pit_stint,
     observe_tyre_boundaries,
+    record_stint_best,
     restore_tyre_boundaries,
 )
 
@@ -635,6 +654,11 @@ class RaceControlLogStore:
 
     async def async_clear(self, *, reason: str = "manual") -> None:
         self._clear(reason=reason)
+
+    def reset_for_replay(self) -> None:
+        """Invalidate the module's log before replay restores its message history."""
+        if self._items:
+            self._clear(reason="replay_seek")
 
     def clear_for_source_stop(self, *, reason: str | None = None) -> None:
         """Clear saved history when the active source goes unavailable."""
@@ -1813,6 +1837,14 @@ async def _async_get_shared_jolpica_client(
                 await initialization.async_close()
 
 
+def _has_runtime_entries(hass: HomeAssistant) -> bool:
+    """Registration flags may outlive entries, including after a failed setup."""
+    root = hass.data.get(DOMAIN, {})
+    return any(
+        entry.entry_id in root for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool:
     """Set up one config entry transactionally."""
     await async_notify_card_data(hass, entry)
@@ -1850,6 +1882,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> bool:
         async_cancel_f1tv_auth_status_refresh(hass, entry.entry_id)
         unregister_entry_name_settings(entry.entry_id)
         entry.runtime_data = None
+        # A dashboard can request a season before platform setup finishes.
+        if not _has_runtime_entries(hass):
+            await async_close_pit_stop_archive(hass)
         raise
     finally:
         owners.discard(owner)
@@ -2098,7 +2133,13 @@ async def _async_setup_entry(
             "constructor_points_progression",
             "season_results",
             "teammate_duels",
+            "teammate_gp_stats",
+            "team_gp_stats",
             "sprint_results",
+            "teammate_sprint",
+            "team_sprint_stats",
+            "teammate_qualifying",
+            "team_qualifying",
             "lap_position_progression",
             "calendar",
         )
@@ -2116,6 +2157,8 @@ async def _async_setup_entry(
         for k in (
             "season_results",
             "teammate_duels",
+            "teammate_gp_stats",
+            "team_gp_stats",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -2125,6 +2168,8 @@ async def _async_setup_entry(
         k in enabled
         for k in (
             "sprint_results",
+            "teammate_sprint",
+            "team_sprint_stats",
             "driver_points_progression",
             "constructor_points_progression",
             "lap_position_progression",
@@ -2368,11 +2413,15 @@ async def _async_setup_entry(
         if need_last_race
         else None
     )
-    season_results_coordinator = (
-        F1SeasonResultsCoordinator(
+
+    def _season_results_source(
+        url: str, name: str, collection: str
+    ) -> F1SeasonResultsCoordinator:
+        return F1SeasonResultsCoordinator(
             hass,
-            SEASON_RESULTS_URL,
-            "F1 Season Results Coordinator",
+            url,
+            name,
+            collection=collection,
             session=http_session,
             user_agent=ua_string,
             cache=http_cache,
@@ -2386,7 +2435,21 @@ async def _async_setup_entry(
             config_entry=entry,
             season_source=race_coordinator,
         )
+
+    season_results_coordinator = (
+        _season_results_source(
+            SEASON_RESULTS_URL, "F1 Season Results Coordinator", "Results"
+        )
         if need_season_results
+        else None
+    )
+    qualifying_results_coordinator = (
+        _season_results_source(
+            QUALIFYING_RESULTS_URL,
+            "F1 Qualifying Results Coordinator",
+            "QualifyingResults",
+        )
+        if {"teammate_qualifying", "team_qualifying"} & enabled
         else None
     )
     sprint_results_coordinator = (
@@ -2399,6 +2462,7 @@ async def _async_setup_entry(
             cache=http_cache,
             inflight=http_inflight,
             ttl_seconds=TTL_SPRINT,
+            season_source=race_coordinator,
             persist_map=persisted_map,
             persist_save=persisted.schedule_save,
             config_entry=entry,
@@ -2452,6 +2516,7 @@ async def _async_setup_entry(
         last_race_coordinator,
         season_results_coordinator,
         sprint_results_coordinator,
+        qualifying_results_coordinator,
         lap_position_progression_coordinator,
         fia_documents_coordinator,
     )
@@ -2508,6 +2573,7 @@ async def _async_setup_entry(
         "last_race_coordinator": last_race_coordinator,
         "season_results_coordinator": season_results_coordinator,
         "sprint_results_coordinator": sprint_results_coordinator,
+        "qualifying_results_coordinator": qualifying_results_coordinator,
         "lap_position_progression_coordinator": lap_position_progression_coordinator,
         "fia_documents_coordinator": fia_documents_coordinator,
     }
@@ -2579,6 +2645,7 @@ async def _async_setup_entry(
             "last_race_coordinator": last_race_coordinator,
             "season_results_coordinator": season_results_coordinator,
             "sprint_results_coordinator": sprint_results_coordinator,
+            "qualifying_results_coordinator": qualifying_results_coordinator,
             "lap_position_progression_coordinator": (
                 lap_position_progression_coordinator
             ),
@@ -2664,6 +2731,7 @@ async def _async_setup_entry(
                     last_race_coordinator,
                     season_results_coordinator,
                     sprint_results_coordinator,
+                    qualifying_results_coordinator,
                     lap_position_progression_coordinator,
                     fia_documents_coordinator,
                 )
@@ -3142,6 +3210,7 @@ async def _async_setup_entry(
             config_entry=entry,
             delay_controller=delay_controller,
             live_state=live_state,
+            starting_grid=starting_grid_coordinator,
         )
         transaction.track(drivers_coordinator)
         await drivers_coordinator.async_config_entry_first_refresh()
@@ -3272,6 +3341,7 @@ async def _async_setup_entry(
         "last_race_coordinator": last_race_coordinator,
         "season_results_coordinator": season_results_coordinator,
         "sprint_results_coordinator": sprint_results_coordinator,
+        "qualifying_results_coordinator": qualifying_results_coordinator,
         "lap_position_progression_coordinator": lap_position_progression_coordinator,
         "session_coordinator": session_coordinator,
         "track_status_coordinator": track_status_coordinator,
@@ -3369,6 +3439,7 @@ async def _async_setup_entry(
                     "last_race_coordinator",
                     "season_results_coordinator",
                     "sprint_results_coordinator",
+                    "qualifying_results_coordinator",
                     "lap_position_progression_coordinator",
                     "fia_documents_coordinator",
                 }
@@ -3392,6 +3463,7 @@ async def _async_setup_entry(
                     "last_race_coordinator",
                     "season_results_coordinator",
                     "sprint_results_coordinator",
+                    "qualifying_results_coordinator",
                     "lap_position_progression_coordinator",
                     "fia_documents_coordinator",
                 }
@@ -3459,6 +3531,7 @@ async def _async_setup_entry(
                     last_race_coordinator,
                     season_results_coordinator,
                     sprint_results_coordinator,
+                    qualifying_results_coordinator,
                     lap_position_progression_coordinator,
                     fia_documents_coordinator,
                 )
@@ -3540,6 +3613,7 @@ class WeatherDataCoordinator(DataUpdateCoordinator):
             delay_controller=delay_controller,
             live_state=live_state,
         )
+        self.delivery_revision = 0
         self._session_info_unsub = None
         self._live_session_key = None
 
@@ -3631,6 +3705,7 @@ class WeatherDataCoordinator(DataUpdateCoordinator):
         self.available = True
         self._last_message = msg
         self.data_list = [msg]
+        self.delivery_revision += 1
         self.async_set_updated_data(msg)
         if _LOGGER.isEnabledFor(logging.DEBUG):
             with suppress(Exception):
@@ -4382,6 +4457,7 @@ class LiveModeCoordinator(DataUpdateCoordinator):
         self.available = False
         self._info = {}
         self._pending = deque(maxlen=128)
+        self.delivery_revision = 0
         self._clear_mode_state()
         if live_state is not None:
             self._unsubs.append(live_state.add_listener(self._handle_live_state))
@@ -4413,7 +4489,11 @@ class LiveModeCoordinator(DataUpdateCoordinator):
             else None
         )
 
-    def _publish_state(self):
+    def _publish_state(self, *, observed=False):
+        # A late card can use this replay's mode even without a listener at
+        # delivery. A reset or availability notification is not new evidence.
+        if observed and self._state["straight_mode"] is not None:
+            self.delivery_revision += 1
         self.async_set_updated_data(
             dict(self._state)
             if any(v is not None for v in self._state.values())
@@ -4578,7 +4658,7 @@ class LiveModeCoordinator(DataUpdateCoordinator):
                 self._apply_item(item)
         if changed or before != (self._state, self._restored):
             self.available = True
-            self._publish_state()
+            self._publish_state(observed=True)
             self._persist()
 
     def _apply_item(self, item):
@@ -4682,7 +4762,7 @@ class LiveModeCoordinator(DataUpdateCoordinator):
             self._apply_item(item)
         if previous != (self._state, self._restored):
             self.available = True
-            self._publish_state()
+            self._publish_state(observed=True)
         self._persist()
 
     @staticmethod
@@ -6090,6 +6170,7 @@ class ChampionshipPredictionCoordinator(
         self._prediction_meeting_key: str | None = None
         self._prediction_session_info: dict[str, Any] = {}
         self._prediction_session_kind: str | None = None
+        self.delivery_revision = 0
 
         self._deliver_handle: asyncio.Handle | None = None
         self._state: dict[str, Any] = {
@@ -6246,18 +6327,16 @@ class ChampionshipPredictionCoordinator(
         self._deliver()
 
     @staticmethod
-    def _deep_merge(dst: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
-        """Shallow/deep merge dicts: nested dicts are merged recursively."""
-        if not isinstance(dst, dict):
-            dst = {}
-        for k, v in (src or {}).items():
-            if isinstance(v, dict) and isinstance(dst.get(k), dict):
-                dst[k] = ChampionshipPredictionCoordinator._deep_merge(
-                    dst.get(k) or {}, v
+    def _deep_merge(dst: object, src: dict[str, Any]) -> dict[str, Any]:
+        """Copy changed branches so a delta cannot rewrite published HA states."""
+        merged = dst.copy() if isinstance(dst, dict) else {}
+        for key, value in src.items():
+            if isinstance(value, dict):
+                value = ChampionshipPredictionCoordinator._deep_merge(
+                    merged.get(key), value
                 )
-            else:
-                dst[k] = v
-        return dst
+            merged[key] = value
+        return merged
 
     def _ingest_prediction(self, msg: dict) -> None:
         if not isinstance(msg, dict):
@@ -6270,9 +6349,7 @@ class ChampionshipPredictionCoordinator(
                 rn = str(patch.get("RacingNumber") or key).strip()
                 if not rn:
                     continue
-                cur = self._drivers.get(rn) or {}
-                # Ensure RacingNumber is stable
-                cur.setdefault("RacingNumber", rn)
+                cur = self._drivers.get(rn) or {"RacingNumber": rn}
                 self._drivers[rn] = self._deep_merge(cur, patch)
 
         teams = msg.get("Teams")
@@ -6283,8 +6360,7 @@ class ChampionshipPredictionCoordinator(
                 tk = str(team_key).strip()
                 if not tk:
                     continue
-                cur = self._teams.get(tk) or {}
-                cur.setdefault("TeamKey", tk)
+                cur = self._teams.get(tk) or {"TeamKey": tk}
                 self._teams[tk] = self._deep_merge(cur, patch)
 
     def _on_driverlist(self, payload: dict) -> None:
@@ -6426,6 +6502,8 @@ class ChampionshipPredictionCoordinator(
             "session_type": self._prediction_session_kind,
             "prediction_status": self._prediction_status(),
         }
+        if self._state["prediction_status"] == "ready":
+            self.delivery_revision += 1
         self.async_set_updated_data(self._state)
 
     def _on_bus_message(self, msg: dict) -> None:
@@ -6524,6 +6602,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         config_entry: ConfigEntry | None = None,
         delay_controller: LiveDelayController | None = None,
         live_state: LiveAvailabilityTracker | None = None,
+        starting_grid: StartingGridCoordinator | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -6542,15 +6621,18 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         self._session_unsub: Callable[[], None] | None = None
         self._session_fingerprint: str | None = None
         self._live_session_key: str | None = None
-        # Only the modular card uses this explicit feed reference. Keep it
-        # separate from legacy lap-history positions, which also have fallbacks.
-        self._modular_grid_positions: dict[str, int] = {}
-        self._modular_grid_session_key: str | None = None
+        # Keep explicit evidence separate from lap-history fallbacks. A Line
+        # delta can resolve a duplicate GridPos for a different driver.
+        self._starting_grid = starting_grid
+        self._grid_evidence: dict[str, tuple[int, int | None]] = {}
+        self._grid_positions: dict[str, int | None] = {}
+        self._grid_stream = GridStream()
         _init_delayed_ingest_state(self)
         self._delay = max(0, int(delay_seconds or 0))
         self._replay_mode = False
         entry_id = config_entry.entry_id if config_entry is not None else None
         self._minisectors = MiniSectorStateStore(entry_id=entry_id)
+        self._sector_bests = SectorBests()
         self._push_laps = PushLapTracker()
         self._push_lap_publication_keys: dict[str, tuple] = {}
         if delay_controller is not None:
@@ -6575,6 +6657,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         self._live_state_unsub: Callable[[], None] | None = None
         if live_state is not None:
             self._live_state_unsub = live_state.add_listener(self._handle_live_state)
+
+        if starting_grid is not None:
+            self._unsubs.append(starting_grid.async_add_listener(self._grid_updated))
 
     async def async_close(self, *_):
         for u in list(self._unsubs):
@@ -6647,6 +6732,8 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             self._live_session_key = session_key
             if changed:
                 self._reset_session_state("session_change")
+        if "Status" in payload or "Started" in payload:
+            self._grid_stream.observe_status(payload)
         changed = False
         if "Type" in payload:
             raw_type = payload["Type"]
@@ -6662,7 +6749,8 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
 
     def _reset_session_state(self, reason: str) -> None:
         """Clear previous-session timing without dropping queued current-session frames."""
-        self._clear_modular_grid_reference()
+        self._clear_grid_reference()
+        self._grid_stream = GridStream()
         if self._deliver_handle is not None:
             self._deliver_handle.cancel()
             self._deliver_handle = None
@@ -6671,6 +6759,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             source="replay" if self._replay_mode else "live",
         )
         self._push_laps.reset()
+        self._sector_bests = SectorBests()
         self._state = {
             "drivers": {},
             "lap_history_session_type": None,
@@ -6686,56 +6775,85 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         }
         self.async_set_updated_data(self._state)
 
-    def _clear_modular_grid_reference(self) -> None:
-        self._modular_grid_positions.clear()
-        self._modular_grid_session_key = None
+    def _clear_grid_reference(self) -> None:
+        self._grid_stream.lines.clear()
+        self._grid_stream.cleared.clear()
+        self._grid_evidence.clear()
+        self._grid_positions.clear()
 
     @property
     def modular_starting_grid_reference(self) -> dict[str, Any] | None:
-        """Return confirmed GridPos evidence without altering shared projections."""
-        if (
-            not self._modular_grid_positions
-            or not self._live_session_key
-            or self._modular_grid_session_key != self._live_session_key
-        ):
-            return None
-        positions = [
-            value for value in self._modular_grid_positions.values() if value > 0
-        ]
-        if len(positions) != len(set(positions)):
+        """Share the driver's resolved grid, never an inferred running order."""
+        if not self._grid_positions or None in self._grid_positions.values():
             return None
         return {
             "source": "TimingAppData.GridPos",
-            "session_key": self._modular_grid_session_key,
+            "session_key": self._live_session_key,
             "grid": [
                 {"racing_number": rn, "grid_position": position}
                 for rn, position in sorted(
-                    self._modular_grid_positions.items(),
-                    key=lambda item: (item[1], item[0]),
+                    self._grid_positions.items(), key=lambda item: (item[1], item[0])
                 )
             ],
         }
 
-    def _capture_modular_grid_positions(self, lines: dict) -> None:
-        """Capture only explicit integer GridPos after delayed stream delivery."""
+    def _can_infer_grid(self, rn: str, history: dict) -> bool:
+        """A missing grid may be inferred only until the feed supplies a verdict."""
+        return (
+            history.get("grid_position") is None
+            and rn not in self._grid_evidence
+            and rn not in self._grid_stream.cleared
+        )
+
+    def _grid_updated(self) -> None:
+        """Retry an ambiguous live grid after the existing archive fetch."""
+        if None in self._grid_positions.values() and self._apply_grid():
+            self._schedule_deliver()
+
+    def _apply_grid(self) -> bool:
+        resolved = resolve_grid_positions(self._grid_evidence)
+        if (
+            None in resolved.values()
+            and self._starting_grid is not None
+            and self._live_session_key
+            and self._grid_stream.started
+            and not self._replay_mode
+        ):
+            lines = self._starting_grid.matching_grid_lines(
+                self._live_session_key, self._grid_evidence
+            )
+            if lines:
+                self._grid_stream.lines.update(lines)
+                for rn, line in lines.items():
+                    self._grid_evidence[rn] = (self._grid_evidence[rn][0], line)
+                resolved = resolve_grid_positions(self._grid_evidence)
+        changed = resolved != self._grid_positions
+        for rn in self._grid_stream.cleared:
+            history = self._state["drivers"].get(rn, {}).get("lap_history")
+            if history and history.get("grid_position") is not None:
+                history["grid_position"] = None
+                changed = True
+        self._grid_positions = resolved
+        for rn, position in resolved.items():
+            history = self._state["drivers"][rn]["lap_history"]
+            history["grid_position"] = str(position) if position is not None else None
+        return changed
+
+    def _capture_grid_evidence(self, payload: dict, lines: dict) -> bool:
         if not self._live_session_key:
-            return
-        for rn, app in lines.items():
-            if not isinstance(app, dict) or "GridPos" not in app:
-                continue
-            value = app["GridPos"]
-            position = None
-            if type(value) is int:
-                position = value
-            elif isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
-                with suppress(ValueError):
-                    position = int(value)
-            key = str(rn)
-            if position is None or position < 0:
-                self._modular_grid_positions.pop(key, None)
-            else:
-                self._modular_grid_positions[key] = position
-                self._modular_grid_session_key = self._live_session_key
+            return False
+        saved = payload.get("_f1_pre_start_lines") if self._replay_mode else None
+        if isinstance(saved, dict) and payload.get("_f1_grid_started") is True:
+            self._grid_stream.observe_status({"Started": True})
+        drivers = self._state["drivers"]
+        return self._grid_stream.merge(
+            self._grid_evidence,
+            lines,
+            has_laps=lambda rn: bool(
+                drivers.get(rn, {}).get("lap_history", {}).get("completed_laps")
+            ),
+            saved_lines=saved if isinstance(saved, dict) else None,
+        )
 
     def _publish_push_laps(self, *, update_stream_time: bool = True) -> bool:
         """Update the bounded effort projection alongside existing driver timing."""
@@ -6790,7 +6908,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
     def _on_push_lap_race_control(self, payload: dict) -> None:
         """Apply delayed lap invalidations to active qualifying comparisons."""
         self._push_laps.update("RaceControlMessages", payload)
-        if self._publish_push_laps(update_stream_time=False):
+        changed = False
+        for rn in self._sector_bests.observe("RaceControlMessages", payload):
+            sectors = self._state["drivers"].get(rn, {}).get("sectors")
+            if sectors and self._project_sector_bests(rn, sectors):
+                changed = True
+        if self._publish_push_laps(update_stream_time=False) or changed:
             self._schedule_deliver()
 
     def _merge_driverlist(self, payload: dict) -> bool:
@@ -6886,7 +7009,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                     )
                     lap_history = ident["lap_history"]
                     if (
-                        lap_history.get("grid_position") is None
+                        self._can_infer_grid(rn_key, lap_history)
                         and (lap_history.get("completed_laps") or 0) == 0
                     ):
                         lap_history["grid_position"] = line_pos
@@ -6954,6 +7077,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         *,
         explicit_number: Any = None,
         snapshot: bool = False,
+        record_stint: bool = True,
     ) -> bool:
         """Ingest a completed lap atomically across timing, history, and stint stats."""
         if not isinstance(lap_time, str) or not lap_time:
@@ -6992,10 +7116,26 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             changed = True
 
         if self._record_lap_for_history(
-            rn, lap_time, lap_num, explicit_number=explicit_number, snapshot=snapshot
+            rn,
+            lap_time,
+            lap_num,
+            explicit_number=explicit_number,
+            snapshot=snapshot,
+            # TimingAppData can repeat before the next TimingData update.
+            # Only the latter establishes the time for the matching splits.
+            previous_time=(
+                None if record_stint else timing.get("last_lap_status", {}).get("time")
+            ),
         ):
             changed = True
-        if self._record_lap_time_for_stint(rn, lap_time):
+        # A merged LastLapTime can predate the current set. The checkpoint
+        # already associated each raw delta with the set fitted at that time.
+        restored = snapshot and entry["tyre_history"].get("replay_bests_restored")
+        if (
+            record_stint
+            and not restored
+            and self._record_lap_time_for_stint(rn, lap_time)
+        ):
             changed = True
 
         return changed
@@ -7111,6 +7251,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             self._official_best_lap_reference() if has_best_lap_update else None
         )
         changed = False
+        # A part transition and the first split may arrive in the same frame.
+        if self._sector_bests.set_part(payload.get("SessionPart")):
+            session = self._state.setdefault("session", {})
+            if session.get("part") is not None:
+                for driver in drivers.values():
+                    if sectors := driver.get("sectors"):
+                        self._reset_sector_state(sectors, reset_best=True)
+            session["part"] = self._sector_bests.part
+            changed = True
         position_changed = False
         # 1) Apply incremental updates to stored driver timing
         for rn, td in lines.items():
@@ -7168,7 +7317,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                     position_changed = True
                 if (
                     pos_value
-                    and lap_history.get("grid_position") is None
+                    and self._can_infer_grid(rn, lap_history)
                     and (lap_history.get("completed_laps") or 0) == 0
                 ):
                     lap_history["grid_position"] = pos_value
@@ -7184,6 +7333,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                     timing["interval"] = ival
                     changed = True
             if "LastLapTime" in td:
+                # Clear before lap ingestion can relabel a shared best sector.
+                if (
+                    not payload.get("_f1_snapshot")
+                    and "_f1_sector_bests" not in payload
+                    and (correction := pit_finish_correction(td)) is not None
+                ):
+                    td = correction
+                    self._reset_sector_state(entry["sectors"], reset_best=False)
+                    changed = True
                 last_lap_payload = td["LastLapTime"]
                 last_lap = self._get_value(td, "LastLapTime", "Value")
                 lap_num = number_of_laps
@@ -7265,10 +7423,32 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 if timing.get("status_code") != status:
                     timing["status_code"] = status
                     changed = True
+            if self._sector_bests.observe_lap(rn, td):
+                changed = self._project_sector_bests(rn, entry["sectors"]) or changed
             sectors_raw = td.get("Sectors")
             if sectors_raw is not None:
-                if self._merge_sectors(rn, entry, sectors_raw):
+                # F1 may clear the finished S3 in the pits before clearing
+                # the remaining slots on exit. Missing values are not resets.
+                if (
+                    isinstance(sectors_raw, dict)
+                    and isinstance(sectors_raw.get("2"), dict)
+                    and sectors_raw["2"].get("Value") == ""
+                    and (
+                        (
+                            timing.get("in_pit")
+                            and entry["sectors"]["current"][2]["time"] is not None
+                        )
+                        or td.get("PitOut") is True
+                    )
+                ):
+                    self._reset_sector_state(entry["sectors"], reset_best=False)
                     changed = True
+                if self._merge_sectors(
+                    rn, entry, sectors_raw, completed_lap=completed_sector_lap(td)
+                ):
+                    changed = True
+            if self._sector_bests.confirm_replacement(rn, td):
+                changed = self._project_sector_bests(rn, entry["sectors"]) or changed
             # Qualifying segment data: BestLapTimes per segment + KnockedOut flag
             q_state = entry.setdefault(
                 "qualifying",
@@ -7296,9 +7476,18 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 if not seg.get("participated"):
                     seg["participated"] = True
                     changed = True
-                value = str(lap_data.get("Value") or "").strip()
-                if value and seg.get("best_time") != value:
-                    seg["best_time"] = value
+                value = lap_data.get("Value")
+                best_time = str(value or "").strip() or None
+                if best_time is None:
+                    # A deleted time clears the active part only. New parts
+                    # can also carry empty placeholders for earlier results.
+                    part = payload.get(
+                        "SessionPart", self._state.get("session", {}).get("part")
+                    )
+                    if value != "" or self._parse_stream_int(part) != seg_num:
+                        continue
+                if seg.get("best_time") != best_time:
+                    seg["best_time"] = best_time
                     changed = True
             if observe_tyre_boundaries(
                 entry,
@@ -7320,21 +7509,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 if timing.get("practice_gap_to_fastest") is not None:
                     timing["practice_gap_to_fastest"] = None
                     changed = True
-        # SessionPart (for Q1/Q2/Q3 detection)
-        with suppress(Exception):
-            part = payload.get("SessionPart")
-            if part is not None:
-                self._state.setdefault("session", {})
-                old_part = self._state["session"].get("part")
-                if old_part != part:
-                    self._state["session"]["part"] = part
-                    changed = True
-                    # New qualifying segment: reset all sector bests for all drivers
-                    if old_part is not None:
-                        for drv_entry in self._state["drivers"].values():
-                            s = drv_entry.get("sectors")
-                            if s:
-                                self._reset_sector_state(s, reset_best=True)
+        snapshot = payload.get("_f1_sector_bests")
+        if self._replay_mode and isinstance(snapshot, dict):
+            # A merged TimingData frame describes only the latest sector values.
+            self._sector_bests.restore(snapshot)
+            for rn, driver in drivers.items():
+                if sectors := driver.get("sectors"):
+                    changed = (
+                        self._project_sector_bests(rn, sectors, restore=True) or changed
+                    )
         if position_changed:
             self._recompute_leader_from_state()
         return self._publish_push_laps() or changed
@@ -7552,6 +7735,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 parsed_pending = None
             if parsed_pending is not None and parsed_pending > 0:
                 return parsed_pending
+        completed_laps = self._driver_completed_laps(entry)
         if idx in (1, 2):
             current_lap = sectors.get("current_lap")
             try:
@@ -7559,101 +7743,88 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             except (TypeError, ValueError):
                 parsed = None
             if parsed is not None and parsed > 0:
+                # Leaving the pits can advance the count without an S1.
+                if idx == 1 and completed_laps is not None:
+                    return max(parsed, completed_laps + 1)
                 return parsed
-        completed_laps = self._driver_completed_laps(entry)
         return completed_laps + 1 if completed_laps is not None else None
 
-    def _merge_sectors(self, rn: str, entry: dict, sectors_raw: object) -> bool:
-        """Merge sector timing data for a driver from a TimingData delta.
-
-        Handles the three sectors (indexed 0-2). When sector 0 (S1) arrives,
-        sectors 1 and 2 from the previous lap are cleared unless they are also
-        updated in the same message. When S3 arrives on its own, S1/S2 are
-        cleared so the card shows the lap-complete transition instead of stale
-        earlier sectors. Updates are skipped during SC/VSC periods; those are
-        cleared when track status transitions into a yellow/SC/VSC state.
-        """
-        _SC_VSC = {"2", "3", "4", "5", "6", "7"}
-        if self._state.get("track_status") in _SC_VSC:
-            return False
-
-        sectors = self._ensure_sector_state(entry)
-        current = sectors["current"]
-        best = sectors["best"]
-        personal_best = sectors["personal_best"]
-
-        # Normalise to list of (idx, sector_dict) — stream sends list or dict delta
-        if isinstance(sectors_raw, list):
-            items: list[tuple[int, object]] = list(enumerate(sectors_raw))
-        elif isinstance(sectors_raw, dict):
-            items = [
-                (int(k), v)
-                for k, v in sectors_raw.items()
-                if str(k).isdigit() and int(k) in (0, 1, 2)
-            ]
-        else:
-            return False
-
-        # Feed flags are deltas too, independent of the displayed lap progress.
-        # Keep their last value and timing candidate even when current S1/S2
-        # are cleared after S3, so late flags cannot revive those sectors.
-        raw = sectors.setdefault("raw", {})
-        updates: dict[int, dict] = {}
-        flag_updates: dict[int, dict] = {}
-        for idx, sd in items:
-            if not isinstance(sd, dict) or idx not in (0, 1, 2):
-                continue
-            stored = raw.setdefault(
-                idx, {"overall_fastest": False, "personal_fastest": False}
-            )
-            has_flags = False
-            for source_key, target_key in (
-                ("OverallFastest", "overall_fastest"),
-                ("PersonalFastest", "personal_fastest"),
+    def _project_sector_bests(
+        self, rn: str, sectors: dict, *, restore: bool = False
+    ) -> bool:
+        """Publish only valid records, independently of visible lap progress."""
+        sectors["raw"] = self._sector_bests.raw.get(rn, {})
+        changed = False
+        if restore:
+            # A merged lap time alone cannot tell us whether S3 is pending.
+            pending = self._sector_bests.pending_s3.get(rn)
+            second = sectors["raw"].get(1, {}).get("candidate")
+            if (
+                pending
+                and second
+                and second["lap"] == pending
+                and pending in self._sector_bests.lap_times.get(rn, {})
+                and sectors["current"][2]["time"] is None
             ):
-                if source_key in sd:
-                    stored[target_key] = bool(sd[source_key])
-                    has_flags = True
-
-            # Status is absent in many real/replay messages when a sector is
-            # completed — treat absent Status as "valid" when Value is present.
-            # An explicit reset invalidates the candidate, but its flags still
-            # carry forward to a later Value unless the feed changes them.
-            if sd.get("Stopped") or sd.get("Status") == 2048:
-                stored.pop("candidate", None)
+                self._reset_sector_state(sectors, reset_best=False)
+                sectors["raw"] = self._sector_bests.raw[rn]
+                changed = True
+            if sectors.get("pending_completed_lap") != pending:
+                sectors["pending_completed_lap"] = pending
+                changed = True
+            # The merged count may describe a different lap from a stored split.
+            # Only correct labels for values still visible in this snapshot.
+            for idx, slot in sectors["raw"].items():
+                split = slot.get("candidate")
+                visible = sectors["current"][idx]
+                if not split or not split["lap"] or split["time"] != visible["time"]:
+                    continue
+                visible["lap"] = split["lap"]
+                last = sectors.get("last_completed_sector")
+                if last and last["number"] == idx + 1:
+                    last["lap"] = sectors["current_lap"] = split["lap"]
+                changed = True
+        for idx in range(3):
+            if not restore and idx not in self._sector_bests.records.get(rn, {}):
                 continue
-            if "Value" not in sd:
-                candidate = stored.get("candidate")
-                if has_flags and isinstance(candidate, dict):
-                    data = {
-                        **candidate,
-                        "overall_fastest": stored["overall_fastest"],
-                        "personal_fastest": stored["personal_fastest"],
-                    }
-                    stored["candidate"] = data
-                    flag_updates[idx] = data
-                continue
+            record = self._sector_bests.best(rn, idx)
+            best = (
+                {
+                    **record,
+                    "personal_fastest": True,
+                    "session_part": self._sector_bests.part,
+                    "source": "personal_best",
+                }
+                if record
+                else self._empty_personal_best_sector()
+            )
+            if sectors["personal_best"][idx] != best:
+                sectors["personal_best"][idx] = best
+                sectors["best"][idx] = best["time"]
+                changed = True
+        return changed
 
-            value_str = (sd.get("Value") or "").strip()
-            time_secs = self._parse_laptime_secs(value_str)
-            if time_secs is None:
-                stored.pop("candidate", None)
-                continue
-            sector_lap = self._current_sector_lap(entry, sectors, idx)
-            data = {
-                "time": time_secs,
-                "value": value_str,
-                "lap": sector_lap,
-                "overall_fastest": stored["overall_fastest"],
-                "personal_fastest": stored["personal_fastest"],
-                "source": "current",
-            }
-            stored["candidate"] = data
-            updates[idx] = data
-
+    def _merge_sectors(
+        self,
+        rn: str,
+        entry: dict,
+        sectors_raw: object,
+        *,
+        completed_lap: int | None = None,
+    ) -> bool:
+        """Keep feed-confirmed best splits while hiding interrupted lap progress."""
+        sectors = self._ensure_sector_state(entry)
+        updates, flag_updates = self._sector_bests.merge(
+            rn,
+            sectors_raw,
+            lambda idx: self._current_sector_lap(entry, sectors, idx),
+            completed_lap=completed_lap,
+        )
         if not updates and not flag_updates:
             return False
-
+        if self._state.get("track_status") in INTERRUPTED:
+            return self._project_sector_bests(rn, sectors)
+        current = sectors["current"]
         changed = False
         full_lap_update = set(updates) == {0, 1, 2}
         pending_completed_lap = sectors.get("pending_completed_lap")
@@ -7668,6 +7839,24 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 updates[2]["lap"] = updates[1]["lap"]
             pending_completed_lap = None
             changed = True
+
+        # S2 can be the first split received after a completed lap. A
+        # simultaneous S3 must follow it even before the lap counter advances.
+        if 1 in updates:
+            previous = sectors.get("current_lap")
+            lap = updates[1]["lap"]
+            if previous is None and isinstance(lap, int):
+                sectors["current_lap"] = lap
+                changed = True
+            elif isinstance(previous, int) and isinstance(lap, int) and lap > previous:
+                sectors["current_lap"] = lap
+                if 0 not in updates:
+                    self._clear_current_sector(sectors, 0)
+                if 2 not in updates:
+                    self._clear_current_sector(sectors, 2)
+                elif updates[2]["lap"] == previous:
+                    updates[2]["lap"] = lap
+                changed = True
 
         # New S1 starts a lap: clear S2 and S3 from the previous lap unless
         # they are also being updated in this message (rare but possible in replay)
@@ -7684,7 +7873,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             if current.get(idx) != data:
                 current[idx] = data
                 changed = True
-            if idx == 2 and data.get("lap") == pending_completed_lap:
+            if (
+                idx == 2
+                and isinstance(pending_completed_lap, int)
+                and isinstance(data.get("lap"), int)
+                and data["lap"] >= pending_completed_lap
+            ):
                 sectors["pending_completed_lap"] = None
                 pending_completed_lap = None
                 changed = True
@@ -7720,22 +7914,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 sectors["last_completed_sector"] = {"number": idx + 1, **data}
                 changed = True
 
-        for idx, data in (updates | flag_updates).items():
-            if data["personal_fastest"] and (
-                best[idx] is None or data["time"] < best[idx]
-            ):
-                best[idx] = data["time"]
-                session = self._state.get("session")
-                session_part = (
-                    session.get("part") if isinstance(session, dict) else None
-                )
-                personal_best[idx] = {
-                    **data,
-                    "session_part": session_part,
-                    "source": "personal_best",
-                }
-                changed = True
-
+        changed = self._project_sector_bests(rn, sectors) or changed
         state = self._derive_sector_progress_state(sectors)
         if sectors.get("state") != state:
             sectors["state"] = state
@@ -7750,7 +7929,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         into a safety-car or VSC period so that invalid SC-lap sectors are not
         shown on the dashboard. Best sector times are not affected.
         """
-        _SC_VSC = {"2", "3", "4", "5", "6", "7"}
+        self._sector_bests.observe("TrackStatus", payload)
         status = str((payload or {}).get("Status", "1"))
         prev = self._state.get("track_status")
         self._state["track_status"] = status
@@ -7758,7 +7937,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         push_changed = self._publish_push_laps()
 
         # Only clear on transition INTO an SC/VSC period
-        if status in _SC_VSC and prev not in _SC_VSC:
+        if status in INTERRUPTED and prev not in INTERRUPTED:
             self._minisectors.reset("track_status_disruption", new_generation=False)
             for drv_entry in self._state["drivers"].values():
                 s = drv_entry.get("sectors")
@@ -7771,7 +7950,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
     def set_delay(self, seconds: int) -> None:
         new_delay = max(0, int(seconds or 0))
         if new_delay != self._delay:
-            self._clear_modular_grid_reference()
+            self._clear_grid_reference()
             self._state["race_trace_observation"] = pending_observation("delay_changed")
             for driver in self._state.get("drivers", {}).values():
                 history = driver.get("lap_history", {})
@@ -7788,14 +7967,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             return
         replay_mode = _is_replay_delay_reason(reason)
         if replay_mode != self._replay_mode:
-            self._clear_modular_grid_reference()
+            self._grid_stream = GridStream()
+            self._clear_grid_reference()
             self._minisectors.set_source("replay" if replay_mode else "live")
             self._push_laps.reset()
         self._replay_mode = replay_mode
         if self._replay_mode:
             _clear_delayed_ingest_state(self)
         if _is_no_spoiler_live_state(reason):
-            self._clear_modular_grid_reference()
+            self._clear_grid_reference()
             _clear_delayed_ingest_state(self)
             self._minisectors.reset("spoiler_protected")
             self._state["race_trace_observation"] = pending_observation(
@@ -7808,11 +7988,13 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         self._tyre_first_compound_logged = False
         self._tyre_missing_warning_logged = False
         if not is_live:
-            self._clear_modular_grid_reference()
+            self._grid_stream = GridStream()
+            self._clear_grid_reference()
             # Clear consolidated state so a future session window does not briefly
             # show stale driver/timing information before the first live frames.
             _clear_delayed_ingest_state(self)
             self._minisectors.reset("source_unavailable")
+            self._sector_bests = SectorBests()
             self._push_laps.reset()
             with suppress(Exception):
                 self._state = {
@@ -8003,15 +8185,15 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         lines = (payload or {}).get("Lines", {})
         if not isinstance(lines, dict):
             return False
-        self._capture_modular_grid_positions(lines)
+        grid_changed = self._capture_grid_evidence(payload, lines)
         drivers = self._state["drivers"]
         changed = False
         stints_changed = False
         for rn, app in lines.items():
             if not isinstance(app, dict):
                 continue
-            grid_position = self._parse_stream_int(app.get("GridPos"))
-            has_grid_position = grid_position is not None and grid_position >= 0
+            grid_position = parse_grid_position(app.get("GridPos"))
+            has_grid_position = grid_position is not None
             stints = app.get("Stints")
             stint_items = self._extract_stint_items(stints)
             if not has_grid_position and not stint_items:
@@ -8035,7 +8217,11 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                 },
             )
             lap_history = entry["lap_history"]
-            if has_grid_position and (lap_history.get("completed_laps") or 0) == 0:
+            if (
+                has_grid_position
+                and not self._live_session_key
+                and not lap_history.get("completed_laps")
+            ):
                 grid_position_text = str(grid_position)
                 if lap_history.get("grid_position") != grid_position_text:
                     lap_history["grid_position"] = grid_position_text
@@ -8049,6 +8235,9 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             previous_stint_index = tyre_history.get("current_stint_index")
 
             progressing_stints: set[int] = set()
+            restored = payload.get("_f1_snapshot") is True and tyre_history.get(
+                "replay_bests_restored"
+            )
             for stint_idx, stint_data in stint_items:
                 stored_stints = tyre_history["stints"]
                 first_seen = (
@@ -8069,6 +8258,16 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                         first_seen=first_seen,
                         compound_updated="Compound" in stint_data,
                     )
+                # Every explicitly timed row identifies its own set, including
+                # late updates to a previous set in a multi-row delta.
+                if (
+                    not restored
+                    and "LapTime" in stint_data
+                    and record_stint_best(
+                        tyre_history, stint_data["LapTime"], stint_idx
+                    )
+                ):
+                    stints_changed = True
                 if "TotalLaps" in stint_data and (
                     stored_stints[stint_idx].get("total_laps", 0) > previous_laps
                 ):
@@ -8120,10 +8319,13 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
                         lap_time,
                         lap_num,
                         explicit_number=lap_num_raw,
+                        record_stint=False,
                         snapshot=payload.get("_f1_snapshot") is True,
                     ):
                         changed = True
 
+        if grid_changed and self._apply_grid():
+            changed = True
         if stints_changed:
             self._recompute_tyre_statistics()
             self._recompute_leader_from_state()
@@ -8213,35 +8415,14 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         return changed
 
     def _record_lap_time_for_stint(self, rn: str, lap_time: str) -> bool:
-        """Associate a lap time with the driver's current stint for tyre statistics."""
+        """Associate a completed lap with its set for tyre statistics."""
         entry = self._state["drivers"].get(rn)
-        if not entry:
+        if not entry or not record_stint_best(
+            entry.get("tyre_history") or {}, lap_time
+        ):
             return False
-
-        tyre_history = entry.get("tyre_history")
-        if not tyre_history:
-            return False
-
-        current_idx = tyre_history.get("current_stint_index")
-        stints_list = tyre_history.get("stints", [])
-
-        if current_idx is None or current_idx >= len(stints_list):
-            return False
-
-        stint = stints_list[current_idx]
-        lap_secs = self._parse_laptime_secs(lap_time)
-        if lap_secs is None:
-            return False
-
-        # Update best lap for this stint if faster
-        current_best = stint.get("best_lap_time_secs")
-        if current_best is None or lap_secs < current_best:
-            stint["best_lap_time"] = lap_time
-            stint["best_lap_time_secs"] = lap_secs
-            # Recompute statistics when a new best lap is set
-            self._recompute_tyre_statistics()
-            return True
-        return False
+        self._recompute_tyre_statistics()
+        return True
 
     def _record_lap_for_history(
         self,
@@ -8251,6 +8432,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         *,
         explicit_number: Any = None,
         snapshot: bool = False,
+        previous_time: str | None = None,
     ) -> bool:
         """Record a completed lap time in the driver's lap history.
 
@@ -8276,11 +8458,19 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         )
 
         # Capture grid position on first lap if not already set
-        if use_lap_num == 1 and lap_history.get("grid_position") is None:
+        if use_lap_num == 1 and self._can_infer_grid(rn, lap_history):
             lap_history["grid_position"] = current_position
 
         if changed:
             self._update_fastest_lap(rn, use_lap_num, lap_time)
+        # A stint can echo or correct the in-lap with the previous counter.
+        # Keep all three splits on their proven lap in either arrival order.
+        if timing.get("in_pit") and any(
+            self._sector_bests.matches_next_splits(rn, use_lap_num, value)
+            for value in (lap_time, previous_time)
+            if value
+        ):
+            return changed
         sectors_changed = self._mark_sector_lap_completed(entry, use_lap_num)
         return changed or sectors_changed
 
@@ -8602,12 +8792,12 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         Only captures once per session (when grid_position is still None).
         """
         drivers = self._state.get("drivers", {})
-        for _rn, entry in drivers.items():
+        for rn, entry in drivers.items():
             lap_history = entry.get("lap_history")
             if not lap_history:
                 continue
             # Only capture if not already set
-            if lap_history.get("grid_position") is None:
+            if self._can_infer_grid(rn, lap_history):
                 current_pos = entry.get("timing", {}).get("position")
                 if current_pos:
                     lap_history["grid_position"] = current_pos
@@ -8631,6 +8821,10 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
         was_terminal = self._session_status_is_terminal(previous)
         self._state["session_status"] = payload
         is_running = self._session_status_is_running(payload)
+        if isinstance(payload, dict):
+            self._grid_stream.observe_status(payload)
+        if self._grid_stream.started:
+            self._grid_updated()
         if is_running and was_terminal:
             self._minisectors.reset("session_change")
         if is_running and not was_running and not self._replay_mode:
@@ -8805,7 +8999,7 @@ class LiveDriversCoordinator(DataUpdateCoordinator):
             lap_history = entry["lap_history"]
             # Set grid_position only if not already set and no laps completed
             if (
-                lap_history.get("grid_position") is None
+                self._can_infer_grid(rn, lap_history)
                 and (lap_history.get("completed_laps") or 0) == 0
             ):
                 lap_history["grid_position"] = grid_pos
@@ -8975,15 +9169,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
                 if data_root.get(_NO_SPOILER_SWITCH_ENTRY_KEY) == entry.entry_id:
                     data_root.pop(_NO_SPOILER_SWITCH_ENTRY_KEY, None)
-            # Keep only real entry dicts (exclude our domain-level markers)
-            remaining_entries = [
-                k
-                for k in data_root.keys()
-                if isinstance(k, str)
-                and k not in _DOMAIN_ROOT_INTERNAL_KEYS
-                and k != _NO_SPOILER_MANAGER_KEY
-            ]
-            if not remaining_entries:
+            if not _has_runtime_entries(hass):
+                await async_close_pit_stop_archive(hass)
                 stats = data_root.get(_JOLPICA_STATS_KEY)
                 unsub = stats.get("unsub") if isinstance(stats, dict) else None
                 if callable(unsub):
@@ -9000,6 +9187,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: F1ConfigEntry) -> None:
     """Remove storage owned by a deleted config entry."""
     async_dismiss_card_data_notice(hass, entry.entry_id)
     await async_remove_entry_storage(hass, entry.entry_id)
+    if not any(
+        other.entry_id != entry.entry_id
+        for other in hass.config_entries.async_entries(DOMAIN)
+    ):
+        await async_remove_pit_stop_archive(hass)
 
 
 def _build_replay_reset_callbacks(*coordinators: Any) -> list[Callable[[], None]]:
@@ -9039,6 +9231,8 @@ def _reset_replay_sensitive_coordinator_state(coordinator: Any) -> None:
         coordinator._seen_ids_set.clear()
         coordinator._seen_ids_order.clear()
         coordinator._startup_cutoff = None
+        if coordinator._replay_mode and coordinator._log_store is not None:
+            coordinator._log_store.reset_for_replay()
         coordinator.reset_history()
         return
 
@@ -9259,6 +9453,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
                 "last_race_coordinator",
                 "season_results_coordinator",
                 "sprint_results_coordinator",
+                "qualifying_results_coordinator",
                 "lap_position_progression_coordinator",
             ):
                 coord = reg.get(name)
@@ -10051,6 +10246,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         persist_save=None,
         config_entry: ConfigEntry | None = None,
         season_source: DataUpdateCoordinator | None = None,
+        collection: str = "Results",
     ):
         super().__init__(
             hass,
@@ -10072,6 +10268,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         self._persist = persist_map
         self._persist_save = persist_save
         self._season_source = season_source
+        self._collection = collection
 
     async def async_close(self, *_):
         return
@@ -10102,6 +10299,20 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
     def requested_season(self) -> str | None:
         """Season selected by the shared calendar when it is available."""
         return self._extract_season(getattr(self._season_source, "data", None))
+
+    @property
+    def season_calendar(self) -> dict | None:
+        """Expose current schedule metadata without starting another fetch."""
+        source = self._season_source
+        if source is None or not source.last_update_success:
+            return None
+        return source.data
+
+    @property
+    def needs_season_refresh(self) -> bool:
+        """A card can reacquire cached results after the calendar has rolled over."""
+        season = self.requested_season
+        return season is not None and season != self._extract_season(self.data)
 
     def _effective_base_url(self) -> str:
         """Prefer a season-scoped URL (/f1/<year>/...) over /f1/current/... when possible.
@@ -10182,12 +10393,12 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
         try:
             paginated = await async_paginate_jolpica(
                 self._fetch_page,
-                lambda payload: result_leaf_keys(payload, "Results"),
+                lambda payload: result_leaf_keys(payload, self._collection),
                 ttl_stable=self._ttl_stable,
                 ttl_recent=self._ttl_recent,
                 ttl_latest=self._ttl_latest,
             )
-            result = merge_result_pages(paginated, "Results")
+            result = merge_result_pages(paginated, self._collection)
             # No-spoiler: keep cache warm but don't deliver new data to entities.
             if _is_no_spoiler_jolpica_blocked(self):
                 blocked_data = self.data
@@ -10199,7 +10410,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
             return result
         except Exception as err:
             raise UpdateFailed(
-                f"Error fetching season results: {_format_update_error(err)}"
+                f"Error fetching {self._collection}: {_format_update_error(err)}"
             ) from err
 
 
@@ -10219,6 +10430,7 @@ class F1SprintResultsCoordinator(F1SeasonResultsCoordinator):
         persist_map=None,
         persist_save=None,
         config_entry: ConfigEntry | None = None,
+        season_source: DataUpdateCoordinator | None = None,
     ):
         super().__init__(
             hass,
@@ -10235,27 +10447,9 @@ class F1SprintResultsCoordinator(F1SeasonResultsCoordinator):
             persist_map=persist_map,
             persist_save=persist_save,
             config_entry=config_entry,
+            season_source=season_source,
+            collection="SprintResults",
         )
-
-    async def _async_update_data(self):
-        try:
-            paginated = await async_paginate_jolpica(
-                self._fetch_page,
-                lambda payload: result_leaf_keys(payload, "SprintResults"),
-                ttl_stable=self._ttl_stable,
-                ttl_recent=self._ttl_recent,
-                ttl_latest=self._ttl_latest,
-            )
-            data = merge_result_pages(paginated, "SprintResults")
-            if _is_no_spoiler_jolpica_blocked(self):
-                return (
-                    self.data if isinstance(self.data, dict) else self._empty_result()
-                )
-            return data
-        except Exception as err:
-            raise UpdateFailed(
-                f"Error fetching sprint results: {_format_update_error(err)}"
-            ) from err
 
 
 class F1LapPositionProgressionCoordinator(DataUpdateCoordinator):
@@ -12329,6 +12523,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         {"Started", "Resumed", "Inactive", "Aborted", "Finished", "Finalised", "Ends"}
     )
     _QUALI_TOTALS = {1: 18 * 60, 2: 15 * 60, 3: 12 * 60}
+    _QUALI_TOTALS_2026 = {**_QUALI_TOTALS, 3: 13 * 60}
     _SPRINT_QUALI_TOTALS = {1: 12 * 60, 2: 10 * 60, 3: 8 * 60}
     _PUBLISH_FIELDS = (
         "clock_remaining_s",
@@ -12374,6 +12569,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         self._state = self._empty_state()
         self.data_list: list[dict] = [self._state]
         self._live_supervisor = live_supervisor
+        self.delivery_revision = 0
         self._last_published_state: dict[str, Any] | None = None
         self._replay_controller = replay_controller
         self._replay_state_unsub: Callable[[], None] | None = None
@@ -12438,6 +12634,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         self._segment_terminal_utc: dict[int, datetime] = {}
         self._session_start_utc: datetime | None = None
         self._race_start_utc: datetime | None = None
+        self._scheduled_race_start_utc: datetime | None = None
         self._last_heartbeat_utc: datetime | None = None
         self._last_heartbeat_mono: float | None = None
         self._replay_now_anchor_utc: datetime | None = None
@@ -12511,6 +12708,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
             return
         remaining_s = self._parse_remaining(msg.get("Remaining"))
         anchor_utc = self._parse_utc(msg.get("Utc"))
+        if self._stale_race_time(anchor_utc):
+            return
         if anchor_utc is None and "Extrapolating" in msg:
             anchor_utc = self._server_now_utc()
         force_publish = False
@@ -12580,8 +12779,67 @@ class SessionClockCoordinator(DataUpdateCoordinator):
     def _on_session_info(self, msg: dict) -> None:
         if not isinstance(msg, dict):
             return
-        self._session_info = msg
+        info, changed = merge_analysis_session_info(self._session_info, msg)
+        if changed:
+            self._reset_runtime()
+        for field in ("StartDate", "EndDate", "GmtOffset"):
+            if msg.get(field):
+                info[field] = msg[field]
+        self._session_info = info
+        if self._is_main_race():
+            self._update_race_schedule()
+        else:
+            self._scheduled_race_start_utc = None
         self._schedule_deliver()
+
+    def _stale_race_time(self, utc: datetime | None) -> bool:
+        return (
+            utc is not None
+            and self._scheduled_race_start_utc is not None
+            and race_start_is_stale(utc, self._scheduled_race_start_utc)
+        )
+
+    def _update_race_schedule(self) -> None:
+        """Validate dated starts even when SessionInfo follows SessionData."""
+        start = self._session_info.get("StartDate")
+        offset = self._session_info.get("GmtOffset")
+        if not isinstance(start, str):
+            return
+        try:
+            parsed = datetime.fromisoformat(start)
+        except ValueError:
+            return
+        if parsed.tzinfo is None and not (
+            isinstance(offset, str)
+            and re.fullmatch(r"[+-]?(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?", offset)
+        ):
+            # Circuit-local dates can arrive before their UTC offset.
+            return
+        self._scheduled_race_start_utc = _to_utc(start, offset)
+        if self._stale_race_time(self._clock_anchor_utc):
+            self._clock_anchor_utc = None
+            self._clock_anchor_remaining_s = None
+            self._clock_anchor_extrapolating = False
+            self._clock_anchor_segment_id = None
+            self._clock_totals.clear()
+        if self._stale_race_time(self._race_start_utc):
+            self._race_start_utc = None
+        if self._session_status_events and self._stale_race_time(
+            self._session_status_events[0][0]
+        ):
+            self._session_status_events = [
+                event
+                for event in self._session_status_events
+                if not self._stale_race_time(event[0])
+            ]
+            self._segment_start_utc.pop(0, None)
+            self._segment_terminal_utc.pop(0, None)
+            self._session_start_utc = None
+            for utc, status in self._session_status_events:
+                if status == "Started":
+                    self._record_segment_start(utc)
+                elif status in self._CLOCK_FREEZE_STATES:
+                    self._record_segment_terminal(utc)
 
     def _on_session_data(self, msg: dict) -> None:
         if not isinstance(msg, dict):
@@ -12613,7 +12871,7 @@ class SessionClockCoordinator(DataUpdateCoordinator):
             if not status:
                 continue
             utc = self._parse_utc(item.get("Utc"))
-            if utc is None:
+            if utc is None or self._stale_race_time(utc):
                 continue
             key = (utc.isoformat(), status)
             if key in self._session_status_event_keys:
@@ -12686,6 +12944,16 @@ class SessionClockCoordinator(DataUpdateCoordinator):
 
         if is_frozen and not was_frozen:
             self._replay_frozen_now_utc = self._replay_now_utc()
+        elif (
+            self._last_replay_state == ReplayState.SEEKING
+            and state == ReplayState.PAUSED
+            and self._last_heartbeat_utc is not None
+            and self._replay_frozen_now_utc is not None
+            and self._last_heartbeat_utc > self._replay_frozen_now_utc
+        ):
+            # A short forward seek reuses the paused coordinator. Commit the
+            # newer recorded time only after seeking, excluding wall time.
+            self._replay_frozen_now_utc = self._last_heartbeat_utc
         elif was_frozen and not is_frozen:
             frozen_now = self._replay_frozen_now_utc
             anchor_utc = self._replay_now_anchor_utc
@@ -12706,7 +12974,35 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         ):
             self._deliver(force=True)
 
+    def _race_replay_time_fallback(self) -> datetime | None:
+        """Use recorded race progress when a replay heartbeat is from another day."""
+        controller = self._replay_controller
+        start = self._segment_start(0)
+        if (
+            controller is None
+            or start is None
+            or not self._is_main_race()
+            or self._replay_controller_state()
+            not in (ReplayState.PLAYING, ReplayState.PAUSED)
+        ):
+            return None
+        playback = controller.get_playback_status()
+        position = playback.get("position_ms")
+        session_start = playback.get("session_start_ms")
+        if not isinstance(position, int) or not isinstance(session_start, int):
+            return None
+        # The replay may start at formation. Only the session offset corresponds
+        # to the dated Started event, including after a red flag or a seek.
+        logical = start + timedelta(milliseconds=position - session_start)
+        heartbeat = self._last_heartbeat_utc
+        if heartbeat is None or abs(heartbeat - logical) > timedelta(hours=1):
+            return logical
+        return None
+
     def _server_now_utc(self) -> datetime:
+        fallback = self._race_replay_time_fallback()
+        if fallback is not None:
+            return fallback
         if self._is_replay_temporarily_frozen():
             if isinstance(self._replay_frozen_now_utc, datetime):
                 return self._replay_frozen_now_utc
@@ -12916,11 +13212,23 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         if self._is_qualifying_like():
             _session_type, session_name = self._resolve_session_type_and_name()
             name_l = str(session_name or "").lower()
-            table = (
-                self._SPRINT_QUALI_TOTALS
-                if ("sprint" in name_l or "shootout" in name_l)
-                else self._QUALI_TOTALS
-            )
+            if "sprint" in name_l or "shootout" in name_l:
+                table = self._SPRINT_QUALI_TOTALS
+            else:
+                # Replay may resume after a red flag with only a partial clock.
+                # Use the session's date, never the current calendar year.
+                if self._session_part_events:
+                    session_date = self._session_part_events[-1][0]
+                else:
+                    session_date = (
+                        self._parse_utc(self._session_info.get("StartDate"))
+                        or self._clock_anchor_utc
+                    )
+                table = (
+                    self._QUALI_TOTALS_2026
+                    if session_date and session_date.year >= 2026
+                    else self._QUALI_TOTALS
+                )
             if segment_id in table:
                 return table[segment_id]
             if isinstance(remaining_s, int) and remaining_s > 0:
@@ -13004,6 +13312,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
                 self._race_start_utc = ts
                 return ts
         inferred = self._infer_race_start_from_clock()
+        if self._stale_race_time(inferred):
+            return None
         if isinstance(inferred, datetime):
             self._race_start_utc = inferred
         return inferred
@@ -13066,6 +13376,20 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         clock_now_utc = (
             min(now_utc, freeze_utc) if isinstance(freeze_utc, datetime) else now_utc
         )
+        if (
+            session_type == "Race"
+            and status in self._CLOCK_FREEZE_STATES
+            and self._replay_controller_state()
+            in (ReplayState.SEEKING, ReplayState.PAUSED, ReplayState.PLAYING)
+            and (start := self._segment_start(0)) is not None
+        ):
+            # A seek may restore undated Finished before the current heartbeat.
+            # The first dated finish in the replay is authoritative for both
+            # race clocks, even when the previous heartbeat predates the flag.
+            for utc, event in self._session_status_events:
+                if utc >= start and event in self._CLOCK_FREEZE_STATES:
+                    clock_now_utc = utc
+                    break
 
         clock_remaining = self._clock_remaining_seconds(clock_now_utc)
         # During qualifying breaks the segment advances before new clock data
@@ -13114,6 +13438,19 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         if clock_elapsed is None and isinstance(clock_elapsed_from_start, int):
             clock_elapsed = clock_elapsed_from_start
 
+        # The next countdown can precede both QualifyingPart and the heartbeat.
+        # Ignore it and the elapsed fallback for a completed part. Before a
+        # part has started, an undated Finished can refer to the prior part.
+        if (
+            segment_id in (1, 2)
+            and freeze_utc is not None
+            and self._segment_start(segment_id) is not None
+            and self._clock_anchor_utc is not None
+            and self._clock_anchor_utc > freeze_utc
+            and self._clock_anchor_remaining_s
+        ):
+            clock_remaining = clock_elapsed = None
+
         terminal = self._status_is_terminal(status)
         replay_paused = self._is_replay_temporarily_frozen()
         clock_running = bool(
@@ -13160,13 +13497,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
             if isinstance(race_start_utc, datetime)
             else None
         )
-        race_now_utc = (
-            min(now_utc, freeze_utc)
-            if isinstance(race_cap_utc, datetime) and isinstance(freeze_utc, datetime)
-            else now_utc
-        )
         race_remaining = (
-            max(0, int((race_cap_utc - race_now_utc).total_seconds()))
+            max(0, int((race_cap_utc - clock_now_utc).total_seconds()))
             if isinstance(race_cap_utc, datetime)
             else None
         )
@@ -13258,6 +13590,8 @@ class SessionClockCoordinator(DataUpdateCoordinator):
         self._update_tick()
         if force or self._should_publish_state(self._state):
             self._last_published_state = dict(self._state)
+            if self._state["source_quality"] != "unavailable":
+                self.delivery_revision += 1
             self.async_set_updated_data(self._state)
 
     async def async_config_entry_first_refresh(self):

@@ -11,7 +11,6 @@ from unittest.mock import AsyncMock
 from homeassistant import config_entries
 from homeassistant.helpers.entity_component import EntityComponent
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import (
     ChampionshipPredictionCoordinator,
@@ -48,10 +47,12 @@ from custom_components.f1_sensor.replay_mode import (
     ReplaySession,
     ReplaySessionManager,
     ReplayState,
+    ReplayTransport,
 )
 from custom_components.f1_sensor.sensor import F1TeamRadioSensor
 from custom_components.f1_sensor.team_radio_common import team_radio_clip_id
 from custom_components.f1_sensor.team_radio_media import _find_capture
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import (
     TRACK_MAP_POSITION_STREAM,
     TrackMapPosition,
@@ -684,8 +685,144 @@ async def test_replay_absolute_forward_seek_uses_state_checkpoint(
     await controller.async_stop()
 
 
+@pytest.mark.parametrize("kind", ["Race", "Sprint"])
+async def test_replay_excludes_old_race_control_items_before_restoring_or_seeking(
+    hass, tmp_path, monkeypatch, kind
+):
+    """Mexico had previous-day deletions inside fresh Race Control batches."""
+    old = {
+        "Utc": "2026-10-31T17:36:46",
+        "Message": "CAR 10 (GAS) LAP DELETED - TRACK LIMITS AT TURN 12 LAP 2",
+    }
+    boundary = {"Utc": "2026-11-01T13:00:00-06:00", "Message": "PIT EXIT OPEN"}
+    fresh = {
+        "Utc": "2026-11-01T20:10:59Z",
+        "Message": "CAR 81 (PIA) TIME 1:22.907 DELETED - TRACK LIMITS AT TURN 12 LAP 5",
+    }
+    unknown = {"Message": "TIMESTAMP NOT SUPPLIED"}
+    malformed = {"Message": "INVALID TIME", "Utc": "invalid"}
+    stream = "RaceControlMessages"
+    frames = [
+        (0, "SessionInfo", {"Type": kind, "Name": kind}),
+        (1, stream, {"Messages": {"0": old, "7": boundary}}),
+        (2, "SessionStatus", {"Status": "Started"}),
+        (3, stream, {"Messages": [old, fresh, unknown, malformed]}),
+        (4, stream, {"Messages": {"7": old, "8": fresh}}),
+        (30_000, "SessionStatus", {"Status": "Aborted"}),
+        (31_000, "SessionStatus", {"Status": "Started"}),
+    ]
+    controller, original, bus, _ = await _setup_controller(
+        hass, tmp_path, initial_state={}, frames=frames, coordinators=()
+    )
+    manager = controller.session_manager
+    session = ReplaySession(
+        year=2026,
+        meeting_key=1,
+        meeting_name="Mexico",
+        session_key=11404,
+        session_name=kind,
+        session_type=kind,
+        path="2026/Mexico/Race/",
+        start_utc=datetime(2026, 11, 1, 20, tzinfo=UTC),
+        end_utc=datetime(2026, 11, 1, 22, tzinfo=UTC),
+    )
+    scan = await hass.async_add_executor_job(
+        manager._scan_merged_frames_sync, original.frames_file, None, session
+    )
+    index = manager._index_from_cache(
+        session, scan, original.frames_file, original.index_file
+    )
+    manager._loaded_index = index
+    assert index.initial_state[stream]["Messages"] == {"7": {**boundary, "id": 7}}
+    checkpoint = index.seek_checkpoints[-1]["state"][stream]["Messages"]
+    assert checkpoint["7"]["Message"] == boundary["Message"]
+    assert all(row["Message"] != old["Message"] for row in checkpoint.values())
+    await controller._replay_frames_range(
+        index, start_exclusive_ms=2, end_inclusive_ms=4
+    )
+    assert [row["Messages"] for name, row in bus.injected if name == stream] == [
+        [fresh, unknown, malformed],
+        {"8": fresh},
+    ]
+    transport = ReplayTransport(hass, index, start_from_ms=2)
+    monkeypatch.setattr(transport, "_get_elapsed_playback_time", lambda: 60.0)
+    streamed = [msg["M"][0]["A"] async for msg in transport.messages()]
+    assert [row["Messages"] for name, row in streamed if name == stream] == [
+        [fresh, unknown, malformed],
+        {"8": fresh},
+    ]
+
+
+def test_replay_preserves_dated_pre_race_notice_from_barcelona(tmp_path):
+    """The three-hour bulletin belongs to this race even if sent before coverage."""
+    notice = {
+        "Utc": "2026-06-14T10:06:19",
+        "Message": "AIR TEMPERATURE 3 HOURS BEFORE THE F1 RACE = 30.9 DEGREES",
+    }
+    events = {
+        "0": {**notice, "Utc": "2026-06-13T10:06:19"},
+        "1": notice,
+        "2": {"Utc": notice["Utc"], "Message": "YELLOW IN TRACK SECTOR 2"},
+    }
+    frames = tmp_path / "frames.jsonl"
+    frames.write_text(
+        json.dumps({"s": "RaceControlMessages", "t": 1, "p": {"Messages": events}})
+    )
+    (frame,) = ReplayController._read_frames_range_sync(
+        frames,
+        start_exclusive_ms=0,
+        end_inclusive_ms=1,
+        race_start_utc=datetime(2026, 6, 14, 13, tzinfo=UTC),
+    )
+    assert frame.payload["Messages"] == {"1": notice}
+
+
+@pytest.mark.parametrize("timestamp_key", ["utc", "processedAt", "timestamp"])
+def test_replay_race_control_window_is_specific_to_race_sessions(
+    tmp_path, timestamp_key
+):
+    """Handle individual notices and bare lists without filtering qualifying archives."""
+    old = {timestamp_key: "2026-11-01T18:59:59Z", "Message": "EARLIER SESSION"}
+    fresh = {"Utc": "2026-11-01T20:01:00Z", "Message": "CURRENT SESSION"}
+    frames = tmp_path / "frames.jsonl"
+    frames.write_text(
+        "".join(
+            json.dumps({"t": i, "s": "RaceControlMessages", "p": row}) + "\n"
+            for i, row in enumerate([old, [old, fresh]], start=1)
+        )
+    )
+    session = ReplaySession(
+        2026,
+        1,
+        "Mexico",
+        11404,
+        "Qualifying",
+        "Qualifying",
+        "",
+        datetime(2026, 11, 1, 20, tzinfo=UTC),
+        datetime(2026, 11, 1, 22, tzinfo=UTC),
+    )
+    index = ReplaySessionManager._index_from_cache(
+        session,
+        {"total_frames": 2, "duration_ms": 2, "session_started_at_ms": 0},
+        frames,
+        tmp_path / "index.json",
+    )
+
+    def read(start):
+        return [
+            frame.payload
+            for frame in ReplayController._read_frames_range_sync(
+                frames, start_exclusive_ms=0, end_inclusive_ms=2, race_start_utc=start
+            )
+        ]
+
+    assert read(index.race_start_utc) == [old, [old, fresh]]
+    assert read(session.start_utc) == [{"Messages": []}, [fresh]]
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cache_version", [11, 15, 16, 17, 19])
+@pytest.mark.parametrize("cache_version", [11, 15, 16, 17, 19, 21, 24, 25, 29])
 async def test_replay_cached_index_upgrades_seek_checkpoints(
     hass, tmp_path: Path, cache_version: int
 ) -> None:
@@ -709,6 +846,8 @@ async def test_replay_cached_index_upgrades_seek_checkpoints(
         session_dir,
         [
             (0, "SessionInfo", {"Type": "Race", "Name": "Race"}),
+            (1000, "DriverList", {"4": {"Line": 8}}),
+            (2000, "TimingAppData", {"Lines": {"4": {"GridPos": "4"}}}),
             (
                 10_000,
                 "TimingData",
@@ -742,7 +881,7 @@ async def test_replay_cached_index_upgrades_seek_checkpoints(
                     "status": "missing",
                     "session_id": session.unique_id,
                 },
-                "total_frames": 4,
+                "total_frames": 6,
                 "duration_ms": 30_000,
                 "session_started_at_ms": 0,
                 "initial_state": {"SessionInfo": {"Type": "Race", "Name": "Race"}},
@@ -760,6 +899,7 @@ async def test_replay_cached_index_upgrades_seek_checkpoints(
     assert upgraded["cache_version"] == CACHE_VERSION
     assert upgraded["seek_checkpoints"][0]["state"]["TrackStatus"] == {"Status": "1"}
     history = upgraded["seek_checkpoints"][0]["state"]["LapHistory"]["4"]
+    assert history["grid_position"] == "4"
     assert history["laps"] == {"2": "1:30.000", "3": "1:30.000"}
     assert history["lap_metadata"] == {
         "2": {"association": "confirmed", "reason": None},

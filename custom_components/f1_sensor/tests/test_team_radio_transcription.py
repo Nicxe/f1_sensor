@@ -10,7 +10,6 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_get_cached_service_description
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import TeamRadioCoordinator
 from custom_components.f1_sensor.const import DOMAIN
@@ -26,6 +25,7 @@ from custom_components.f1_sensor.team_radio_transcription import (
     async_register_team_radio_transcription_service,
     team_radio_clip_id,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class _Coordinator:

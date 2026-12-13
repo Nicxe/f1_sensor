@@ -10,7 +10,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import async_unload_entry, replay_mode
 from custom_components.f1_sensor.const import DOMAIN
@@ -34,6 +33,7 @@ from custom_components.f1_sensor.runtime import (
     StaticRuntime,
 )
 from custom_components.f1_sensor.signalr import LiveBus
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 from custom_components.f1_sensor.track_map import TrackMapRuntimeData, TrackMapStore
 from custom_components.f1_sensor.track_map_websocket import (
     _TRACK_MAP_HUBS,

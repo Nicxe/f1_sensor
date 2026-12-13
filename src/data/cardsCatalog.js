@@ -218,14 +218,35 @@ export const cardsCatalog = [
     "id": "teammate_duels",
     "title": "Teammate duels",
     "category": "Results",
-    "description": "Compare teammates across the season and inspect which Grands Prix counted for each pair.",
+    "description": "Choose GP statistics, qualifying, sprint races and retirements for each teammate pairing.",
     "href": "/cards/cards-overview#teammate-duels-module",
     "availability": [
-      "Published Grand Prix results"
+      "Published Grand Prix, qualifying or sprint results"
     ],
-    "keywords": "head to head teammates team driver comparison classified wins season rounds",
+    "keywords": "head to head teammates team driver comparison classified wins season rounds qualifying sprint DNF retirement points",
     "sources": [
-      "teammate_duels"
+      "teammate_duels",
+      "teammate_gp_stats",
+      "teammate_qualifying",
+      "teammate_sprint"
+    ],
+    "nativeAnchor": true
+  },
+  {
+    "id": "team_statistics",
+    "title": "Team statistics",
+    "category": "Results",
+    "description": "Follow one team, compare selected constructors or sort the whole field by points, podiums, retirements and more.",
+    "href": "/cards/cards-overview#team-statistics-module",
+    "availability": [
+      "Published results for the current season"
+    ],
+    "keywords": "team statistics constructor comparison season standings points wins podiums DNF reliability sprint qualifying form",
+    "sources": [
+      "constructor_standings",
+      "team_gp_stats",
+      "team_sprint_stats",
+      "team_qualifying"
     ],
     "nativeAnchor": true
   },

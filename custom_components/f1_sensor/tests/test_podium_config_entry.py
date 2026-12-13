@@ -12,10 +12,6 @@ from homeassistant.core import callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.f1_sensor import _NO_SPOILER_MANAGER_KEY
 from custom_components.f1_sensor.const import (
@@ -25,6 +21,10 @@ from custom_components.f1_sensor.const import (
     SUPPORTED_SENSOR_KEYS,
 )
 from custom_components.f1_sensor.jolpica import JolpicaClient
+from custom_components.f1_sensor.tests.ha_helpers import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 SCHEDULE_URL = f"{API_URL}?limit=100"
 

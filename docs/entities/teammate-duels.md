@@ -12,7 +12,9 @@ Compare the two drivers who raced for the same team in a Grand Prix. A driver sw
 
 ## Choose the dashboard or sensor
 
-Add **Teammate duels** to the F1 Sensor card in the visual editor. The module works with the sensor switched off. To use the comparison in a Home Assistant automation or template, select **Teammate duels** under **Settings → Devices & services → F1 Sensor → Configure → Enabled sensors**. Use the actual entity ID assigned by Home Assistant.
+Add [Teammate duels](/cards/cards-overview#teammate-duels-module) to the F1 Sensor card and select the team name on the dashboard to switch pairs. Both **Comparison** and **Table** work with the sensor switched off.
+
+To use the Grand Prix score in a Home Assistant automation or template, select **Teammate duels** under **Settings → Devices & services → F1 Sensor → Configure → Enabled sensors**. Use the actual entity ID assigned by Home Assistant.
 
 ## State
 
@@ -29,7 +31,7 @@ For example, the 2025 McLaren score was **Norris 12–10 Piastri** across 22 cou
 | `pairs` | Team and driver identities, wins in driver order, and counts of decided and excluded rounds for each pairing. |
 | `unpaired` | Team appearances where a pair could not be established. |
 
-Open a pairing's round details in the dashboard to see its individual classifications. Qualifying and sprint results are outside this Grand Prix comparison.
+The sensor covers all pairs regardless of the dashboard selection. The card also offers GP statistics, qualifying, sprint races and retirement counts. Choosing these fields leaves the sensor's state and attributes unchanged.
 
 ## Related references
 

@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, Mock
 
 from homeassistant.components.http import KEY_HASS
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import team_radio_media
 from custom_components.f1_sensor.archive import (
@@ -27,6 +26,7 @@ from custom_components.f1_sensor.team_radio_media import (
     async_register_team_radio_media_view,
     team_radio_media_url,
 )
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 class _Content:

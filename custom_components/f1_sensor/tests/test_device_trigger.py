@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock
 
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.f1_sensor import device_trigger
 from custom_components.f1_sensor.const import DOMAIN
+from custom_components.f1_sensor.tests.ha_helpers import MockConfigEntry
 
 
 def _trigger_info() -> dict[str, Any]:
