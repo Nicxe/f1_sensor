@@ -558,6 +558,7 @@ export const MODULES = {
     show_footer: { type: 'boolean', default: true, label: 'Show source footer' },
     show_session_info: { type: 'boolean', default: true, label: 'modular.show_map_status_summary' },
     show_experimental_notice: { type: 'boolean', default: true, label: 'modular.show_experimental_notice' },
+    show_marshal_flags: { type: 'boolean', default: false, label: 'modular.show_marshal_flags' },
     show_driver_list: { type: 'boolean', default: true, label: 'modular.show_driver_positions_and_status' },
     show_lap_progress: { type: 'boolean', default: true, label: 'Show lap progress' },
     show_track_status: { type: 'boolean', default: true, label: 'Show track status' },

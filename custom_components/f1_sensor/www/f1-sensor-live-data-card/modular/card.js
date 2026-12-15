@@ -392,11 +392,12 @@ export class F1SensorCard extends LitElement {
         this.revision++;
       });
     }
-    const mapKey = entry && this.config.modules.some(module => usable(module) && module.type === 'map') && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear' ? entry.entry_id : '';
+    const maps = this.config.modules.filter(module => module.type === 'map' && usable(module));
+    const mapKey = entry && maps.length && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear' ? entry.entry_id : '';
     if (mapKey !== this.mapKey) {
-      this.stopMap?.(); this.stopMap = null; this.mapKey = mapKey; this.mapState = { data: null, status: 'loading' };
-      if (mapKey) this.stopMap = watchTrackMap(this.sourceHass, mapKey, state => { this.mapState = state; this.revision++; });
+      this.stopMap?.(); this.stopMap = null; this.mapKey = mapKey; this.mapFlags = false; this.mapState = { data: null, status: 'loading' };
     }
+    this.pendingMaps = mapKey ? maps : null;
     const analysisKey = entry && (usesEventFocus || this.config.modules.some(module => usable(module) && (MODULES[module.type]?.stream === 'analysis'
       || module.type === 'lap_chart' && module.options.metric === 'cumulative_lap_delta' && module.options.event_markers?.length))
       ) && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear' ? entry.entry_id : '';
@@ -426,6 +427,23 @@ export class F1SensorCard extends LitElement {
     }
   }
   updated(changed) {
+    if (this.pendingMaps && this.isConnected) {
+      // Only a rendered map can request flags. A tab configured to hide while
+      // loading may briefly disappear as its subscription is being replaced.
+      const marshal = this.pendingMaps.some(module => {
+        if (!module.options.show_marshal_flags || !module.fields.some(field => field !== 'map_drivers')) return false;
+        const node = this.moduleNodes.get(module.id);
+        return node?.isConnected ? !node.hidden : this.mapFlags && this.mapState.status !== 'ready';
+      });
+      this.pendingMaps = null;
+      if (!this.stopMap || marshal !== this.mapFlags) {
+        // Keep the shared resource's disconnected state even on a single card.
+        const previous = this.stopMap;
+        this.mapFlags = marshal;
+        this.stopMap = watchTrackMap(this.sourceHass, this.mapKey, state => { this.mapState = state; this.revision++; }, marshal);
+        previous?.();
+      }
+    }
     if (this.pendingHistoryQueries) {
       const { historyQueries, visibleQueries } = this.pendingHistoryQueries;
       this.pendingHistoryQueries = null;

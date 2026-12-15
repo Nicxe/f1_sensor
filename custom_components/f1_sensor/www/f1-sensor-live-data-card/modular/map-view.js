@@ -17,6 +17,17 @@ class F1TrackMapView extends LitElement {
     .track { fill:none; stroke:var(--f1-text); stroke-width:1; stroke-linejoin:round; stroke-linecap:round; }
     .track-status-accent { fill:none; stroke:var(--track-status-color); stroke-width:3; opacity:.32; stroke-linejoin:round; stroke-linecap:round; }
     .track.status-full { stroke:var(--track-status-color); stroke-width:1.4; }
+    .marshal { fill:none; stroke-linejoin:round; stroke-linecap:butt; pointer-events:none; }
+    .marshal-edge { stroke:#362a0c; stroke-width:2.55; }
+    .marshal-yellow { stroke:#ffdf29; stroke-width:1.9; }
+    .marshal-double { stroke:#ffb21a; stroke-width:2; }
+    .marshal-divider { stroke:#362a0c; stroke-width:.45; }
+    .marshal-key { display:flex; flex-wrap:wrap; gap:5px 12px; align-items:center; padding:0 12px 10px; font-size:.86em; color:var(--f1-muted); }
+    .marshal-key small { flex-basis:100%; font-size:inherit; }
+    .marshal-key span { display:inline-flex; gap:6px; align-items:center; color:var(--f1-text); font-weight:600; }
+    .marshal-key i { width:16px; height:5px; background:#ffdf29; border:1px solid #362a0c; border-radius:1px; }
+    .marshal-key i.double { height:8px; background:linear-gradient(to bottom,#ffb21a 40%,#362a0c 40% 60%,#ffb21a 60%); }
+    @media(forced-colors:active) { .marshal-yellow,.marshal-double { stroke:Highlight; } .marshal-edge,.marshal-divider { stroke:Canvas; } }
     .marker circle { fill:var(--f1-surface); stroke:var(--f1-text); stroke-width:.5; }
     .marker .team { fill:var(--team-accent); stroke:none; }
     .map-list summary { min-height:44px; padding:10px 0; cursor:pointer; }
@@ -177,6 +188,21 @@ class F1TrackMapView extends LitElement {
     return variants.get(smooth);
   }
   path() { return this.displayGeometry().path; }
+  marshalSpan({ sector, start, end, double }) {
+    // Follow the same smoothed path as the cars, even across the SVG seam.
+    const dash = start < end ? [0, start, end - start, 10000 - end] : [end, start - end, 10000 - start, 0];
+    const stroke = style => svg`<path class=${style} d=${this.path()} pathLength="10000" stroke-dasharray=${dash.join(' ')}></path>`;
+    return svg`<g class="marshal" aria-hidden="true" data-sector=${sector}>
+      ${stroke('marshal-edge')}${stroke(double ? 'marshal-double' : 'marshal-yellow')}${double ? stroke('marshal-divider') : ''}
+    </g>`;
+  }
+  marshalKey(report) {
+    if (!report) return '';
+    const label = { unsupported: 'modular.marshal_coverage', unknown: 'modular.marshal_unavailable', clear: 'modular.marshal_clear', active: 'modular.marshal_approximate' };
+    return html`<div class="marshal-key" role="status"><small>${this.w(label[report.status])}</small>
+      ${report.sectors.map(item => html`<span><i aria-hidden="true" class=${item.double ? 'double' : ''}></i>${this.w(item.double ? 'modular.marshal_sector_double' : 'modular.marshal_sector_yellow', { sector: item.sector })}</span>`)}
+    </div>`;
+  }
   hitsTrack(box, padding) {
     const left = box.left - padding, right = box.right + padding, top = box.top - padding, bottom = box.bottom + padding;
     return this.displayGeometry().segments.some(([start, end]) => {
@@ -306,6 +332,8 @@ class F1TrackMapView extends LitElement {
     const layout = options.layout_mode === 'auto' ? '' : options.layout_mode;
     const source = this.model.sourceMode === 'replay' ? this.w('modular.recorded_replay_positions') : this.w('modular.live_positions');
     const lineMode = options.track_status_line_mode ?? 'accent';
+    const marshal = options.show_marshal_flags && this.model.marshal && this.model.freshness?.stale
+      ? { status: 'unknown', sectors: [] } : options.show_marshal_flags ? this.model.marshal : null;
     if (!showMap && !showList) return html`<p class="empty">${this.w('modular.choose_map_content_in_the_editor')}</p>`;
     return html`<div class="map-shell ${layout}" style=${`--track-status-color:${status?.tone ?? '#8a94a6'}`}>
       ${this.model.freshness?.stale ? html`<p class="chip">${this.w('modular.saved_positions_updates_delayed')}</p>` : ''}
@@ -319,6 +347,7 @@ class F1TrackMapView extends LitElement {
         <desc id="map-description">${this.w(showLabels ? 'modular.map_description_with_labels' : 'modular.map_description_without_labels')} ${showList ? this.w('modular.map_description_driver_list') : ''} ${showExplanation && markingCount ? this.w('modular.track_markings_are_listed_below_the_map') : ''} ${status ? `${this.w('modular.track_status')}: ${status.value}.` : ''}</desc>
         ${lineMode === 'accent' && status ? svg`<path class="track-status-accent" d=${this.path()}></path>` : ''}
         <path class="track ${lineMode === 'full' && status ? 'status-full' : ''}" d=${this.path()}></path>
+        ${repeat(marshal?.sectors ?? [], item => item.sector, item => this.marshalSpan(item))}
         ${repeat(annotations.lines, line => line.id, line => {
           return svg`<g class="annotation-line-group" aria-hidden="true"><line class="annotation-line-back" x1=${line.start[0]} y1=${line.start[1]} x2=${line.end[0]} y2=${line.end[1]}></line><line class="annotation-line ${line.layer === 'sectors' ? 'sector' : ''}" x1=${line.start[0]} y1=${line.start[1]} x2=${line.end[0]} y2=${line.end[1]}></line></g>`;
         })}
@@ -339,7 +368,7 @@ class F1TrackMapView extends LitElement {
           const label = labels.get(`feature:${point.id}`), tick = this.featureTick(point);
           return svg`<g class="annotation-feature-group" aria-hidden="true"><title>${this.featureDescription(point)}</title><line class="annotation-feature-tick ${/^SM A[1-5] L$/.test(point.label) ? 'low-grip' : ''}" x1=${tick[0]} y1=${tick[1]} x2=${tick[2]} y2=${tick[3]}></line>${caption && label ? svg`<line class="annotation-leader" x1=${point.point[0]} y1=${point.point[1]} x2=${label.x} y2=${label.y}></line><text class="annotation-feature-text" x=${label.x} y=${label.y} text-anchor=${label.anchor} dominant-baseline="middle" font-size=${Math.max(1.8, font * .55)}>${caption}</text>` : ''}</g>`;
         })}
-      </svg></div>` : html`<p class="empty">${this.w('modular.track_geometry_is_not_available_for_this_session_yet')}</p>` : ''}
+      </svg>${this.marshalKey(marshal)}</div>` : html`<p class="empty">${this.w('modular.track_geometry_is_not_available_for_this_session_yet')}</p>` : ''}
       ${showExplanation && annotationsSelected && (options.show_experimental_notice !== false || annotations.previousSeasonBaseline) ? html`<div class="annotation-heading">${options.show_experimental_notice !== false ? html`<span class="annotation-experimental">${this.w('modular.experimental')}</span><span class="annotation-note">${this.w('modular.track_markings_experimental_note')}</span>` : ''}${annotations.previousSeasonBaseline ? html`<span class="annotation-note">${this.w('modular.track_markings_previous_season_baseline')}</span>` : ''}</div>` : ''}
       ${showExplanation && markingCount ? html`<div class="annotation-summary"><details><summary>${this.w('modular.track_markings')} · ${markingCount}</summary><ul>${annotations.lines.map(line => html`<li>${line.layer === 'sectors' ? `${this.annotationName('map_sectors')} ${line.label}/${this.sectorStart(line)}` : this.annotationName('map_start_finish')}</li>`)}${annotations.corners.map(corner => html`<li>${this.w('modular.corner')} ${corner.label}</li>`)}${featurePoints.map(point => html`<li>${this.featureDescription(point)}</li>`)}</ul></details></div>` : ''}
       ${annotations.unavailable.length ? html`<p class="annotation-unavailable">${annotations.unavailable.map(field => this.annotationName(field)).join(', ')}: ${this.w('modular.no_verified_markings_for_this_session')}</p>` : ''}

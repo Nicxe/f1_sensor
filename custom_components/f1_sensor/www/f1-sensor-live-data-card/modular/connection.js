@@ -6,18 +6,20 @@ const cancel = cleanup => { try { Promise.resolve(cleanup?.()).catch(() => {}); 
 
 // One resource per connection/query, independent of how many cards consume it.
 // Factories only subscribe/read. They never own backend replay or live windows.
-export function watchShared(hass, key, factory, listener) {
+export function watchShared(hass, key, factory, listener, expanded = false) {
   const connection = hass?.connection;
   if (!connection) throw new Error('Home Assistant connection is unavailable');
   let resources = connections.get(connection);
   if (!resources) { resources = new Map(); connections.set(connection, resources); }
   let resource = resources.get(key);
   if (!resource) {
-    resource = { listeners: new Set(), state: { status: 'loading', data: null, error: null }, generation: 0, cleanups: [], retry: null, attempt: 0 };
+    resource = { listeners: new Set(), expanded: 0, state: { status: 'loading', data: null, error: null }, generation: 0, cleanups: [], retry: null, attempt: 0 };
     resources.set(key, resource);
-    resource.publish = update => {
+    resource.publish = (update, expandedOnly = false) => {
       resource.state = { ...resource.state, ...update };
-      for (const callback of resource.listeners) callback(resource.state);
+      for (const consumer of resource.listeners) {
+        if (!expandedOnly || consumer.expanded) consumer.listener(resource.state);
+      }
     };
     resource.stop = () => {
       resource.generation++;
@@ -41,9 +43,9 @@ export function watchShared(hass, key, factory, listener) {
         }, delay);
       };
       const scope = {
-        active, previous,
+        active, previous, expanded: resource.expanded > 0,
         restart: () => { if (active()) resource.start(); },
-        emit: data => { if (active()) { resource.attempt = 0; resource.publish({ status: 'ready', data, error: null, received_at: new Date().toISOString() }); } },
+        emit: (data, expandedOnly = false) => { if (active()) { resource.attempt = 0; resource.publish({ status: 'ready', data, error: null, received_at: new Date().toISOString() }, expandedOnly); } },
         refreshing: () => { if (active()) resource.publish({ status: 'refreshing', error: null }); },
         cleanup: fn => { if (active()) resource.cleanups.push(fn); else cancel(fn); },
         error: failed,
@@ -55,14 +57,21 @@ export function watchShared(hass, key, factory, listener) {
     connection.addEventListener?.('disconnected', resource.onDisconnected);
     connection.addEventListener?.('ready', resource.onReady);
   }
-  resource.listeners.add(listener);
+  const consumer = { listener, expanded };
+  resource.listeners.add(consumer);
+  // Keep the connection shared when only some cards need the optional data.
+  if (expanded) resource.expanded++;
   listener(resource.state);
-  if (resource.listeners.size === 1) resource.start();
+  if (resource.listeners.size === 1 || (expanded && resource.expanded === 1 && resource.state.status !== 'disconnected')) resource.start();
   let closed = false;
   return () => {
     if (closed) return; closed = true;
-    resource.listeners.delete(listener);
-    if (resource.listeners.size) return;
+    resource.listeners.delete(consumer);
+    if (expanded) resource.expanded--;
+    if (resource.listeners.size) {
+      if (expanded && !resource.expanded && resource.state.status !== 'disconnected') resource.start();
+      return;
+    }
     resource.stop();
     connection.removeEventListener?.('disconnected', resource.onDisconnected);
     connection.removeEventListener?.('ready', resource.onReady);
@@ -183,14 +192,27 @@ export function watchMinisectors(hass, { entryId, source, sessionKey }, callback
   }, callback);
 }
 
-export function watchTrackMap(hass, entryId, callback) {
+export function watchTrackMap(hass, entryId, callback, marshalFlags = false) {
+  const notify = state => {
+    if (marshalFlags || state.data?.snapshot?.marshal_flags === undefined) return callback(state);
+    const { marshal_flags: ignored, ...snapshot } = state.data.snapshot;
+    callback({ ...state, data: { ...state.data, snapshot } });
+  };
   return watchShared(hass, `track-map:${entryId}`, async scope => {
     if (!entryId || !hass.connection.subscribeMessage) throw new Error('Track map subscription is unavailable');
     const { TrackMapState } = await import(`./map-data.js${version ? `?v=${encodeURIComponent(version)}` : ''}`);
     if (!scope.active()) return;
     const state = new TrackMapState(entryId);
+    const request = { entry_id: entryId, protocol_version: 2, ...(scope.expanded ? { marshal_flags: true } : {}) };
     let pending = false, queue = [], overflow = false, attempts = 0;
-    const emit = () => scope.emit({ snapshot: state.snapshot, sequence: state.sequence, geometry_revision: state.geometryRevision });
+    const emit = message => {
+      // The shared decoder must accept every sequence. Without positions, a
+      // flag-only replay frame may also change the reported source.
+      const flagsOnly = scope.expanded && message?.type === 'delta' && Object.hasOwn(message.patch, 'marshal_flags')
+        && !message.removed.length && !Object.keys(message.changes).length
+        && Object.keys(message.patch).every(key => key === 'marshal_flags' || (key === 'source' && !state.snapshot.drivers.length));
+      scope.emit({ snapshot: state.snapshot, sequence: state.sequence, geometry_revision: state.geometryRevision }, flagsOnly);
+    };
     const buffer = message => { queue.push(message); if (queue.length > 128) { queue = queue.slice(-128); overflow = true; } };
     const resync = async () => {
       if (pending || !scope.active()) return;
@@ -199,7 +221,7 @@ export function watchTrackMap(hass, entryId, callback) {
         let again = true;
         while (again && scope.active()) {
           if (++attempts > 3) throw new Error('Track map sequence could not be recovered');
-          const response = await hass.callWS({ type: 'f1_sensor/track_map/resync', entry_id: entryId, protocol_version: 2 });
+          const response = await hass.callWS({ type: 'f1_sensor/track_map/resync', ...request });
           if (!scope.active()) return;
           const outcome = state.accept(response);
           if (!['updated', 'ignored'].includes(outcome) || !state.snapshot) throw new Error('Track map resynchronization failed');
@@ -218,11 +240,11 @@ export function watchTrackMap(hass, entryId, callback) {
       if (message.status === 'closed') { scope.error(new Error('Track map entry was unloaded')); return; }
       if (pending) { buffer(message); return; }
       const outcome = state.accept(message);
-      if (outcome === 'updated') { attempts = 0; emit(); }
+      if (outcome === 'updated') { attempts = 0; emit(message); }
       else if (outcome === 'resync') { buffer(message); resync().catch(scope.error); }
-    }, { type: 'f1_sensor/track_map/subscribe', entry_id: entryId, protocol_version: 2, throttle_ms: 500 }, { resubscribe: false });
+    }, { type: 'f1_sensor/track_map/subscribe', ...request, throttle_ms: 500 }, { resubscribe: false });
     scope.cleanup(unsubscribe);
-  }, callback);
+  }, notify, marshalFlags);
 }
 
 const groups = new WeakMap();
