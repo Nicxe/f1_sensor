@@ -15,6 +15,7 @@ import voluptuous as vol
 
 from .const import DOMAIN
 from .feature_plan import TRACK_MAP_STREAMS
+from .marshal_map import DIRECT_MARSHAL_MAPS, map_marshal_flags
 from .runtime import runtime_from_hass
 from .track_map import TRACK_MAP_STATUS_ACTIVE, TrackMapStore
 from .track_map_annotation_contract import (
@@ -98,8 +99,34 @@ def _annotation_mode(
     return "unknown", None
 
 
+def _bind_marshal_flags(
+    store: TrackMapStore,
+    frame: dict[str, Any],
+    generation: int,
+    replay_year: int | None,
+) -> None:
+    """Keep the map independent of the last session's position source."""
+    flags = store.marshal_snapshot
+    if (
+        flags is not None
+        and replay_year is not None
+        and not frame["drivers"]
+        and frame["source"] == store.source
+    ):
+        # With no positions, the verified replay is the only current source.
+        # Never relabel a frame containing live driver data.
+        frame["source"] = "replay"
+    frame["marshal_flags"] = map_marshal_flags(
+        frame, flags, generation=generation, replay_year=replay_year
+    )
+
+
 def _v2_map_snapshot(
-    store: TrackMapStore, snapshot: dict[str, Any], generation: int
+    store: TrackMapStore,
+    snapshot: dict[str, Any],
+    generation: int,
+    *,
+    marshal_flags: bool = True,
 ) -> dict[str, Any]:
     """Bind optional annotations to the exact session and geometry in this frame."""
     session = snapshot.get("session")
@@ -110,10 +137,21 @@ def _v2_map_snapshot(
         else session
     )
     if track is None:
-        return {**snapshot, "session": v2_session, "annotations": None}
+        return {
+            **snapshot,
+            "session": v2_session,
+            "annotations": None,
+            **({"marshal_flags": None} if marshal_flags else {}),
+        }
     fingerprint = geometry_fingerprint(track)
     v2_track = {**track, "geometry_fingerprint": fingerprint}
     source, replay_year = _annotation_mode(store, snapshot)
+    if (
+        v2_session
+        and (v2_session.get("circuit_key"), replay_year) in DIRECT_MARSHAL_MAPS
+    ):
+        # These events have no annotation binding to carry the session generation.
+        v2_session["marshal_generation"] = generation
     context = annotation_context(
         entry_id=store.entry_id,
         session=v2_session,
@@ -127,12 +165,15 @@ def _v2_map_snapshot(
         context,
         segment_count=max(0, len(track.get("points", [])) - 1),
     )
-    return {
+    frame = {
         **snapshot,
         "session": v2_session,
         "track": v2_track,
         "annotations": _wire_annotations(bound),
     }
+    if marshal_flags:
+        _bind_marshal_flags(store, frame, generation, replay_year)
+    return frame
 
 
 def async_register_track_map_websocket(hass: HomeAssistant) -> None:
@@ -168,6 +209,7 @@ async def _ws_get_track_map_snapshot(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): TRACK_MAP_WS_RESYNC_TYPE,
+        vol.Optional("marshal_flags"): bool,
         _ENTRY_ID_SCHEMA: str,
         _PROTOCOL_VERSION_SCHEMA: vol.In(
             (TRACK_MAP_PROTOCOL_V1, TRACK_MAP_PROTOCOL_V2)
@@ -195,7 +237,12 @@ async def _ws_resync_track_map_snapshot(
         payload = (
             _v2_snapshot_payload(
                 store,
-                _v2_map_snapshot(store, snapshot, next(_ANNOTATION_GENERATIONS)),
+                _v2_map_snapshot(
+                    store,
+                    snapshot,
+                    next(_ANNOTATION_GENERATIONS),
+                    marshal_flags=msg.get("marshal_flags", False),
+                ),
                 sequence=0,
                 geometry_revision=int(snapshot.get("track") is not None),
             )
@@ -204,7 +251,10 @@ async def _ws_resync_track_map_snapshot(
             else _v1_payload(store, snapshot)
         )
     else:
-        payload = hub.full_payload(msg.get("protocol_version", TRACK_MAP_PROTOCOL_V1))
+        payload = hub.full_payload(
+            msg.get("protocol_version", TRACK_MAP_PROTOCOL_V1),
+            marshal_flags=msg.get("marshal_flags", False),
+        )
     connection.send_result(
         msg["id"],
         payload,
@@ -214,6 +264,7 @@ async def _ws_resync_track_map_snapshot(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): TRACK_MAP_WS_SUBSCRIBE_TYPE,
+        vol.Optional("marshal_flags"): bool,
         _ENTRY_ID_SCHEMA: str,
         _THROTTLE_MS_SCHEMA: vol.All(vol.Coerce(int), vol.Range(min=0, max=5000)),
         _PROTOCOL_VERSION_SCHEMA: vol.In(
@@ -244,6 +295,7 @@ def _ws_subscribe_track_map_snapshot(
         _track_map_hub(hass, store),
         msg.get("protocol_version", TRACK_MAP_PROTOCOL_V1),
         msg["throttle_ms"] / 1000,
+        marshal_flags=msg.get("marshal_flags", False),
     )
     connection.subscriptions[msg["id"]] = subscription.unsubscribe
     connection.send_result(msg["id"])
@@ -342,9 +394,13 @@ class _TrackMapBroadcastHub:
             store.session.start_date if store.session is not None else None
         )
         self._v2_snapshot = _v2_map_snapshot(
-            store, self._snapshot, self._annotation_generation
+            store, self._snapshot, self._annotation_generation, marshal_flags=False
         )
         self._sequence = 0
+        # A flag-only update must not leave a gap for ordinary map subscribers.
+        self._marshal_sequence = 0
+        self._marshal_frame: dict[str, Any] | None = None
+        self._unsub_marshal: Callable[[], None] | None = None
         self._geometry_revision = int(self._snapshot.get("track") is not None)
         self._unsub_store = store.add_listener(self._broadcast_update)
         self._unsubscribe_close = store.add_close_listener(self.async_close)
@@ -359,12 +415,21 @@ class _TrackMapBroadcastHub:
             self._v2_geometry = None
         if first_subscriber:
             self._set_track_map_demand(active=True)
+        if subscription.marshal_flags and self._unsub_marshal is None:
+            self._unsub_marshal = self._store.add_marshal_listener(
+                self._broadcast_marshal
+            )
+            self._marshal_frame = self._with_flags()
 
         @callback
         def _unsubscribe() -> None:
             if self.closed:
                 return
             self._subscribers.discard(subscription)
+            if subscription.marshal_flags and not any(
+                s.marshal_flags for s in self._subscribers
+            ):
+                self._release_marshal()
             if self._subscribers or self.closed:
                 return
             self.closed = True
@@ -374,6 +439,41 @@ class _TrackMapBroadcastHub:
             self._release_close_listener()
 
         return _unsubscribe
+
+    def _release_marshal(self) -> None:
+        if self._unsub_marshal is not None:
+            self._unsub_marshal()
+            self._unsub_marshal = None
+            self._marshal_frame = None
+
+    def _with_flags(self) -> dict[str, Any]:
+        frame = self._v2_snapshot.copy()
+        _bind_marshal_flags(
+            self._store, frame, self._annotation_generation, self._replay_identity[1]
+        )
+        return frame
+
+    @callback
+    def _broadcast_marshal(self) -> None:
+        """Publish only to opted-in v2 clients, reusing geometry and driver data."""
+        previous = self._marshal_frame
+        if self.closed or previous is None:
+            return
+        current = self._with_flags()
+        if current == previous:
+            return
+        self._marshal_frame = current
+        self._marshal_sequence += 1
+        delta = _v2_delta_payload(
+            self._store,
+            previous,
+            current,
+            self._marshal_sequence,
+            self._geometry_revision,
+        )
+        for subscriber in tuple(self._subscribers):
+            if subscriber.marshal_flags:
+                subscriber.receive(None, delta)
 
     def _set_track_map_demand(self, *, active: bool, apply: bool = True) -> None:
         """Add or remove transient Track Map streams from the shared bus."""
@@ -441,15 +541,21 @@ class _TrackMapBroadcastHub:
         """Release all clients and tasks before the store is discarded."""
         self.closed = True
         self._unsub_store()
+        self._release_marshal()
         if _TRACK_MAP_HUBS.get(self._store) is self:
             _TRACK_MAP_HUBS.pop(self._store, None)
         self._snapshot = self._store.snapshot()
         self._v2_snapshot = _v2_map_snapshot(
-            self._store, self._snapshot, next(_ANNOTATION_GENERATIONS)
+            self._store,
+            self._snapshot,
+            next(_ANNOTATION_GENERATIONS),
+            marshal_flags=False,
         )
         for subscriber in tuple(self._subscribers):
             payload = {
-                **self.full_payload(subscriber._protocol_version),
+                **self.full_payload(
+                    subscriber._protocol_version, marshal_flags=subscriber.marshal_flags
+                ),
                 "status": "closed",
                 "retryable": True,
                 "reason": "entry_unloaded",
@@ -466,13 +572,17 @@ class _TrackMapBroadcastHub:
         self._demand_tasks.clear()
         self._unsubscribe_close()
 
-    def full_payload(self, protocol_version: int) -> dict[str, Any]:
+    def full_payload(
+        self, protocol_version: int, *, marshal_flags: bool = False
+    ) -> dict[str, Any]:
         """Return the latest full state for one protocol version."""
         if protocol_version == TRACK_MAP_PROTOCOL_V2:
             return _v2_snapshot_payload(
                 self._store,
-                self._v2_snapshot,
-                self._sequence,
+                (self._marshal_frame or self._with_flags())
+                if marshal_flags
+                else self._v2_snapshot,
+                self._marshal_sequence if marshal_flags else self._sequence,
                 self._geometry_revision,
             )
         return _v1_payload(self._store, self._snapshot)
@@ -512,25 +622,43 @@ class _TrackMapBroadcastHub:
         self._replay_identity = replay_identity
         self._session_start_date = start_date
         self._snapshot = current
-        self._v2_snapshot = (
-            _v2_map_snapshot(self._store, current, self._annotation_generation)
-            if context_changed
-            else {
+        if context_changed:
+            self._v2_snapshot = _v2_map_snapshot(
+                self._store, current, self._annotation_generation, marshal_flags=False
+            )
+        else:
+            self._v2_snapshot = {
                 **current,
                 "session": previous_v2["session"],
                 "track": previous_v2["track"],
                 "annotations": previous_v2["annotations"],
             }
-        )
         v1_payload = _v1_payload(self._store, current) if needs_v1 else None
-        v2_payload = _v2_delta_payload(
-            self._store,
-            previous_v2,
-            self._v2_snapshot,
-            self._sequence,
-            self._geometry_revision,
-        )
+        v2_payload = None
+        flagged_payload = None
+        if self._marshal_frame is not None:
+            previous_flags = self._marshal_frame
+            self._marshal_frame = self._with_flags()
+            self._marshal_sequence += 1
+            flagged_payload = _v2_delta_payload(
+                self._store,
+                previous_flags,
+                self._marshal_frame,
+                self._marshal_sequence,
+                self._geometry_revision,
+            )
         for subscriber in subscribers:
+            if subscriber.marshal_flags:
+                subscriber.receive(None, flagged_payload)
+                continue
+            if v2_payload is None:
+                v2_payload = _v2_delta_payload(
+                    self._store,
+                    previous_v2,
+                    self._v2_snapshot,
+                    self._sequence,
+                    self._geometry_revision,
+                )
             subscriber.receive(v1_payload, v2_payload)
 
 
@@ -545,12 +673,15 @@ class _TrackMapSnapshotSubscription:
         hub: _TrackMapBroadcastHub,
         protocol_version: int,
         throttle_seconds: float,
+        *,
+        marshal_flags: bool = False,
     ) -> None:
         self._hass = hass
         self._connection = connection
         self._msg_id = msg_id
         self._hub = hub
         self._protocol_version = protocol_version
+        self.marshal_flags = protocol_version == TRACK_MAP_PROTOCOL_V2 and marshal_flags
         self._throttle_seconds = throttle_seconds
         self._last_sent = 0.0
         self._pending_handle: asyncio.TimerHandle | None = None
@@ -561,7 +692,11 @@ class _TrackMapSnapshotSubscription:
     @callback
     def async_send_initial(self) -> None:
         """Send a full initial state to the websocket connection."""
-        self._send(self._hub.full_payload(self._protocol_version))
+        self._send(
+            self._hub.full_payload(
+                self._protocol_version, marshal_flags=self.marshal_flags
+            )
+        )
 
     @callback
     def receive(

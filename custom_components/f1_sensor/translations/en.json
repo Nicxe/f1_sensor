@@ -337,6 +337,13 @@
       "constructor_points_progression": {
         "name": "Constructor points progression"
       },
+      "marshal_flags": {
+        "name": "Replay marshal flags",
+        "state": {
+          "active": "Active",
+          "clear": "Clear"
+        }
+      },
       "replay_status": {
         "name": "Replay status"
       }
