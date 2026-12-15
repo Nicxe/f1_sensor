@@ -51,6 +51,21 @@ Optionally show start/finish, corners, sectors, speed trap and reviewed activati
 
 [Choose layers and read the complete coverage and source catalog](/features/track-map-markings).
 
+## Yellow flags in replay
+
+Select **Show marshal flags (replay pilot)** under **Module options** to show local yellow flags. This option is off by default. A single yellow line means yellow. A double amber line means double yellow. The list below the map shows the affected marshal sector numbers.
+
+The highlights approximate the intervals between numbered light panels. Marshal sectors are separate from the three timing sectors. The pilot covers these Grand Prix weekends.
+
+- **2025** – Sakhir (Bahrain)
+- **2026** – Melbourne, Montréal, Spielberg, Silverstone, Spa-Francorchamps, Monza, Baku, Singapore, Austin, Mexico City, São Paulo, Las Vegas and Lusail
+
+You can turn the layer on during playback or while paused. The map shows the flags at the current playback position once the recording has been checked. Seeking rebuilds them at the new position.
+
+**Marshal flags unavailable** means the card cannot verify the current flags. This can happen when the archive has changed since review. On a reviewed static map, flags can appear even when there are no car markers. Live sessions have no marshal overlay.
+
+For automations, enable the [Replay marshal flags sensor](/features/replay-mode#replay-marshal-flags) before loading a session.
+
 <span id="add-the-track-map-card" />
 <span id="card-options" />
 
