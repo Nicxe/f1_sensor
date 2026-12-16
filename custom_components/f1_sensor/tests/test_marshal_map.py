@@ -129,15 +129,24 @@ def test_marshal_map_covers_whole_lap_and_only_reports_bound_replay(
 def test_static_map_before_first_position_uses_bound_replay_only(source):
     store = _replay("14", "11405")
     store.mark_positions_unavailable(source=source)
-    store.update_marshal_snapshot(MarshalSnapshot("11405", "active", ((12, "YELLOW"),)))
     raw = store.snapshot()
     assert raw["source"] == source and not raw["drivers"]
+    # Missing flag data must show as unavailable on a supported static replay.
+    unavailable = _v2_map_snapshot(store, raw, 9)
+    assert unavailable["source"] == "replay"
+    assert unavailable["marshal_flags"] is None
+    assert _v2_map_snapshot(store, raw, 9, marshal_flags=False)["source"] == source
+    store.update_marshal_snapshot(MarshalSnapshot("11405", "active", ((12, "YELLOW"),)))
     frame = _v2_map_snapshot(store, raw, 9)
     assert frame["source"] == "replay"
     assert frame["marshal_flags"]["status"] == "active"
     assert raw["source"] == source
+    store.update_marshal_snapshot(None)
+    lost = _v2_map_snapshot(store, store.snapshot(), 9)
+    assert lost["source"] == "replay" and lost["marshal_flags"] is None
     store.update_replay_state("idle")
-    assert _v2_map_snapshot(store, store.snapshot(), 10)["marshal_flags"] is None
+    idle = _v2_map_snapshot(store, store.snapshot(), 10)
+    assert idle["source"] == source and idle["marshal_flags"] is None
 
 
 @pytest.mark.parametrize(
