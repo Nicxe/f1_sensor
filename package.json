@@ -35,7 +35,7 @@
     "test:automation": "python3 -m unittest discover -s ci_tests && node --test ci_tests/*.test.cjs ci_tests/*.test.mjs",
     "test:field-catalog": "node scripts/build_modular_field_catalog.mjs",
     "build:field-catalog": "node scripts/build_modular_field_catalog.mjs --write",
-    "test:frontend:unit": "node --experimental-vm-modules --test frontend-tests/unit/*.test.mjs",
+    "test:frontend:unit": "node --import=./custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js --experimental-vm-modules --test frontend-tests/unit/*.test.mjs",
     "test:translations": "python3 scripts/check_localization.py && node --experimental-vm-modules --test frontend-tests/unit/localization.test.mjs && playwright test frontend-tests/translations.spec.js"
   },
   "dependencies": {
@@ -56,15 +56,16 @@
     "@docusaurus/faster": "3.10.2",
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/types": "3.10.2",
-    "@nicxe/semantic-release-config": "^1.5.2",
+    "@nicxe/semantic-release-config": "^1.6.0",
     "@playwright/test": "^1.66.0",
-    "@semantic-release/commit-analyzer": "^13.0.1",
-    "@semantic-release/exec": "^7.1.0",
-    "@semantic-release/github": "^12.0.11",
-    "@semantic-release/release-notes-generator": "^14.1.1",
-    "conventional-changelog-conventionalcommits": "^9.3.1",
+    "@semantic-release/commit-analyzer": "^14.0.0",
+    "@semantic-release/core": "^1.0.0",
+    "@semantic-release/exec": "^8.0.0",
+    "@semantic-release/github": "^13.0.0",
+    "@semantic-release/release-notes-generator": "^15.0.1",
+    "conventional-changelog-conventionalcommits": "^10.4.1",
     "patch-package": "^8.0.0",
-    "semantic-release": "^25.0.5"
+    "semantic-release": "^26.0.2"
   },
   "browserslist": {
     "production": [
@@ -79,7 +80,7 @@
     ]
   },
   "engines": {
-    "node": ">=20.0"
+    "node": ">=26.13.0"
   },
   "overrides": {
     "tar": "^7.5.22",

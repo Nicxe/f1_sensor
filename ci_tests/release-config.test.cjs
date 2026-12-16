@@ -3,10 +3,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {createRequire} = require('node:module');
+const path = require('node:path');
 const config = require('../release.config.cjs');
 
-test('always creates drafts for manual publication in the GitHub web interface', () => {
-  const github = config.plugins.find(plugin => Array.isArray(plugin)
+test('loads the complete release pipeline with GitHub drafts for manual publication', async () => {
+  const {resolveConfig} = await import('@semantic-release/core');
+  const {options} = await resolveConfig({
+    cwd: path.resolve(__dirname, '..'),
+    env: {PATH: process.env.PATH, GIT_ALLOW_PROTOCOL: 'file'},
+    logger: {log() {}, success() {}}
+  }, {dryRun: true}, {buildPlugins: true});
+  const github = options.plugins.find(plugin => Array.isArray(plugin)
     && plugin[0] === '@semantic-release/github');
   assert.equal(github[1].draftRelease, true);
 });
@@ -16,6 +23,8 @@ test('disables the unused npm publishing plugin', () => {
   assert.ok(!configuredPlugins.includes('@semantic-release/npm'));
 
   const requireFromSemanticRelease = createRequire(require.resolve('semantic-release'));
+  assert.equal(requireFromSemanticRelease.resolve('@semantic-release/npm'),
+    require.resolve('../.github/npm-publish-disabled'));
   assert.throws(
     () => requireFromSemanticRelease('@semantic-release/npm'),
     /npm package publishing is disabled for F1 Sensor releases/
