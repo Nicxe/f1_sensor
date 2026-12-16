@@ -97,7 +97,7 @@ export function makeDemo(scene = 'race', language = 'en', entryId = 'demo') {
     dnf: [0, 1], dns: [0, 0], dsq: [0, 0], unclassified: [0, 1], unknown_status: [0, 0],
   });
   duelSample('teammate_qualifying', [1, 1], 0, {
-    avg_position: [4, 3.5], first_places: [0, 0], q2_times: [2, 2], q3_times: [2, 2], gap_seconds: -.125, gap_samples: 2,
+    avg_position: [4, 3.5], first_places: [0, 0], q2_times: [2, 2], q3_times: [2, 2], gap_seconds: -.125, gap_percent: -.15, gap_samples: 2,
   });
   duelSample('teammate_sprint', [0, 1], 0, { points: [5, 8], victories: [0, 1], podiums: [0, 1], dnf: [0, 0], unknown_status: [0, 0] });
   put('last_race_results', 'Leclerc', { race_name: 'Demo Grand Prix', round: '14', race_start_utc: '2026-09-06T13:00:00Z', results });

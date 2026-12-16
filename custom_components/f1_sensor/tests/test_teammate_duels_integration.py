@@ -403,6 +403,8 @@ async def test_independent_section_demand_and_season_guard(
         assert a == b
         (pair,) = a["attributes"]["pairs"]
         assert pair["stats"][measure] == expected
+        if key == "teammate_qualifying":
+            assert pair["stats"]["gap_percent"] == 0.125
         assert pair["wins"] == [0, 1]
         assert aioclient_mock.call_count == 3
         assert (await _settle(hass, entry)).required == {"race_coordinator", source}

@@ -1266,6 +1266,52 @@ async def test_replay_seek_preserves_paused_state(hass, tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["rewind", "resume", "stop"])
+async def test_paused_seek_to_end_keeps_replay_loaded(
+    hass, tmp_path: Path, monkeypatch, action: str
+) -> None:
+    """The last frame belongs to the paused snapshot until playback resumes."""
+    controller, track, *_ = await _setup_stateful_replay_harness(hass, tmp_path)
+    await controller.async_play()
+    await controller.async_pause()
+    await controller.async_seek_to_ms(20_000)
+    transport = controller.transport
+    assert transport is not None
+
+    # The fake bus does not consume the transport. Drive it to the pause
+    # or to premature completion without depending on the supervisor timer.
+    reached = asyncio.Event()
+    wait = transport._pause_event.wait
+
+    async def observe_pause() -> None:
+        reached.set()
+        await wait()
+
+    monkeypatch.setattr(transport._pause_event, "wait", observe_pause)
+    pending = asyncio.create_task(anext(transport.messages(), None))
+    pending.add_done_callback(lambda _: reached.set())
+    try:
+        await asyncio.wait_for(reached.wait(), timeout=3)
+        assert not pending.done()
+        assert controller.state == ReplayState.PAUSED
+        assert track.data["Status"] == "5"
+        if action == "rewind":
+            await controller.async_seek_by(-10)
+            assert controller.state == ReplayState.PAUSED
+            assert controller.get_playback_status()["position_ms"] == 10_000
+            assert track.data["Status"] == "1"
+        elif action == "resume":
+            await controller.async_resume()
+        else:
+            await controller.async_stop()
+            assert controller.state == ReplayState.IDLE
+        assert await asyncio.wait_for(pending, timeout=3) is None
+    finally:
+        await controller.async_stop()
+        await pending
+
+
+@pytest.mark.asyncio
 async def test_replay_seek_closes_transport_before_live_bus_shutdown(
     hass, tmp_path: Path
 ) -> None:

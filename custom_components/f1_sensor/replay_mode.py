@@ -3398,12 +3398,11 @@ class ReplayTransport:
             while True:
                 frame = await queue.get()
                 if frame is None:
+                    # A paused seek can include the last frame in its snapshot.
+                    # Keep that snapshot loaded until resume, seek or stop.
+                    while self._paused and not self._closed:
+                        await self._pause_event.wait()
                     break
-                if self._closed:
-                    continue
-
-                # Handle pause
-                await self._pause_event.wait()
                 if self._closed:
                     continue
 
@@ -3417,14 +3416,21 @@ class ReplayTransport:
                 ):
                     continue
 
-                # Calculate delay based on elapsed time
+                # Recheck both the pause state and the replay clock after each
+                # wait. A pause can start and end while a frame is in flight.
                 target_elapsed_ms = (frame_ms - start_ms) / self._speed
-                actual_elapsed = self._get_elapsed_playback_time()
-                actual_elapsed_ms = actual_elapsed * 1000
-
-                delay_ms = target_elapsed_ms - actual_elapsed_ms
-                if delay_ms > 10:  # Only sleep if > 10ms
+                while not self._closed:
+                    if self._paused:
+                        await self._pause_event.wait()
+                        continue
+                    delay_ms = (
+                        target_elapsed_ms - self._get_elapsed_playback_time() * 1000
+                    )
+                    if delay_ms <= 10:
+                        break
                     await asyncio.sleep(delay_ms / 1000)
+                if self._closed:
+                    break
 
                 self._current_position_ms = frame_ms
                 self._notify_listeners()

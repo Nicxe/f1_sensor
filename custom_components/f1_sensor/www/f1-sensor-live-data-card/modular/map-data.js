@@ -32,7 +32,11 @@ export class TrackMapState {
       // Drivers are defined by changes/removals, never by a nested patch array.
       const { drivers: ignored, ...patch } = message.patch;
       const invalidatesAnnotations = changedSession || Object.hasOwn(patch, 'track') || ['seeking', 'loading'].includes(patch.replay_state);
-      this.snapshot = { ...this.snapshot, ...patch, annotations: Object.hasOwn(patch, 'annotations') ? patch.annotations : invalidatesAnnotations ? null : this.snapshot.annotations, drivers: [...mapped.values()] };
+      const retireFlags = invalidatesAnnotations || patch.stale === true || patch.status === 'stale' || Object.hasOwn(patch, 'annotations') ||
+        (Object.hasOwn(patch, 'source') && patch.source !== 'replay') ||
+        (Object.hasOwn(patch, 'replay_state') && !['playing', 'paused'].includes(patch.replay_state));
+      this.snapshot = { ...this.snapshot, ...patch, annotations: Object.hasOwn(patch, 'annotations') ? patch.annotations : invalidatesAnnotations ? null : this.snapshot.annotations,
+        marshal_flags: Object.hasOwn(patch, 'marshal_flags') ? patch.marshal_flags : retireFlags ? null : this.snapshot.marshal_flags, drivers: [...mapped.values()] };
     } else return 'resync';
     this.sequence = message.sequence; this.geometryRevision = message.geometry_revision;
     return 'updated';
@@ -111,11 +115,8 @@ function annotationPoint(raw, projection) {
   return pointInMap(point) ? point : null;
 }
 
-export function mapAnnotations(snapshot, module, projection) {
-  const selected = Object.entries(ANNOTATION_FIELDS).filter(([field]) => module.fields?.includes(field));
-  const unavailable = selected.map(([field]) => field);
-  const result = { lines: [], corners: [], points: [], unavailable, previousSeasonBaseline: false };
-  if (!selected.length || !projection || !snapshot || !object(snapshot.annotations)) return result;
+function mapBinding(snapshot, layouts = REVIEWED_LAYOUTS) {
+  if (!object(snapshot?.annotations)) return null;
   const payload = snapshot.annotations, binding = payload.binding, session = snapshot.session, track = snapshot.track;
   const season = /^(\d{4})\//.exec(session?.path ?? '')?.[1];
   const source = snapshot.source === 'replay' ? 'replay' : snapshot.source === 'live' ? 'live' : null;
@@ -126,8 +127,73 @@ export function mapAnnotations(snapshot, module, projection) {
     binding.circuit_key !== session?.circuit_key || binding.circuit_key !== track?.circuit_key ||
     !season || binding.season !== Number(season) ||
     (session?.start_date != null && (typeof session.start_date !== 'string' || !session.start_date.startsWith(`${season}-`))) ||
-    binding.layout_key !== REVIEWED_LAYOUTS[`${binding.circuit_key}:${season}`] ||
-    binding.geometry_fingerprint !== track?.geometry_fingerprint) return result;
+    binding.layout_key !== layouts[`${binding.circuit_key}:${season}`] ||
+    binding.geometry_fingerprint !== track?.geometry_fingerprint) return null;
+  return binding;
+}
+
+// A marshal layout review does not enable unrelated layers on the map.
+const MARSHAL_LAYOUTS = {
+  ...REVIEWED_LAYOUTS, '2:2026': 'silverstone_2026', '7:2026': 'spa_2026', '10:2026': 'albert_park_2026',
+  '19:2026': 'spielberg_2026', '23:2026': 'montreal_2026', '39:2026': 'monza_2026', '144:2026': 'baku_2026',
+};
+const MARSHAL_PANELS_2026 = {
+  '2': 17, '7': 21, '9': 20, '10': 20, '14': 16, '19': 16, '23': 15, '39': 17, '61': 16, '65': 16, '144': 21, '150': 20,
+};
+// These GPs have no general annotation binding. Verify the replay and its exact path directly.
+const DIRECT_MARSHAL_MAPS = {
+  '63': {
+    meeting: '1257', season: 2025, path: '2025/2025-04-13_Bahrain_Grand_Prix/', count: 18,
+    fingerprint: 'sha256:6e74d4c591a2fc06660b9d578f8bb75f473cd0af36ff8714dac36ccbfa3eeabd',
+  },
+  '152': {
+    meeting: '1300', season: 2026, path: '2026/2026-11-21_Las_Vegas_Grand_Prix/', count: 21,
+    fingerprint: 'sha256:8e3a17dc7b7534c35a2290058522d1f87d63529487a22cede8b1261b516cda73',
+  },
+};
+
+function marshalOverlay(snapshot, projection, stale) {
+  const { session, track, marshal_flags: report } = snapshot;
+  const direct = DIRECT_MARSHAL_MAPS[session?.circuit_key];
+  const count = typeof session?.path === 'string' && (direct
+    ? session.meeting_key === direct.meeting && session.path.startsWith(direct.path) && direct.count
+    : session.path.startsWith('2026/') && MARSHAL_PANELS_2026[session.circuit_key]);
+  if (snapshot.source !== 'replay' || !Number.isInteger(count)) return { status: 'unsupported', sectors: [] };
+  const unknown = { status: 'unknown', sectors: [] };
+  if (!projection || stale || track?.source !== 'static_circuit_geometry' ||
+      projection.points.some(point => !pointInMap(point)) || !session.session_key ||
+      !['playing', 'paused'].includes(snapshot.replay_state) || !sequence(report?.session_generation) ||
+      report.session_key !== session.session_key || !Array.isArray(report.sectors) || report.sectors.length > count) return unknown;
+  if (direct) {
+    if (snapshot.annotations != null || report.season !== direct.season || report.session_generation !== session.marshal_generation ||
+        typeof session.start_date !== 'string' || !session.start_date.startsWith(`${direct.season}-`) ||
+        report.circuit_key !== session.circuit_key || track.circuit_key !== session.circuit_key ||
+        report.geometry_fingerprint !== direct.fingerprint || track.geometry_fingerprint !== direct.fingerprint) return unknown;
+  } else {
+    const binding = mapBinding(snapshot, MARSHAL_LAYOUTS);
+    if (!binding?.geometry_fingerprint || !snapshot.annotations.layers.length ||
+        report.session_generation !== binding.session_generation) return unknown;
+  }
+  if (report.status === 'clear' && !report.sectors.length) return { status: 'clear', sectors: [] };
+  if (report.status !== 'active' || !report.sectors.length) return unknown;
+  const sectors = [];
+  for (const row of report.sectors) {
+    if (!Array.isArray(row) || row.length !== 4) return unknown;
+    const [sector, flag, start, end] = row;
+    if (!Number.isInteger(sector) || sector < 1 || sector > count || sectors.some(item => item.sector === sector) ||
+        !['YELLOW', 'DOUBLE YELLOW'].includes(flag) || !sequence(start) || !sequence(end) ||
+        start >= 10000 || end >= 10000 || start === end) return unknown;
+    sectors.push({ sector, double: flag === 'DOUBLE YELLOW', start, end });
+  }
+  return { status: 'active', sectors };
+}
+
+export function mapAnnotations(snapshot, module, projection) {
+  const selected = Object.entries(ANNOTATION_FIELDS).filter(([field]) => module.fields?.includes(field));
+  const unavailable = selected.map(([field]) => field);
+  const result = { lines: [], corners: [], points: [], unavailable, previousSeasonBaseline: false };
+  if (!selected.length || !projection || !mapBinding(snapshot)) return result;
+  const payload = snapshot.annotations, season = payload.binding.season;
   const layers = new Map();
   for (const layer of payload.layers) {
     if (!object(layer) || layers.has(layer.layer)) return result;
@@ -193,6 +259,7 @@ export function mapModel(snapshot, module, focus = {}, now = Date.now(), driverP
     .filter(row => module.options.focus !== 'filter' || !driver && !team || row.selected);
   rows.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   return { rows, points: projection?.points ?? null, geometrySource: snapshot.track?.source ?? null, annotations: mapAnnotations(snapshot, module, projection), freshness, status: snapshot.status, sourceMode: snapshot.source, sessionKey: JSON.stringify([snapshot.session?.session_key, snapshot.session?.path, snapshot.session?.meeting_key, snapshot.annotations?.binding?.session_generation]),
+    marshal: module.options.show_marshal_flags === true ? marshalOverlay(snapshot, projection, freshness.stale) : null,
     context: { meeting: snapshot.session?.meeting_name, session: snapshot.session?.session_name, key: snapshot.session?.session_key, source: snapshot.source === 'replay' ? 'f1_replay' : 'f1_live', updated: snapshot.generated_at, updatedKind: 'generated' },
   };
 }

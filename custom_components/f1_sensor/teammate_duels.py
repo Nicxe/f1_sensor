@@ -71,25 +71,31 @@ def _qualifying_stats(rounds: list[list[dict]]) -> dict:
     positions = [[], []]
     timed = {"Q2": [0, 0], "Q3": [0, 0]}
     gaps = []
+    percentages = []
     for rows in rounds:
         for i, row in enumerate(rows):
             positions[i].append(int(row["position"]))
-        gap = None
+        last_common = None
         for segment in ("Q1", "Q2", "Q3"):
             first, second = (_lap_ms(row.get(segment)) for row in rows)
             if segment in timed:
                 timed[segment][0] += int(first is not None)
                 timed[segment][1] += int(second is not None)
             if first is not None and second is not None:
-                gap = first - second
-        if gap is not None:
+                last_common = first, second
+        if last_common is not None:
+            first, second = last_common
+            gap = first - second
             gaps.append(gap)
+            # Normalize each signed gap to the faster lap before taking the median.
+            percentages.append(100 * gap / min(first, second))
     return {
         "avg_position": [_average(p) for p in positions],
         "first_places": [p.count(1) if p else None for p in positions],
         "q2_times": timed["Q2"] if rounds else [None, None],
         "q3_times": timed["Q3"] if rounds else [None, None],
         "gap_seconds": median(gaps) / 1000 if gaps else None,
+        "gap_percent": median(percentages) if percentages else None,
         "gap_samples": len(gaps),
     }
 

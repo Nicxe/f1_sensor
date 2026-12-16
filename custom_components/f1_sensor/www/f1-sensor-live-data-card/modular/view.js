@@ -215,7 +215,7 @@ export const sharedStyles = css`
   .duel-name:last-child { text-align:end; }
   .duel-name b { display:flex; align-items:center; gap:5px; font-weight:700; font-size:1.55em; line-height:1.2; font-family:var(--f1-heading-font,inherit); }
   .duel-name:last-child b { flex-direction:row-reverse; }
-  .duel-name:last-child b::before,.duel-legend .right { background:var(--duel-stripe); }
+  .duel-name:last-child b::before { background:var(--duel-stripe); }
   .duel-board strong { display:block; font-family:var(--f1-heading-font,inherit); font-size:clamp(1.6em,9cqi,2.4em); line-height:1.15; white-space:nowrap; }
   .duel-board small { display:block; color:var(--f1-muted); font-weight:650; font-size:.73em; letter-spacing:.06em; text-transform:uppercase; }
   .duel-comparison .module-context { text-align:center; margin:5px 0 6px; }
@@ -240,10 +240,11 @@ export const sharedStyles = css`
   .duel-more section,.duel-results { padding-top:10px; }
   .duel-comparison h3 { font-size:.92em; }
   .duel-strip,.duel-round-list { padding:0; margin:8px 0; list-style:none; font-size:.82em; }
-  .duel-strip { display:grid; grid-template-columns:repeat(auto-fill,minmax(1.65em,1fr)); gap:3px; }
-  .duel-strip li { text-align:center; line-height:2em; border-radius:4px; font-weight:600; }
+  .duel-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,max(40px,3.2em)),1fr)); gap:4px; }
+  .duel-strip li { display:grid; place-items:center; gap:2px; padding:5px 0; text-align:center; line-height:1.2; border-radius:5px; }
+  .duel-strip b { font-weight:750; }
   .duel-strip .left,.duel-legend .left { color:#12161c; background:color-mix(in srgb,var(--duel-accent) 57%,white); }
-  .duel-strip .right { color:#12161c; background:repeating-linear-gradient(130deg,var(--duel-light) 0 3px,white 3px 5px); }
+  .duel-strip .right,.duel-legend .right { color:#12161c; background:repeating-linear-gradient(130deg,var(--duel-light) 0 3px,white 3px 5px); }
   .duel-strip .excluded,.duel-legend .excluded { outline:1px dashed var(--f1-muted); outline-offset:-1px; color:var(--f1-muted); font-weight:400; }
   .duel-legend { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:.8em; }
   .duel-legend i { display:inline-block; vertical-align:middle; width:.9em; height:.9em; border-radius:3px; margin-inline-end:4px; }
@@ -656,8 +657,9 @@ export class F1ModuleView extends LitElement {
     const { pair, pairs, sections, unpairedCount, lastPairMissing, missingPair } = this.model;
     const fields = this.module.fields.filter(id => isPitField(id) || sections[FIELDS[id]?.source]);
     if (!fields.length) return this.empty(this.w('modular.choose_fields_in_the_editor'));
-    const unpaired = unpairedCount ? html`<p class="module-context">${this.w('modular.duel_unpaired', { count: unpairedCount })}</p>` : '';
     const gpOnly = Object.keys(sections).every(key => key === 'teammate_duels');
+    const gpPrefix = gpOnly ? '' : this.w('modular.grand_prix') + ' · ';
+    const unpaired = unpairedCount ? html`<p class="module-context">${gpPrefix}${this.w('modular.duel_unpaired', { count: unpairedCount })}</p>` : '';
     if (!pair) {
       const empty = pairs.length ? 'modular.duel_missing_pair' : !gpOnly ? 'modular.duel_results_pending'
         : this.model.roundCount ? 'modular.duel_no_pairs' : 'modular.duel_no_rounds';
@@ -668,9 +670,14 @@ export class F1ModuleView extends LitElement {
     const stats = fields.flatMap(id => {
       if (isPitField(id)) return [];
       const field = FIELDS[id], section = sections[field.source];
-      return section.pair && id !== 'duel_score' && id !== 'duel_rounds' ? [this.duelStatistics(field, section.pair, section.unpaired)] : [];
+      if (!section.pair || id === 'duel_score' || id === 'duel_rounds') return [];
+      // Both GP sections draw on the same races. A missing lineup only needs one note.
+      const duplicate = comparison && id === 'duel_dnf' && fields.includes('duel_gp_stats');
+      return [this.duelStatistics(field, section.pair, duplicate ? 0 : section.unpaired)];
     });
     const score = fields.includes('duel_score') && sections.teammate_duels?.pair;
+    const gpStats = sections.teammate_gp_stats;
+    const gpNoteCovered = gpStats?.pair && gpStats.unpaired === unpairedCount;
     // Keep the picker focused. A new pair resets the native disclosure, a data update does not.
     return repeat([pair], current => this.model.selection || current.id, () => html`<div class=${comparison ? 'duel-sections duel-comparison' : 'duel-sections'}>
       ${lastPairMissing ? html`<p role="status" class="module-context">${this.w('modular.duel_last_missing')}</p>` : ''}
@@ -694,16 +701,16 @@ export class F1ModuleView extends LitElement {
         if (id === 'duel_score') return comparison ? this.duelBoard(pair, names, result) : html`<div>
           <div class="duel-score" part="duel-score">
             <span>${names[0]}</span><strong>${result.counted > 0 ? result.wins.join(' – ') : this.w('modular.duel_no_score')}</strong><span>${names[1]}</span>
-          </div><p class="module-context">${!gpOnly ? this.w('modular.grand_prix') + ' · ' : ''}${this.duelCoverage(result)}</p>
+          </div><p class="module-context">${gpPrefix}${this.duelCoverage(result)}</p>
         </div>`;
         const group = stats.find(item => item.id === id);
         return comparison ? this.duelMetrics(group) : this.teammateStats(group);
       })}
       ${comparison && stats.length ? html`<details class="duel-more"><summary>${this.w('modular.duel_more')}</summary>
-        ${stats.map(group => this.duelMetrics(group, true))}</details>` : ''}
+        ${stats.map(group => this.duelMetrics(group, true))}${gpNoteCovered ? '' : unpaired}</details>` : ''}
       ${comparison && fields.includes('duel_rounds') && sections.teammate_duels?.pair
         ? this.teammateRoundDetails(sections.teammate_duels.pair, names, true) : ''}
-      ${unpaired}</div>`);
+      ${comparison && stats.length ? '' : unpaired}</div>`);
   }
   pitDuelGroup(pair, fields) {
     const codes = pair.drivers.map(driver => driver.code || driver.id);
@@ -730,6 +737,27 @@ export class F1ModuleView extends LitElement {
   duelCoverage(pair) {
     return `${this.w('modular.duel_counted', { count: pair.counted })} · ${this.w('modular.duel_excluded', { count: pair.excluded })}`;
   }
+  duelGap(stats, codes) {
+    const gap = stats.gap_seconds, percent = stats.gap_percent;
+    const driver = value => value === 0 ? '' : codes[value < 0 ? 0 : 1];
+    const seconds = new Intl.NumberFormat(this.language, { minimumFractionDigits: 3, maximumFractionDigits: 4 }).format(Math.abs(gap));
+    const time = this.w('modular.archive_pits_seconds', { value: seconds });
+    let compact = gap === 0 ? time : `${driver(gap)} ${time}`;
+    let detail = gap === 0 ? this.w('modular.duel_gap_tie') : this.w('modular.duel_gap', { driver: driver(gap), seconds });
+    if (Number.isFinite(percent)) {
+      const precision = Math.abs(percent) < .01 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 3 };
+      const relative = new Intl.NumberFormat(this.language, { style: 'percent', ...precision }).format(Math.abs(percent) / 100);
+      // The middle two samples can favour different drivers after normalisation.
+      if (Math.sign(gap) === Math.sign(percent)) {
+        compact += ` (${relative})`;
+        detail += ` (${relative})`;
+      } else {
+        compact += ' · ' + (percent === 0 ? relative : `${driver(percent)} ${relative}`);
+        detail += ' · ' + (percent === 0 ? relative : this.w('modular.duel_gap_percent', { driver: driver(percent), percent: relative }));
+      }
+    }
+    return { compact: this.w('modular.duel_gap_compact', { value: compact }), detail };
+  }
   duelStatistics(field, pair, unpaired) {
     const title = label(field, this.language), stats = pair.stats ?? {};
     const codes = pair.drivers.map(driver => driver.code || driver.name || driver.id);
@@ -748,12 +776,10 @@ export class F1ModuleView extends LitElement {
     if (unpaired) notes.push(this.w('modular.duel_unpaired', { count: unpaired }));
     if (field.id === 'duel_gp_stats') notes.push(this.w('modular.duel_faster_lap_samples', { count: stats.faster_lap_samples ?? '—' }));
     if (field.id === 'duel_qualifying') {
-      const gap = stats.gap_seconds;
-      if (Number.isFinite(gap) && stats.gap_samples > 0) {
-        const seconds = new Intl.NumberFormat(this.language, { minimumFractionDigits: 3, maximumFractionDigits: 4 }).format(Math.abs(gap));
-        const gapText = gap === 0 ? this.w('modular.duel_gap_tie') : this.w('modular.duel_gap', { driver: codes[gap < 0 ? 0 : 1], seconds });
-        notes.push(gapText);
-        hints.push(gapText);
+      if (Number.isFinite(stats.gap_seconds) && stats.gap_samples > 0) {
+        const gap = this.duelGap(stats, codes);
+        notes.push(gap.detail);
+        hints.push(gap.compact);
       }
       notes.push(this.w('modular.duel_gap_samples', { count: stats.gap_samples ?? '—' }));
     }
@@ -772,8 +798,7 @@ export class F1ModuleView extends LitElement {
       return { metric, values, display, heading: this.w(rowLabels[metric] ?? `modular.duel_${metric}`), main: main[metric] };
     });
     const unknown = stats.unknown_status?.some(count => count > 0);
-    if (metrics.includes('wins') && (pair.excluded || !pair.counted)) hints.push(notes[0]);
-    if (unpaired && metrics.includes('wins')) hints.push(this.w('modular.duel_unpaired', { count: unpaired }));
+    if (metrics.includes('wins') && !pair.counted) hints.push(this.w('modular.duel_no_score'));
     if (unknown && metrics.includes('unknown_status')) hints.push(this.w('modular.duel_unknown_status') + ' · ' + codes.map((code, index) => `${code} ${stats.unknown_status[index] ?? '—'}`).join(' / '));
     return { id: field.id, title, codes, notes, rows, unknown, hints };
   }
@@ -824,13 +849,16 @@ export class F1ModuleView extends LitElement {
     const { detail } = this.model;
     if (detail?.status !== 'ready') return html`<p class="module-context">${this.w(detail?.status === 'loading' ? 'modular.source_waiting_for_data' : 'modular.duel_rounds_unavailable')}</p>`;
     const items = this.duelRounds(pair, names, detail.results);
-    const legend = [...pair.drivers.map(driver => driver.code || driver.name), this.w('modular.duel_not_counted')];
+    const legend = [...pair.drivers.map((driver, index) => driver.code || names[index]), this.w('modular.duel_not_counted')];
     const marks = ['left', 'right', 'excluded'];
     return html`<section class="duel-results" part="duel-rounds">
       <h3>${this.w('modular.duel_round_strip')}</h3>
-      <ol class="duel-strip">${items.map(item => {
+      <ol class="duel-strip" style=${`max-width:${items.length * 5}em`}>${items.map(item => {
         const description = [item.race, item.positionsLabel, item.outcome].join(' · ');
-        return html`<li data-round=${item.round} class=${marks[item.driver] ?? 'excluded'} title=${description} aria-label=${description}>${item.round}</li>`;
+        const winner = item.driver < 0 ? '×' : pair.drivers[item.driver].code || (item.driver === 0 ? '◀' : '▶');
+        return html`<li data-round=${item.round} class=${marks[item.driver] ?? 'excluded'} title=${description} aria-label=${description}>
+          <span>${item.round}</span><b>${winner}</b>
+        </li>`;
       })}</ol>
       <div class="duel-legend muted">${legend.map((name, index) => html`<span><i class=${marks[index]}></i>${name}</span>`)}</div>
     </section>`;
