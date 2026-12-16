@@ -119,14 +119,18 @@ Under **Content and columns**, choose and reorder the fields. The default fields
 | Head-to-head score | How often each teammate finished ahead when both had a classified GP result. |
 | Round details | The two GP classifications and the reason a round was excluded. |
 | GP statistics | Points, wins, podiums, points finishes, average grid and finish positions, net position changes and fastest laps. |
-| Qualifying | Qualifying results, average position, first places, recorded Q2 and Q3 times and the median time difference in the last qualifying segment where both set a time. |
+| Qualifying | Qualifying results, average position, first places, recorded Q2 and Q3 times and the median gap in seconds and percent. |
 | Sprint | Sprint race results, points, podiums and retirements. Sprint qualifying is separate. |
 | DNF and race status | GP retirements, non-starts, disqualifications, unclassified results and uncertain statuses. |
 | [Pit service](#pit-service) | Choose individual measures for the service each car received, including a separate pit stop duel. |
 
-In **Comparison**, open **More statistics** for the remaining measures. Bold values show the better result, including fewer retirements. A dash means a value is unavailable. With **Round details** enabled, each numbered box represents a Grand Prix the pair shared. Select **Show round details** in either view to see why a round was excluded.
+In **Comparison**, the count below the score shows how many shared Grands Prix counted towards the duel. Open **More statistics** for the other measures and the number of sessions included or excluded. Bold values show the better result, including fewer retirements. A dash means a value is unavailable.
+
+With **Round details** enabled, **GP by GP** shows each shared Grand Prix by round number and the code of the driver who finished ahead. A dashed box with **×** marks an excluded race. Select **Show round details** in either view to see why a round was excluded.
 
 Qualifying uses published positions before grid penalties. A missing Q1 time or a conflicting position can exclude a comparison. The Q2 and Q3 counts require a recorded time. A driver can reach Q3 without setting a time there.
+
+For each counted qualifying session, the card compares the last segment in which both drivers set a time. The percentage uses the quicker of those two times as its reference. The card shows the median of each measure separately. If the two medians favour different drivers, each value has its own driver code.
 
 A driver who retires late can still be classified. That GP can count towards both the head-to-head score and the driver's DNF total. An ambiguous retirement with zero completed laps goes under unknown status because the result alone cannot confirm a start.
 

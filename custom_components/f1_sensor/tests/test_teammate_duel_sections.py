@@ -188,8 +188,47 @@ def test_qualifying_uses_published_places_and_last_common_timed_segment():
         "q2_times": [3, 2],
         "q3_times": [2, 1],
         "gap_seconds": -0.2,
+        "gap_percent": pytest.approx(-0.282485876),
         "gap_samples": 3,
     }
+
+
+def test_qualifying_gap_medians_can_favour_different_drivers():
+    """Use Audi's times from 2026 rounds 10–11, where the smaller Q2 gap is larger in percent."""
+    source = _coordinator(
+        "QualifyingResults",
+        [
+            _entry("bortoleto", 9, "audi", Q1="1:46.609", Q2="1:46.082", Q3="1:45.628"),
+            _entry("hulkenberg", 14, "audi", Q1="1:46.893", Q2="1:46.671"),
+        ],
+        [
+            _entry(
+                "hulkenberg", 10, "audi", Q1="1:18.796", Q2="1:18.639", Q3="1:18.686"
+            ),
+            _entry("bortoleto", 14, "audi", Q1="1:19.069", Q2="1:19.105"),
+        ],
+    )
+    stats = TeammateQualifyingModel(source).snapshot().attributes["pairs"][0]["stats"]
+    assert stats["gap_samples"] == 2
+    assert stats["gap_seconds"] == -0.0615
+    assert stats["gap_percent"] == pytest.approx(0.018675215)
+
+
+def test_qualifying_gap_recovers_from_missing_time_to_exact_tie():
+    source = _coordinator(
+        "QualifyingResults",
+        [_entry("norris", 1, Q1="1:20.000"), _entry("piastri", 2, Q1="0:00.000")],
+    )
+    model = TeammateQualifyingModel(source)
+    before = model.snapshot().attributes["pairs"][0]
+    assert before["stats"]["gap_percent"] is None
+    source.data = deepcopy(source.data)
+    rows = source.data["MRData"]["RaceTable"]["Races"][0]["QualifyingResults"]
+    rows[1]["Q1"] = "1:20.000"
+    after = model.snapshot().attributes["pairs"][0]
+    assert after["revision"] != before["revision"]
+    assert after["stats"]["gap_samples"] == 1
+    assert after["stats"]["gap_seconds"] == after["stats"]["gap_percent"] == 0
 
 
 @pytest.mark.parametrize(
@@ -219,6 +258,7 @@ def test_ambiguous_qualifying_never_guesses_a_winner_or_time_gap(change):
     assert pair["wins"] == [0, 0]
     assert (pair["counted"], pair["excluded"]) == (0, 1)
     assert pair["stats"]["gap_seconds"] is None
+    assert pair["stats"]["gap_percent"] is None
     assert pair["stats"]["gap_samples"] == 0
     assert pair["stats"]["avg_position"] == [None, None]
 
