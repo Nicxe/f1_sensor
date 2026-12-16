@@ -8,23 +8,23 @@ import tarfile
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "22.23.3"
+VERSION = "26.15.0"
 BUILDS = {
     ("Darwin", "arm64"): (
         "darwin-arm64.tar.gz",
-        "23b25245dcfb9af7262f8ff142e9e2e0af025368117329e7a7458a51e5922f53",
+        "6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406",
     ),
     ("Darwin", "x86_64"): (
         "darwin-x64.tar.gz",
-        "8a677b0219178efd6eb0e475457c4afb452b521a92f6e67845a73bd85727f2a8",
+        "4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06",
     ),
     ("Linux", "x86_64"): (
         "linux-x64.tar.xz",
-        "df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de",
+        "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6",
     ),
     ("Linux", "aarch64"): (
         "linux-arm64.tar.xz",
-        "a44aeb94849a299b22df10b9e622ec2f605c2183501bc40590705131de7c740f",
+        "9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af",
     ),
 }
 
