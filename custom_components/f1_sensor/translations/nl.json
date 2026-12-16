@@ -241,6 +241,9 @@
       },
       "replay_status": {
         "name": "Replaystatus"
+      },
+      "teammate_duels": {
+        "name": "Teamgenotenduels"
       }
     },
     "media_player": {
