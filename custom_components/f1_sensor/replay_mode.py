@@ -3398,6 +3398,10 @@ class ReplayTransport:
             while True:
                 frame = await queue.get()
                 if frame is None:
+                    # A paused seek can include the last frame in its snapshot.
+                    # Keep that snapshot loaded until resume, seek or stop.
+                    while self._paused and not self._closed:
+                        await self._pause_event.wait()
                     break
                 if self._closed:
                     continue
