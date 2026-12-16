@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextlib import suppress
@@ -24,6 +25,8 @@ from .helpers import (
     POSITION_Z_MAX_LINE_BYTES,
     decode_raw_deflate_json_payload,
 )
+from .marshal_flags import MarshalSnapshot
+from .marshal_replay import MarshalTimeline, build_marshal_timeline, marshal_event
 from .track_map_annotation_contract import ANNOTATION_LAYOUTS
 from .track_map_static_geometry import (
     STATIC_TRACK_GEOMETRIES,
@@ -259,6 +262,11 @@ class TrackMapReplayAdapter:
         self._driver_sample_interval_seconds = 0.0
         self._interpolation_source: str | None = None
         self._replay_state: str | None = None
+        self._marshal_index: Any | None = None
+        self._marshal_job: asyncio.Future[MarshalTimeline | None] | None = None
+        self._marshal_counts: dict = {}
+        self._marshal_unsub: Callable[[], None] | None = None
+        self._prepare_generation = 0
         self._interpolation_tick_seconds = max(0.02, float(interpolation_tick_seconds))
         self._position_source_resolver = position_source_resolver
         self._interpolation_handle: Any | None = None
@@ -276,6 +284,7 @@ class TrackMapReplayAdapter:
                 self._delay_listener = add_listener(self.set_delay)
         self._unsubs: list[Callable[[], None]] = []
         self._closed = False
+        self._store.set_marshal_demand_callback(self._sync_marshal_demand)
 
     def start(self) -> None:
         """Subscribe to streams used by the track map store."""
@@ -307,6 +316,8 @@ class TrackMapReplayAdapter:
     async def async_close(self) -> None:
         """Unsubscribe from live bus callbacks."""
         self._closed = True
+        self._store.set_marshal_demand_callback(None)
+        self._detach_marshal_flags(discard=True)
         self._clear_delay_queue()
         if self._delay_listener is not None:
             with suppress(Exception):
@@ -323,6 +334,7 @@ class TrackMapReplayAdapter:
 
     def reset_for_replay(self) -> None:
         """Clear track map data before replay rebuild, rewind or stop."""
+        self._detach_marshal_flags(discard=False)
         self._clear_delay_queue()
         self._geometry_positions_by_driver.clear()
         self._geometry_sample_count = 0
@@ -460,10 +472,21 @@ class TrackMapReplayAdapter:
         self._delay_queue_handle = None
 
     async def async_prepare_replay_index(self, replay_index: Any) -> None:
-        """Preload replay track geometry from cached Position.z frames."""
+        """Preload replay geometry and the pilot's session-bound flag changes."""
         if self._closed:
             return
+        if self._marshal_index is not replay_index:
+            self._detach_marshal_flags(discard=True)
+            self._marshal_index = replay_index
+        self._prepare_generation += 1
+        generation = self._prepare_generation
         add_executor_job = getattr(self._hass, "async_add_executor_job", None)
+        if self._store.marshal_requested:
+            self._request_marshal_timeline()
+            if self._marshal_job is not None:
+                await asyncio.shield(self._marshal_job)
+            if self._closed or generation != self._prepare_generation:
+                return
         if callable(add_executor_job):
             geometry = await add_executor_job(
                 self._build_geometry_from_replay_index,
@@ -471,7 +494,7 @@ class TrackMapReplayAdapter:
             )
         else:
             geometry = self._build_geometry_from_replay_index(replay_index)
-        if self._closed or geometry is None:
+        if self._closed or generation != self._prepare_generation or geometry is None:
             return
         self._geometry_preloaded = True
         self._store.set_geometry(geometry)
@@ -479,14 +502,19 @@ class TrackMapReplayAdapter:
     def _on_session_info(self, payload: Any) -> None:
         if self._closed or not isinstance(payload, Mapping):
             return
-        old_session_key = (
-            self._store.session.session_key if self._store.session else None
-        )
+        previous = self._store.session
         self._store.update_session_info(payload)
-        new_session_key = (
-            self._store.session.session_key if self._store.session else None
-        )
-        if old_session_key and new_session_key and old_session_key != new_session_key:
+        current = self._store.session
+        if previous and current and previous.circuit_key != current.circuit_key:
+            self._detach_marshal_flags(discard=True)
+        if (
+            previous
+            and current
+            and previous.session_key
+            and current.session_key
+            and previous.session_key != current.session_key
+        ):
+            self._detach_marshal_flags(discard=True)
             self._reset_interpolation_state()
             self._reset_geometry_samples()
 
@@ -538,15 +566,105 @@ class TrackMapReplayAdapter:
             return
         state = str(snapshot.get("state") or "").strip() or None
         self._replay_state = state
+        self._marshal_counts = snapshot.get("stream_parse_counts") or {}
+        # Pausing and resuming retain one transport. A seek retires it, but
+        # an unchanged cache still proves every position in that session.
+        active = state in {"playing", "paused"}
+        if not active:
+            self._detach_marshal_flags(discard=state != "seeking")
         self._store.update_replay_state(
             state,
             session_key=_first_text(snapshot.get("selected_session_key")),
             session_year=snapshot.get("selected_session_year"),
         )
+        if active:
+            self._sync_marshal_demand()
         if self._should_interpolate_positions(self._interpolation_source):
             self._schedule_interpolation_tick()
         else:
             self._reset_interpolation_state(source=self._interpolation_source)
+
+    def _request_marshal_timeline(self) -> None:
+        """Share one executor read, including a failed validation, for this index."""
+        if (
+            self._marshal_index is None
+            or self._marshal_job is not None
+            or not self._marshal_counts
+            or self._hass is None
+        ):
+            return
+        self._marshal_job = self._hass.async_add_executor_job(
+            build_marshal_timeline, self._marshal_index, self._marshal_counts
+        )
+        self._marshal_job.add_done_callback(self._marshal_ready)
+
+    def _marshal_ready(self, job: asyncio.Future[MarshalTimeline | None]) -> None:
+        """Bind a late result only to the same index and the current playhead."""
+        if job is not self._marshal_job or self._closed or job.cancelled():
+            return
+        self._sync_marshal_demand()
+
+    def _sync_marshal_demand(self) -> None:
+        if not self._store.marshal_requested:
+            self._stop_marshal_updates()
+            return
+        if self._closed or self._replay_state not in {"playing", "paused"}:
+            return
+        self._request_marshal_timeline()
+        job = self._marshal_job
+        if (
+            self._marshal_unsub is None
+            and job is not None
+            and job.done()
+            and not job.cancelled()
+        ):
+            timeline = job.result()
+            if timeline is not None:
+                self._attach_marshal_flags(timeline)
+
+    def _stop_marshal_updates(self) -> None:
+        if self._marshal_unsub is not None:
+            self._marshal_unsub()
+            self._marshal_unsub = None
+        self._store.update_marshal_snapshot(None)
+
+    def _detach_marshal_flags(self, *, discard: bool) -> None:
+        self._prepare_generation += 1
+        self._stop_marshal_updates()
+        if discard:
+            self._marshal_job = None
+            self._marshal_index = None
+
+    def _attach_marshal_flags(self, timeline: MarshalTimeline) -> None:
+        transport = getattr(self._replay_controller, "transport", None)
+        if transport is None:
+            return
+
+        def publish(event: dict | None = None) -> None:
+            if (
+                self._closed
+                or not self._store.marshal_requested
+                or self._replay_controller.transport is not transport
+            ):
+                return
+            # An in-flight tick can complete during pause. Only an explicit
+            # seek (a new subscription's initial publish) may move paused flags.
+            if event is not None and event.get("paused"):
+                return
+            session = self._store.session
+            if (
+                session is None
+                or session.circuit_key != timeline.circuit_key
+                or self._position_source() != TRACK_MAP_SOURCE_REPLAY
+            ):
+                self._store.update_marshal_snapshot(None)
+                return
+            self._store.update_marshal_snapshot(
+                timeline.at(transport.get_playback_position_ms())
+            )
+
+        self._marshal_unsub = transport.add_listener(publish)
+        publish()
 
     def _reset_geometry_samples(self) -> None:
         self._geometry_positions_by_driver.clear()
@@ -827,6 +945,9 @@ class TrackMapStore:
         self._replay_state: str | None = None
         self._replay_session_key: str | None = None
         self._replay_session_year: int | None = None
+        self._marshal_snapshot: MarshalSnapshot | None = None
+        self._marshal_listeners: dict[int, Callable[[], None]] = {}
+        self._marshal_demand_callback: Callable[[], None] | None = None
         self.annotation_records = tuple(annotation_records)
         self._listeners: dict[int, Callable[[], None]] = {}
         self._close_listeners: list[Callable[[], Awaitable[None]]] = []
@@ -848,6 +969,41 @@ class TrackMapStore:
         """Return the current track geometry."""
         return self._geometry
 
+    @property
+    def marshal_snapshot(self) -> MarshalSnapshot | None:
+        """Expose current replay flags separately from the legacy snapshot."""
+        return self._marshal_snapshot
+
+    @property
+    def marshal_season(self) -> int | None:
+        """Return the replay season only for a bound observation."""
+        return self._replay_session_year if self._marshal_snapshot is not None else None
+
+    def _matches_marshal_event(self) -> bool:
+        session = self._session
+        if session is None:
+            return False
+        event = marshal_event(
+            session.circuit_key, session.meeting_key, session.path, session.start_date
+        )
+        return event is not None and event.season == self._replay_session_year
+
+    def update_marshal_snapshot(self, snapshot: MarshalSnapshot | None) -> None:
+        """Publish only changed flags for this selected replay session."""
+        if self._closed:
+            return
+        if snapshot is not None and (
+            self._replay_state not in {"playing", "paused"}
+            or self._session is None
+            or snapshot.session_key != self._session.session_key
+            or snapshot.session_key != self._replay_session_key
+            or not self._matches_marshal_event()
+        ):
+            snapshot = None
+        if self._marshal_snapshot != snapshot:
+            self._marshal_snapshot = snapshot
+            self._notify_listeners(marshal_only=True)
+
     def update_session_info(self, payload: Mapping[str, Any] | None) -> None:
         """Update session metadata and clear session-bound data on switches."""
         if self._closed:
@@ -856,6 +1012,14 @@ class TrackMapStore:
         if session is None:
             return
         old_key = self._session.session_key if self._session else None
+        if self._session and (
+            self._session.circuit_key != session.circuit_key
+            or old_key != session.session_key
+            or self._session.meeting_key != session.meeting_key
+            or self._session.path != session.path
+            or self._session.start_date != session.start_date
+        ):
+            self._marshal_snapshot = None
         if old_key and session.session_key and old_key != session.session_key:
             replay_session_key = self._replay_session_key
             replay_session_year = self._replay_session_year
@@ -976,6 +1140,15 @@ class TrackMapStore:
         self._replay_state = state
         self._replay_session_key = session_key
         self._replay_session_year = session_year
+        if (
+            state not in {"playing", "paused"}
+            or not self._matches_marshal_event()
+            or (
+                self._marshal_snapshot
+                and self._marshal_snapshot.session_key != session_key
+            )
+        ):
+            self._marshal_snapshot = None
         self._notify_listeners()
 
     def reset_session(self) -> None:
@@ -995,6 +1168,7 @@ class TrackMapStore:
         self._replay_state = None
         self._replay_session_key = None
         self._replay_session_year = None
+        self._marshal_snapshot = None
 
     def reset_for_replay(self) -> None:
         """Clear session-bound data before replay rebuild or rewind."""
@@ -1164,6 +1338,35 @@ class TrackMapStore:
         self._close_listeners.clear()
         self._notify_listeners()
         self._listeners.clear()
+        self._marshal_listeners.clear()
+        self._marshal_demand_callback = None
+
+    @property
+    def marshal_requested(self) -> bool:
+        """Only an enabled sensor or an opted-in map needs the replay history."""
+        return bool(self._marshal_listeners)
+
+    def set_marshal_demand_callback(self, callback: Callable[[], None] | None) -> None:
+        """Connect the entry's replay adapter to first/last consumer changes."""
+        self._marshal_demand_callback = callback
+
+    def add_marshal_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Subscribe to flag-only changes independently of map position updates."""
+        if self._closed:
+            return lambda: None
+        key = self._next_listener_id
+        self._next_listener_id += 1
+        self._marshal_listeners[key] = listener
+        if len(self._marshal_listeners) == 1 and self._marshal_demand_callback:
+            self._marshal_demand_callback()
+
+        def _unsubscribe() -> None:
+            if self._marshal_listeners.pop(key, None) is None:
+                return
+            if not self._marshal_listeners and self._marshal_demand_callback:
+                self._marshal_demand_callback()
+
+        return _unsubscribe
 
     def add_close_listener(
         self, listener: Callable[[], Awaitable[None]]
@@ -1191,8 +1394,9 @@ class TrackMapStore:
 
         return _unsubscribe
 
-    def _notify_listeners(self) -> None:
-        for listener in tuple(self._listeners.values()):
+    def _notify_listeners(self, *, marshal_only: bool = False) -> None:
+        listeners = self._marshal_listeners if marshal_only else self._listeners
+        for listener in tuple(listeners.values()):
             try:
                 listener()
             except Exception:

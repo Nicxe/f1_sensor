@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from copy import deepcopy
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.components.select import SelectEntity
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.core import callback
 from homeassistant.helpers.entity import EntityCategory
 
 from .calibration import LiveDelayCalibrationManager
@@ -20,6 +21,10 @@ from .const import (
 from .entity import F1AuxEntity, entry_runtime_registry
 from .replay_mode import ReplayController, ReplayState
 from .replay_start import ReplayStartReferenceController
+
+if TYPE_CHECKING:
+    from .marshal_flags import MarshalSnapshot
+    from .track_map import TrackMapStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -447,6 +452,64 @@ class F1ReplayForwardButton(F1AuxEntity, ButtonEntity):
             ReplayState.PAUSED,
         ):
             await self._controller.async_seek_by(30)
+
+
+class F1MarshalFlagsSensor(F1AuxEntity, SensorEntity):
+    """Expose the current replay observation before map updates are throttled."""
+
+    _attr_entity_registry_enabled_default = False
+    _attr_should_poll = False
+    _attr_translation_key = "marshal_flags"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["active", "clear"]
+    _attr_icon = "mdi:flag-outline"
+
+    def __init__(
+        self, store: TrackMapStore, unique_id: str, entry_id: str, device_name: str
+    ) -> None:
+        """Bind to one entry's existing replay store without requesting streams."""
+        super().__init__(unique_id, entry_id, device_name)
+        self._store = store
+        self._snapshot: MarshalSnapshot | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Read the current store when Home Assistant adds this entity."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._store.add_listener(self._handle_update))
+        self.async_on_remove(self._store.add_marshal_listener(self._handle_update))
+        self._snapshot = self._store.marshal_snapshot
+
+    @callback
+    def _handle_update(self) -> None:
+        """Ignore driver position changes and preserve sector-only changes."""
+        snapshot = self._store.marshal_snapshot
+        if self._snapshot != snapshot:
+            self._snapshot = snapshot
+            self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> str | None:
+        """Only positive evidence can yield a clear state."""
+        if self._snapshot is None or self._snapshot.status == "unknown":
+            return None
+        return self._snapshot.status
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Provide a complete replacement set for each automation update."""
+        snapshot = self._snapshot
+        session = self._store.session
+        season = self._store.marshal_season
+        circuit = session.circuit_key if snapshot and session else None
+        key = snapshot.session_key if snapshot else None
+        return {
+            "source": "replay",
+            "season": season,
+            "circuit_key": circuit,
+            "session_key": key,
+            "binding": f"{season}/{circuit}/{key}" if snapshot else None,
+            "sectors": {str(n): flag for n, flag in snapshot.flags} if snapshot else {},
+        }
 
 
 class F1ReplayStatusSensor(F1AuxEntity, SensorEntity):

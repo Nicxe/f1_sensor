@@ -74,7 +74,7 @@ from .entity import (
 from .favorite_driver import FavoriteDriverController
 from .live_window import _to_utc
 from .race_weather import weather_icon
-from .replay_entities import F1ReplayStatusSensor
+from .replay_entities import F1MarshalFlagsSensor, F1ReplayStatusSensor
 from .runtime import F1ConfigEntry, entry_value
 from .stream_state import replay_is_active
 from .teammate_duels import TeammateDuelsModel
@@ -299,6 +299,14 @@ async def async_setup_entry(
             sensor, Platform.SENSOR, default_object_id("replay_status")
         )
         sensors.append(sensor)
+        if (store := data.get("track_map_store")) is not None:
+            flags = F1MarshalFlagsSensor(
+                store, f"{entry.entry_id}_marshal_flags", entry.entry_id, base
+            )
+            set_default_entity_id(
+                flags, Platform.SENSOR, default_object_id("marshal_flags")
+            )
+            sensors.append(flags)
 
     async_add_entities(sensors, False)
 
