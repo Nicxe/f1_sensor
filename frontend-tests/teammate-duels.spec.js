@@ -39,7 +39,10 @@ test('comparison opens directly with one accessible pair picker and all selected
   await expect(metrics).toHaveCount(7);
   await expect(page.locator('.duel-metric[data-metric="victories"]:visible')).toHaveAttribute('data-leader', 'none');
   await expect(page.locator('.duel-metric[data-metric="dnf"]:visible')).toHaveAttribute('data-leader', 'left');
-  await expect(page.locator('.duel-strip [data-round="2"]')).toHaveAttribute('aria-label', /Unclassified result/);
+  await expect(page.locator('[part="duel-qualifying"]')).toContainText(/NOR\s+0\.125\s*s\W+0\.150{0,2}\s*%/, { useInnerText: true });
+  const excluded = page.locator('.duel-strip [data-round="2"]');
+  await expect(excluded).toHaveText(/^\s*2\s*×\s*$/, { useInnerText: true });
+  await expect(excluded).toHaveAttribute('aria-label', /Demo Chinese Grand Prix.*Unclassified result/);
   await expect(page.locator('.duel-round-list')).toBeHidden();
   await page.locator('[data-focus="duel-rounds"]').click();
   await expect(page.locator('.duel-round-list')).toContainText('Demo Chinese Grand Prix');
@@ -56,6 +59,37 @@ test('comparison opens directly with one accessible pair picker and all selected
   await expect(metrics).toHaveCount(7);
   await expect(page.locator('[data-focus="duel-rounds"]')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.duel-round-list')).toBeHidden();
+});
+
+test('a full GP strip wraps with readable round numbers, both driver codes and a compact count', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.evaluate(() => {
+    window.mountModular({ config: { modules: [{ type: 'teammate_duels', options: { presentation: 'comparison' } }] } });
+    const { hass, preview } = window.fixtureDemo;
+    const attrs = hass.states[preview.entries[0].entities.teammate_duels].attributes;
+    attrs.round_count = 20;
+    Object.assign(attrs.pairs[0], { wins: [8, 8], counted: 16, excluded: 4 });
+    window.fixtureCard.previewData = { ...preview, history: query => {
+      const state = preview.history(query);
+      state.data.payload.results = Array.from({ length: 20 }, (_, i) => {
+        const round = i + 1, excluded = round % 5 === 0;
+        return { round, race_name: 'Grand Prix ' + round, positions: excluded ? ['1', null] : i % 2 ? ['2', '1'] : ['1', '2'],
+          winner: excluded ? null : query.driver_ids[i % 2], reason: excluded ? 'unclassified' : null };
+      });
+      return state;
+    } };
+  });
+  const strip = page.locator('.duel-strip'), rounds = strip.locator('[data-round]');
+  await expect(page.locator('[part="duel-score"]')).toContainText(/8\s*[–-]\s*8/, { useInnerText: true });
+  await expect(page.locator('.duel-comparison')).toContainText(/\b16\s*\/\s*20\b/, { useInnerText: true });
+  await expect(rounds).toHaveCount(20);
+  await expect(rounds.first()).toHaveText(/^\s*1\s*LEC\s*$/, { useInnerText: true });
+  await expect(rounds.nth(17)).toHaveText(/^\s*18\s*HAM\s*$/, { useInnerText: true });
+  await expect(rounds.nth(17)).toHaveAttribute('aria-label', /Grand Prix 18.*Lewis Hamilton/);
+  await expect(rounds.last()).toHaveText(/^\s*20\s*×\s*$/, { useInnerText: true });
+  expect((await rounds.last().boundingBox()).y).toBeGreaterThan((await rounds.first().boundingBox()).y);
+  expect(await strip.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  expect(await rounds.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
 });
 
 async function mountDirectDuels(page, options = {}, user = 'reader') {
@@ -292,9 +326,12 @@ async function mountSectionDuels(page, options = {}) {
       results[key] = structuredClone(demo.hass.states[entry.entities[key]].attributes);
       delete entry.entities[key];
     }
-    results.teammate_qualifying.pairs[0].wins = [2, 0];
-    results.teammate_qualifying.pairs[1].wins = [0, 2];
-    results.teammate_qualifying.pairs[1].stats = { ...results.teammate_qualifying.pairs[1].stats, gap_seconds: 0.146 };
+    const [legacy, split] = results.teammate_qualifying.pairs;
+    legacy.wins = [2, 0];
+    legacy.stats = { ...legacy.stats, gap_seconds: -0.125 };
+    delete legacy.stats.gap_percent;
+    split.wins = [0, 2];
+    split.stats = { ...split.stats, gap_seconds: 0.146, gap_percent: -0.15 };
     results.teammate_sprint.pairs = [results.teammate_sprint.pairs[0]];
     const mclaren = results.teammate_gp_stats.pairs[1];
     mclaren.stats = { ...mclaren.stats, points: [18, 43], avg_grid: [null, 2], dnf: [1, 0], unclassified: [1, 0] };
@@ -323,6 +360,73 @@ async function mountSectionDuels(page, options = {}) {
     };
   }, options);
 }
+
+test('qualifying alone keeps seconds for older results and labels each median when the faster driver differs', async ({ page }) => {
+  await mountSectionDuels(page, { presentation: 'comparison' });
+  const summary = page.locator('[part="duel-qualifying"]'), more = page.locator('.duel-more');
+  await expect(summary).toContainText(/LEC\s+0\.125\s*s/, { useInnerText: true });
+  await expect(summary).not.toContainText('%');
+  await more.locator('summary').click();
+  await expect(more).toContainText(/LEC\D+0\.125\s*s/, { useInnerText: true });
+  await expect(more).not.toContainText('%');
+
+  await page.getByLabel('Driver pair').selectOption('mclaren/norris/piastri');
+  await expect(more).not.toHaveAttribute('open');
+  await expect(summary).toContainText(/PIA\s+0\.146\s*s/, { useInnerText: true });
+  await expect(summary).toContainText(/NOR\s+0\.150{0,2}\s*%/, { useInnerText: true });
+  await more.locator('summary').click();
+  await expect(more).toContainText(/PIA\D+0\.146\s*s/, { useInnerText: true });
+  await expect(more).toContainText(/NOR\D+0\.150{0,2}\s*%/, { useInnerText: true });
+  await expect(page.locator('.duel-strip, [data-focus="duel-rounds"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.duelSubscriptions)).toEqual(['teammate_qualifying']);
+  expect(await page.evaluate(() => window.roundRequests)).toEqual([]);
+});
+
+test('GP lineup gaps stay distinct from qualifying and unnamed drivers keep a legend label', async ({ page }) => {
+  await page.evaluate(() => {
+    window.mountModular({ config: { modules: [{
+      type: 'teammate_duels', options: { presentation: 'comparison' }, fields: ['duel_score', 'duel_rounds', 'duel_qualifying'],
+    }] } });
+    const { hass, preview } = window.fixtureDemo;
+    const gp = hass.states[preview.entries[0].entities.teammate_duels].attributes;
+    gp.unpaired = [{ round: 3, constructor_id: gp.pairs[0].constructor_id, reason: 'incomplete_lineup' }];
+    gp.round_count = 3;
+    gp.pairs[0].drivers[0] = { id: 'leclerc' };
+    window.fixtureCard.hass = { ...hass };
+  });
+  await expect(page.locator('.duel-legend')).toContainText('leclerc');
+  await expect(page.locator('.duel-strip [data-round="1"]')).toHaveAttribute('aria-label', /leclerc/);
+  await page.locator('.duel-more summary').click();
+  await expect(page.locator('.duel-more')).toContainText(/Grand Prix · Team rounds without a pair: 1/);
+});
+
+test('comparison keeps data warnings visible and moves qualifying and sprint counts to More statistics', async ({ page }) => {
+  await page.evaluate(() => {
+    window.mountModular({ config: { modules: [{
+      type: 'teammate_duels', options: { presentation: 'comparison' }, fields: ['duel_qualifying', 'duel_sprint'],
+    }] } });
+    const { hass, preview } = window.fixtureDemo;
+    const attributes = key => hass.states[preview.entries[0].entities[key]].attributes;
+    const qualifying = attributes('teammate_qualifying'), sprint = attributes('teammate_sprint');
+    qualifying.round_count = 3;
+    sprint.round_count = 3;
+    qualifying.pairs[0].excluded = 1;
+    sprint.pairs[0].excluded = 2;
+    sprint.pairs[0].stats = { ...sprint.pairs[0].stats, unknown_status: [0, 1] };
+    window.fixtureCard.hass = { ...hass };
+  });
+  const sprint = page.locator('[part="duel-sprint"]'), qualifying = page.locator('[part="duel-qualifying"]');
+  await expect(sprint).toContainText(/Unknown status.*HAM\s+1/, { useInnerText: true });
+  await expect(qualifying).toBeVisible();
+  for (const section of [qualifying, sprint]) {
+    await expect(section).not.toContainText(/Counted:|Excluded:/, { useInnerText: true });
+  }
+  await page.locator('.duel-more summary').click();
+  const details = name => page.locator('.duel-more section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  await expect(details('Qualifying')).toContainText(/Counted:\s*2.*Excluded:\s*1/, { useInnerText: true });
+  await expect(details('Sprint')).toContainText(/Counted:\s*1.*Excluded:\s*2/, { useInnerText: true });
+  await expect(page.locator('[data-focus="duel-rounds"]')).toHaveCount(0);
+});
 
 test('comparison requests only enabled sections and never borrows a missing result from another pair', async ({ page }) => {
   await mountSectionDuels(page, { presentation: 'comparison' });
@@ -356,7 +460,9 @@ test('qualifying works alone, GP and DNF share data, and missing sprint results 
   expect(await page.evaluate(() => window.duelSubscriptions.slice().sort())).toEqual(['teammate_gp_stats', 'teammate_qualifying', 'teammate_sprint']);
   await page.getByLabel('Driver pair').selectOption({ label: 'McLaren · Lando Norris / Oscar Piastri' });
   await expect(qualifying).toHaveText(['0', '2']);
-  await expect(page.getByText(/Median gap: PIA faster by 0\.146 s/)).toBeVisible();
+  const gap = page.locator('[part="duel-qualifying"]');
+  await expect(gap).toContainText(/PIA\D+0\.146\s*s/, { useInnerText: true });
+  await expect(gap).toContainText(/NOR\D+0\.150{0,2}\s*%/, { useInnerText: true });
   await expect(cells('duel-gp-stats', 'Points')).toHaveText(['18', '43']);
   await expect(cells('duel-gp-stats', 'Average grid position')).toHaveText(['—', '2']);
   await expect(cells('duel-dnf', 'Did not finish (DNF)')).toHaveText(['1', '0']);
