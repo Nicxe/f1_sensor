@@ -182,7 +182,17 @@ def test_sector_beyond_reviewed_panel_count_withdraws_history(tmp_path):
 
 @pytest.mark.parametrize(
     "damage",
-    ["missing_finish", "missing_series", "wrong_phase", "missing_clear", "late_clear"],
+    [
+        "missing_finish",
+        "missing_series",
+        "wrong_phase",
+        "missing_clear",
+        "late_clear",
+        "missing_both_clears",
+        "truncated_status_streams",
+        "empty_status",
+        "ambiguous_status",
+    ],
 )
 def test_status_loss_before_indexing_withdraws_flags(tmp_path, damage):
     """Even matching parse counts cannot prove a status row reached the cache."""
@@ -190,17 +200,26 @@ def test_status_loss_before_indexing_withdraws_flags(tmp_path, damage):
     rows = [json.loads(line) for line in index.frames_file.read_text().splitlines()]
     finish = rows[-1]
     series = rows[-2]
+    series["p"]["StatusSeries"] = {"3": series["p"]["StatusSeries"]["2"]}
     clear = {"t": 3290000, "s": "TrackStatus", "p": {"Status": "1"}}
-    rows.extend(
-        [
-            {
-                "t": clear["t"],
-                "s": "SessionData",
-                "p": {"StatusSeries": [{"TrackStatus": "AllClear"}]},
-            },
-            clear,
-        ]
-    )
+    clear_series = {
+        "t": clear["t"],
+        "s": "SessionData",
+        "p": {"StatusSeries": {"2": {"TrackStatus": "AllClear"}}},
+    }
+    rows.extend([clear_series, clear])
+
+    def write_cache():
+        index.total_frames = len(rows)
+        for name, count in counts.items():
+            count["accepted"] = sum(row["s"] == name for row in rows)
+        rows.sort(key=lambda row: row["t"])
+        index.frames_file.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    write_cache()
+    timeline = build_marshal_timeline(index, counts)
+    assert timeline.at(clear["t"] - 1).status == "active"
+    assert timeline.at(clear["t"]).status == "clear"
     if damage == "missing_finish":
         rows.remove(finish)
     elif damage == "missing_series":
@@ -209,13 +228,23 @@ def test_status_loss_before_indexing_withdraws_flags(tmp_path, damage):
         finish["p"]["Status"] = "Started"
     elif damage == "missing_clear":
         rows.remove(clear)
+    elif damage == "missing_both_clears":
+        rows.remove(clear)
+        rows.remove(clear_series)
+    elif damage == "truncated_status_streams":
+        rows.remove(clear)
+        rows.remove(clear_series)
+        rows.remove(finish)
+        rows.remove(series)
+    elif damage == "empty_status":
+        rows.remove(clear)
+        clear_series["p"]["StatusSeries"]["2"] = {"Utc": "2026-11-06T16:09:50Z"}
+    elif damage == "ambiguous_status":
+        clear_series["p"]["StatusSeries"]["2"]["SessionStatus"] = "Aborted"
+        rows.append({"t": clear["t"], "s": "SessionStatus", "p": {"Status": "Aborted"}})
     else:
         clear["t"] += 1
-    index.total_frames = len(rows)
-    for name, count in counts.items():
-        count["accepted"] = sum(row["s"] == name for row in rows)
-    rows.sort(key=lambda row: row["t"])
-    index.frames_file.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    write_cache()
     assert build_marshal_timeline(index, counts) is None
 
 
@@ -230,6 +259,9 @@ def test_start_snapshot_can_include_previous_day_statuses(tmp_path):
         {"SessionStatus": "Inactive"},
         start["1"],
     ]
+    # The next delta follows the last entry in the start snapshot.
+    finish = rows[-2]["p"]["StatusSeries"]
+    rows[-2]["p"]["StatusSeries"] = {"4": finish["2"]}
     index.frames_file.write_text("".join(json.dumps(r) + "\n" for r in rows))
     assert build_marshal_timeline(index, counts).at(3280754).flags == ((13, "YELLOW"),)
 

@@ -214,23 +214,40 @@ def _validate_status_changes(frames: list[Frame], start_ms: int) -> None:
     """Detect lost finishes and clears even when they went missing before indexing."""
     series = {"SessionStatus": [], "TrackStatus": []}
     streams = {"SessionStatus": [], "TrackStatus": []}
+    last_index = None
     for ms, feed, row in frames:
-        # The start snapshot can contain the previous day's history (Mexico City).
-        if ms <= start_ms:
+        if ms < start_ms:
+            continue
+        if ms == start_ms:
+            # The start snapshot can include the previous day (Mexico City).
+            # Anchor to its last index without replaying the older statuses.
+            if feed == "SessionData":
+                initial = indexed_messages(row.get("StatusSeries", []))
+                if initial:
+                    last_index = initial[-1][0]
             continue
         if feed in streams:
             streams[feed].append((ms, row["Status"]))
         elif feed == "SessionData":
-            changes = row.get("StatusSeries", [])
-            for entry in changes.values() if isinstance(changes, dict) else changes:
+            for number, entry in indexed_messages(row.get("StatusSeries", [])):
+                # Both feeds can lose the same clear before indexing.
+                if last_index is None or number != last_index + 1:
+                    raise ValueError("Incomplete replay status sequence")
+                last_index = number
+                if ("SessionStatus" in entry) == ("TrackStatus" in entry):
+                    raise ValueError("Missing or ambiguous replay status")
                 if "SessionStatus" in entry:
                     series["SessionStatus"].append((ms, entry["SessionStatus"]))
-                if "TrackStatus" in entry:
+                else:
                     series["TrackStatus"].append(
                         (ms, _TRACK_CODES[entry["TrackStatus"]])
                     )
     if series != streams:
         raise ValueError("Inconsistent replay status history")
+    # A shared cutoff can leave a consecutive but unfinished sequence.
+    phases = series["SessionStatus"]
+    if not phases or phases[-1][1] not in {"Finished", "Aborted", "Finalised", "Ends"}:
+        raise ValueError("Unfinished replay status history")
 
 
 def build_marshal_timeline(index: ReplayIndex, counts: dict) -> MarshalTimeline | None:

@@ -108,12 +108,12 @@ def _bind_marshal_flags(
     """Keep the map independent of the last session's position source."""
     flags = store.marshal_snapshot
     if (
-        flags is not None
-        and replay_year is not None
+        replay_year is not None
+        and frame["replay_state"] in {"playing", "paused"}
         and not frame["drivers"]
         and frame["source"] == store.source
     ):
-        # With no positions, the verified replay is the only current source.
+        # A bound replay remains the source even if its flags are unavailable.
         # Never relabel a frame containing live driver data.
         frame["source"] = "replay"
     frame["marshal_flags"] = map_marshal_flags(
