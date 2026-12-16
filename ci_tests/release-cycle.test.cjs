@@ -28,7 +28,7 @@ async function dryRunInChild({root, checkout, remote, branch, createRc}) {
   assert.ok(analyzer);
   assert.ok(notes);
   const plugins = [
-    [require.resolve(path.join(root, 'node_modules', analyzer[0])), analyzer[1]],
+    [require.resolve(analyzer[0], {paths: [root]}), analyzer[1]],
     [path.join(root, notes[0]), notes[1]]
   ];
   const log = [];
@@ -36,11 +36,12 @@ async function dryRunInChild({root, checkout, remote, branch, createRc}) {
     log.push(String(chunk));
     callback();
   }});
-  const {default: semanticRelease} = await import(path.join(root, 'node_modules/semantic-release/index.js'));
+  const entry = require.resolve('semantic-release', {paths: [root]});
+  const {default: semanticRelease} = await import(pathToFileURL(entry).href);
   try {
     const result = await semanticRelease({
       dryRun: true,
-      ci: false,
+      noCi: true,
       repositoryUrl: pathToFileURL(remote).href,
       tagFormat: config.tagFormat,
       branches: config.branches,
@@ -99,7 +100,6 @@ test('real semantic-release carries a beta through cumulative RCs, stable and th
     commit('feat: Add candidate timing view');
     tag('v6.1.0-beta.1', 'beta');
     const finalBetaHead = commit('fix: Correct candidate gap formatting');
-    tag('v6.1.0-beta.2', 'beta');
     push();
 
     const run = async ({branch='beta', createRc=false}={}) => {
@@ -114,6 +114,14 @@ test('real semantic-release carries a beta through cumulative RCs, stable and th
       assert.equal(git('tag'), tagsBefore, 'Dry-run must not create release tags');
       return result;
     };
+
+    const finalBeta = await run();
+    assert.equal(finalBeta.lastRelease.gitTag, 'v6.1.0-beta.1');
+    assert.equal(finalBeta.nextRelease.version, '6.1.0-beta.2');
+    assert.match(finalBeta.nextRelease.notes, /Correct candidate gap formatting/);
+    assert.doesNotMatch(finalBeta.nextRelease.notes, /Add candidate timing view/);
+    tag(finalBeta.nextRelease.gitTag, 'beta');
+    push();
 
     const firstRc = await run({createRc: true});
     assert.equal(firstRc.nextRelease.version, '6.1.0-rc.1');
@@ -144,6 +152,7 @@ test('real semantic-release carries a beta through cumulative RCs, stable and th
     git('merge', '--no-ff', 'beta', '-m', 'Merge beta into main');
     push();
     const stable = await run({branch: 'main'});
+    assert.equal(stable.lastRelease.gitTag, 'v6.0.0');
     assert.equal(stable.nextRelease.version, '6.1.0');
     assert.match(stable.nextRelease.notes, /Add candidate timing view/);
     assert.match(stable.nextRelease.notes, /Keep candidate radio playback available/);
