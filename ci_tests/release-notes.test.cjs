@@ -98,13 +98,12 @@ test('RC comparison metadata uses the stable baseline instead of the previous ca
   fixture.commit('fix: Correct driver information');
   const options = {createOptions() {
     const renderer = notesOptions.createOptions();
-    renderer.writerOpts.mainTemplate =
-      '[Compare]({{host}}/{{owner}}/{{repository}}/compare/{{previousTag}}...{{currentTag}})\n'
-      + renderer.writerOpts.mainTemplate;
+    renderer.writerOpts.template = ({host, owner, repository, previousTag, currentTag}) =>
+      `[Compare](${host}/${owner}/${repository}/compare/${previousTag}...${currentTag})`;
     return renderer;
   }};
   const notes = await generateNotes(options, fixture.context('1.1.0-rc.2', 'v1.1.0-rc.1'));
-  assert.match(notes, /compare\/v1\.0\.0\.\.\.v1\.1\.0-rc\.2/);
+  assert.match(notes, /github\.com\/Nicxe\/f1_sensor\/compare\/v1\.0\.0\.\.\.v1\.1\.0-rc\.2/);
   assert.doesNotMatch(notes, /compare\/v1\.1\.0-rc\.1/);
 });
 
