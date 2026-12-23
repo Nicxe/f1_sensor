@@ -342,6 +342,16 @@
       },
       "session_rain_risk": {
         "name": "Regnrisk (session)"
+      },
+      "teammate_duels": {
+        "name": "Dueller mellan stallkamrater"
+      },
+      "marshal_flags": {
+        "name": "Spela upp funktionärsflaggor igen",
+        "state": {
+          "active": "Aktiv",
+          "clear": "Klart"
+        }
       }
     },
     "weather": {
