@@ -1,5 +1,7 @@
 # The official plugin pins the matching Home Assistant Core.
 pytest-homeassistant==2026.12.2
+# Match the Bluetooth fixture in pytest-homeassistant 2026.12.2.
+habluetooth==7.2.1
 pytest-cov==7.1.0
 # Recorder schema used by the serialization tests.
 SQLAlchemy==2.1.9
