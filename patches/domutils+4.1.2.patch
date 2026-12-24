@@ -1,0 +1,9 @@
+diff --git a/node_modules/domutils/dist/index.js b/node_modules/domutils/dist/index.js
+--- a/node_modules/domutils/dist/index.js
++++ b/node_modules/domutils/dist/index.js
+@@ -5,3 +5,5 @@
+ export * from "./querying.js";
+ export * from "./stringify.js";
+ export * from "./traversal.js";
++// css-select 4/5 and cheerio-select 2 still use domutils as their isTag adapter.
++export { isTag } from "domhandler";
