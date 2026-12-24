@@ -91,7 +91,9 @@
     "picomatch": ">=4.0.4",
     "ip-address": "^10.7.1",
     "css-what": "^8.1.0",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.1.8",
+    "domutils": "4.1.2",
+    "hast-util-raw": "^9.2.2",
     "tinypool": "^2.1.2",
     "body-parser": "^1.20.9",
     "qs": "^6.16.1",
@@ -104,6 +106,7 @@
     },
     "websocket-driver": "^0.8.3",
     "cheerio": {
+      "parse5": "^8.1.1",
       "undici": "^7.30.1"
     },
     "webpack-dev-server": {
