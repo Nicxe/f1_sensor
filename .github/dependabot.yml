@@ -28,3 +28,6 @@ updates:
       github-actions-compatible:
         patterns: ['*']
         update-types: [minor, patch]
+    # Update the reviewed security workflow and its tools_ref together.
+    ignore:
+      - dependency-name: 'Nicxe/f1_sensor/.github/workflows/security-snapshot.yml'
