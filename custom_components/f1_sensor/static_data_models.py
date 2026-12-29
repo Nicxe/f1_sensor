@@ -940,8 +940,12 @@ class DriverPointsProgressionModel(PointsProjection):
                 if not code:
                     continue
                 pts = _to_float_value(res.get("points"))
-                per_round_points.setdefault(code, [])
-                wins_per_round.setdefault(code, [])
+                if code not in per_round_points:
+                    # A debut belongs at the current chart index, even if some
+                    # round numbers are missing from the published results.
+                    previous_rounds = len(round_numbers) - 1
+                    per_round_points[code] = [0.0] * previous_rounds
+                    wins_per_round[code] = [0] * previous_rounds
                 per_round_points[code].append(pts)
                 wins_per_round[code].append(1 if code == winner_code else 0)
             max_len = len(round_numbers)
