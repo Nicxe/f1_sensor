@@ -914,10 +914,14 @@ export class F1SensorCard extends LitElement {
         model.blocked = this.w('modular.waiting_for_a_new_track_weather_update_after_the_session_or_playback_context_changed');
         model.hidden = module.unavailable === 'hide'; models.set(module.id, model); continue;
       }
-      const saved = this.savedSources.select(this.sourceHass, entry, effective, definition, Boolean(this.modelPreview));
+      const showBriefing = module.type === 'overview' && module.options.overview_mode === 'next_race'
+        && sessionState.phase !== 'active' && session.status !== 'break' && selection.mode === 'follow'
+        && !data.overviewEvent(this.sourceHass, entry, selection).replay;
+      const saved = this.savedSources.select(this.sourceHass, entry, showBriefing ? { ...effective, briefing: true } : effective,
+        definition, Boolean(this.modelPreview));
       const viewHass = saved.hass, viewEntry = saved.entry ?? entry, moduleSession = data.sessionContext(viewHass, viewEntry);
       const rainRisk = currentRainRisk ? data.sessionRainRisk(viewHass, viewEntry, this.config.context.spoilers) : null;
-      if (module.fields.length && module.fields.every(id => id === 'session_rain_risk') && !rainRisk) { model.hidden = true; models.set(module.id, model); continue; }
+      if (!showBriefing && module.fields.length && module.fields.every(id => id === 'session_rain_risk') && !rainRisk) { model.hidden = true; models.set(module.id, model); continue; }
       if (module.type === 'team_statistics') {
         Object.assign(model, teamStatisticsModel(viewHass, viewEntry, effective));
         if (effective.options.show_explanation !== false) {
@@ -1189,9 +1193,21 @@ export class F1SensorCard extends LitElement {
           session: session.name ?? this.w('modular.between_sessions'), session_status: ['unavailable', 'unknown'].includes(session.status) ? null : session.status, lap_progress: protection === 'clear' ? lapProgress : hiddenMessage, track_status: protection === 'clear' ? track.status === 'available' ? track.state : null : hiddenMessage };
         model.items = module.fields.filter(id => Object.hasOwn(values, id)).map(id => ({ id, value: values[id], ...(id === 'session_rain_risk' ? { rainRisk: true, ...rainRisk, value: values[id] } : {}), flag: id === 'meeting' ? safeImageUrl(attrs.country_flag_url) : null, country: attrs.circuit_country,
           detail: id === 'countdown' && estimated ? this.w('modular.provisional_start_time') : clocks[id] ? protection === 'clear' ? this.clockDescription(clocks[id]) : null : id === 'track_status' && protection === 'clear' && track.status !== 'available' ? this.missingMessage(track.status) : null }));
+        if (showBriefing && !event.replay) {
+          const now = this.modelPreview?.now ?? Date.now();
+          const { rows, source } = data.scheduleRows(viewHass, viewEntry, {
+            options: { range: 'weekend', sessions: data.SESSION_FIELDS.map(([key]) => key) },
+          }, now);
+          model.source = source;
+          if (rows.length) {
+            if (!module.title) model.title = this.w('modular.briefing_mode_next');
+            model.briefing = { attrs, rows, now, entryId: entry.entry_id,
+              stale: source.data_status === 'stale' || saved.retained, hideResults: protection !== 'clear' };
+          }
+        }
         if (event.replay && !event.context_available) model.notice = this.w('modular.waiting_for_event_information_from_the_loaded_replay');
         else if (event.replay && !event.calendar_match) model.notice = this.w('modular.the_replay_event_is_not_available_in_the_loaded_season_calendar_replay_provided_details');
-        else if (estimated) model.notice = this.w('modular.provisional_race_start_countdown');
+        else if (estimated) model.notice = this.w(model.briefing ? 'modular.briefing_date_only' : 'modular.provisional_race_start_countdown');
       }
       if (module.type === 'race_control') {
         const current = data.source(viewHass, viewEntry, 'race_control'); model.source = current;
@@ -1204,7 +1220,7 @@ export class F1SensorCard extends LitElement {
       if (model.source && ['missing', 'disabled', 'unavailable', 'unknown'].includes(model.source.status)) {
         const sourceKey = data.sourceStatusKey(model.source, data.sessionPhase(viewHass, viewEntry));
         const sourceMessage = model.capabilityAuthBlocked ? model.capabilityMessage : sourceKey ? this.w(sourceKey) : model.capabilityMessage ?? this.missingMessage(model.source.status);
-        if (['missing', 'disabled'].includes(model.source.status) || module.unavailable !== 'retain' || (!model.rows?.length && !model.items?.length && !model.series?.length)) model.blocked = model.source.status === 'disabled' ? this.missingMessage('disabled') : sourceMessage;
+        if (['missing', 'disabled'].includes(model.source.status) || (showBriefing && !saved.retained) || module.unavailable !== 'retain' || (!model.rows?.length && !model.items?.length && !model.series?.length)) model.blocked = model.source.status === 'disabled' ? this.missingMessage('disabled') : sourceMessage;
         else model.notice = this.w('modular.saved_data_source_currently_unavailable');
         if (module.unavailable === 'hide' && !this.modelPreview) model.hidden = true;
       }

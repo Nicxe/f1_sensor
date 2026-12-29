@@ -244,6 +244,29 @@ Select **Session rain risk** to show the percentage published by Race Control wi
 
 Use [Next Race](/entities/next-race) for schedule fields, [Current Session](/entities/current-session) for the session label and the [clock comparison](/reference/overview#which-session-clock) to choose the appropriate timer.
 
+#### Next race between sessions
+
+Open **Overview > Module options > Overview mode** and choose **Next race**. **Standard** remains the default. Your saved fields and layout stay in place for live sessions, red flags, qualifying breaks and replays. Choose **Standard** to use those fields all the time.
+
+```yaml
+type: custom:f1-sensor-card
+modules:
+  - type: overview
+    options:
+      overview_mode: next_race
+```
+
+Between weekends the main countdown points to the Grand Prix. From 24 hours before the first session, it follows the next published start and keeps the race time visible. Dates without a confirmed time stay dates. A passed start time alone cannot confirm that a session is live.
+
+- **Winners** shows up to five recent visits, including the winner’s starting position when available. One fact is selected each day. Use **Next circuit fact** to read another one. A statement about all five starts requires five valid grid positions. The starting grid can differ from the qualifying result.
+- **Fastest laps** lists the fastest race lap at each visit with a verified time, driver and lap number. These are individual race results, not a circuit record.
+- **Circuit** includes the first championship race, number of visits, scheduled laps, winning margin and the leading drivers and constructors by wins when available. A margin requires two finishers on the same lap and a published time gap.
+- **Schedule** follows the weekend format and shows published times in the card’s time zone. **Compact** keeps the countdown and daily fact visible. Expand **Details** for the other information.
+
+The card reuses the race results already fetched for circuit history. The integration sends the extra details directly to the card and keeps the Next Race sensor attributes unchanged. Incomplete results limit the available facts. If spoiler protection is active or historical data cannot be trusted, the card keeps the calendar visible and omits the results.
+
+During the 2026–27 winter break, the provisional [Bahrain opener](https://www.formula1.com/en/racing/2027/bahrain) shows calendar days at the circuit. **Schedule** lists the five session dates and links to Formula 1 for the session times. The card includes a small set of [Sakhir results through 2025](https://api.jolpi.ca/ergast/f1/circuits/bahrain/results/1.json?limit=100), adapted from [Jolpica F1](https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md). This fallback applies only to the scheduled opener in Sakhir on 14 March 2027. The published calendar takes precedence.
+
 ### Schedule module {/* #calendar-module */}
 
 Add **Schedule**. Under **Module options**, choose the weekend or whole season, included session types and Home Assistant, circuit or UTC time. You can dim or hide past starts, mark the next session and show circuit time.

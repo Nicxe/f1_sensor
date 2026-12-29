@@ -954,6 +954,7 @@ export function retainedSourceKey(module) {
   if (module.type === 'teammate_duels') return teammateDuelSources(module)[0] ?? null;
   if (module.type === 'lap_chart' && options.metric === 'cumulative_lap_delta') return null;
   return ({
+    overview: module.briefing ? 'next_race' : null,
     timing: 'driver_positions', lap_chart: 'driver_positions',
     tyres: options.content === 'statistics' ? 'tyre_statistics' : 'current_tyres',
     pit_stops: 'pitstops',

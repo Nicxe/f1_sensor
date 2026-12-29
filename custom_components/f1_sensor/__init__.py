@@ -198,6 +198,7 @@ from .podium import RaceSummaryTracker, podium_result_key
 from .providers import ProviderRegistry
 from .push_laps import PushLapTracker, empty_push_lap
 from .qualifying_deltas import empty_push_lap_delta
+from .race_briefing import build_briefing
 from .race_trace_observation import pending_observation
 from .race_weather import F1RaceWeatherCoordinator
 from .replay import ReplaySignalRClient
@@ -10064,6 +10065,7 @@ class F1NextRaceHistoryCoordinator(DataUpdateCoordinator):
                 ),
             )
 
+            briefing_details = []
             last_five_winners: list[dict[str, Any]] = []
             last_five_poles: list[dict[str, Any]] = []
             dnf_per_race: list[dict[str, Any]] = []
@@ -10080,6 +10082,7 @@ class F1NextRaceHistoryCoordinator(DataUpdateCoordinator):
                 race_key = self._race_key(race)
                 result_race = self._first_race(result_payloads[idx]) or race
                 results = result_race.get("Results", []) or []
+                briefing_details.append((race, result_race))
                 winner = winners_by_race.get(race_key)
                 if winner is None:
                     winner = self._normalize_winner(
@@ -10181,6 +10184,10 @@ class F1NextRaceHistoryCoordinator(DataUpdateCoordinator):
                 last_five_winners[0] if last_five_winners else None
             )
             history["defending_pole_sitter"] = defending_pole_sitter
+            if briefing := build_briefing(
+                target_race, completed_races, winners_races, briefing_details
+            ):
+                history["race_briefing"] = briefing
             history["last_5_winners"] = last_five_winners
             history["last_5_poles"] = last_five_poles
             history["top_5_driver_wins_here"] = sorted(

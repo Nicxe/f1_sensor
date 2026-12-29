@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { makeDemo } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/demo.js';
+import { raceBriefing } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/race-briefing.js';
+import { RetainedSources, scheduleRows, SESSION_FIELDS } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js';
+import { normalizeConfig } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/config.js';
+
+const settings = { language: 'en', timezone: 'Europe/Stockholm' };
+function sample() {
+  const { hass, preview } = makeDemo('before');
+  const entry = preview.entries[0], race = hass.states[entry.entities.next_race];
+  const read = (time, extra = {}) => {
+    const now = Date.parse(time);
+    const { rows } = scheduleRows(hass, entry, { options: { range: 'weekend', sessions: SESSION_FIELDS.map(([key]) => key) } }, now);
+    return raceBriefing({ attrs: race.attributes, rows, entryId: entry.entry_id, now, ...extra }, settings);
+  };
+  return { hass, entry, read, race };
+}
+
+test('shift to the session at 24 hours, keep the GP visible and follow published sprint times', () => {
+  const { read, race } = sample();
+  const early = read('2026-09-17T10:29:59Z');
+  assert.equal(early.target.session, 'race');
+  assert.equal(early.secondary.session, 'practice_1');
+  const near = read('2026-09-17T10:30:00Z');
+  assert.equal(near.target.session, 'practice_1');
+  assert.equal(near.defaultTab, 'schedule');
+  assert.equal(near.secondary.session, 'race');
+  const between = read('2026-09-19T13:59:31Z');
+  assert.equal(between.target.session, 'qualifying');
+  assert.equal(between.remaining, 29000);
+  assert.notEqual(near.key, between.key);
+  assert.equal(read('2026-09-20T13:20:00Z').remaining, -1200000);
+  Object.assign(race.attributes, { second_practice_start_utc: null, third_practice_start_utc: null,
+    sprint_qualifying_start_utc: '2026-09-18T14:00:00Z', sprint_start_utc: '2026-09-19T10:00:00Z' });
+  assert.equal(read('2026-09-18T11:55Z').target.session, 'sprint_qualifying');
+  assert.equal(read('2026-09-19T09:00Z').target.session, 'sprint');
+  Object.assign(race.attributes, { sprint_start_utc: null, sprint_date: '2026-09-19' });
+  const uncertain = read('2026-09-19T09:00Z');
+  assert.equal(uncertain.target.session, 'sprint');
+  assert.equal(uncertain.remaining, null);
+  assert.equal(uncertain.secondary.session, 'race');
+});
+
+test('winter data is scoped to the exact provisional opener, using calendar days at the circuit', () => {
+  const { read, race } = sample();
+  const winter = { race_start_utc: '2027-03-14T15:00:00Z', race_date: '2027-03-14',
+    schedule_source: 'official_calendar_fallback', race_start_estimated: true,
+    season: '2027', round: '1', circuit_id: 'bahrain', circuit_timezone: 'Asia/Bahrain' };
+  const time = '2026-12-29T15:00:00Z';
+  race.attributes = winter;
+  const opener = read(time);
+  assert.equal(opener.calendarDays, 75);
+  assert.equal(opener.winter, true);
+  assert.equal(opener.races.length, 5);
+  assert.equal(opener.races[0].winner.driver_name, 'Oscar Piastri');
+  assert.equal(opener.races.at(-1).gap_ms, 745);
+  assert.equal(read('2027-03-13T21:15:00Z').calendarDays, 0);
+  assert.equal(read('2027-03-14T16:30:00Z').calendarDays, 0);
+  assert.equal(read('2027-03-14T18:00:00Z').winter, false);
+  for (const change of [{ season: 2028 }, { circuit_id: 'monza' }, { race_date: '2027-03-15' },
+    { round: '2' }, { schedule_source: 'jolpica' }, { race_start_estimated: false }]) {
+    race.attributes = { ...winter, ...change };
+    assert.equal(read(time).winter, false);
+    assert.deepEqual(read(time).races, []);
+  }
+});
+
+test('show only matched history with current sources, valid coverage and no spoiler guard', () => {
+  const { read, race } = sample();
+  const time = '2026-09-12T10:00Z';
+  assert.ok(read(time).facts.length);
+  assert.ok(read(time).history.top_5_driver_wins_here.length);
+  race.attributes.race_briefing.rankings_complete = false;
+  assert.equal(read(time).history.top_5_driver_wins_here, undefined);
+  assert.ok(read(time).races.length);
+  assert.deepEqual(read(time, { stale: true }).races, []);
+  assert.deepEqual(read(time, { hideResults: true }).facts, []);
+  const original = race.attributes;
+  for (const change of [{ season: 2027 }, { round: 17 }, { race_date: '2026-09-21' }, { circuit_id: 'other' },
+    { race_briefing: null }, { race_briefing: { ...original.race_briefing, races: [null] } }]) {
+    race.attributes = { ...original, ...change };
+    const info = read(time);
+    assert.deepEqual(info.tabs, ['circuit', 'schedule']);
+    assert.deepEqual(info.history, {});
+    assert.deepEqual(info.facts, []);
+  }
+});
+
+test('only an active briefing can reuse its retained calendar and switching view drops the saved state', () => {
+  const { hass, entry } = sample();
+  const store = new RetainedSources();
+  const config = normalizeConfig({ modules: [{ type: 'overview', unavailable: 'retain', options: { overview_mode: 'next_race' } }] });
+  const get = briefing => {
+    store.update(hass, entry, config);
+    return store.select(hass, entry, { ...config.modules[0], briefing });
+  };
+  const id = entry.entities.next_race;
+  assert.equal(get(true).retained, false);
+  hass.states[id] = { state: 'unavailable', attributes: {} };
+  assert.equal(get(true).hass.states[id].attributes.race_date, '2026-09-20');
+  assert.equal(get(false).retained, false);
+  assert.equal(get(true).retained, false);
+});
