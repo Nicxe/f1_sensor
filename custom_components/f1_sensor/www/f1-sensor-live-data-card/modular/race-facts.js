@@ -52,8 +52,21 @@ export function raceFacts(races, language = 'en') {
     } });
   }
 
-  const fastest = singles.find(({ fastest_lap: lap }) => driver(lap) && positiveInteger(lap.lap)
-    && typeof lap.time === 'string' && seconds(lap.time));
+  // Match a winner by both driver and constructor. Keep the lap number
+  // separate from the scheduled race length, especially in shortened races.
+  const laps = singles.filter(({ fastest_lap: lap, winner }) => driver(lap) && positiveInteger(lap.lap)
+    && typeof lap.time === 'string' && seconds(lap.time)
+    && (!positiveInteger(winner?.laps) || Number(lap.lap) <= Number(winner.laps)));
+  const last = laps.find(({ fastest_lap: lap, winner }) => positiveInteger(winner?.laps) === Number(lap.lap));
+  const double = laps.find(({ fastest_lap: lap, winner }) => driver(lap) === driver(winner)
+    && typeof winner.constructor_name === 'string' && winner.constructor_name.trim() && lap.constructor_name === winner.constructor_name);
+  if (last) facts.push({ key: 'modular.briefing_final_lap', values: {
+    year: last.season, driver: driver(last.fastest_lap), time: last.fastest_lap.time,
+  } });
+  if (double && double !== last) facts.push({ key: 'modular.briefing_winner_fastest', values: {
+    year: double.season, driver: driver(double.winner), time: double.fastest_lap.time,
+  } });
+  const fastest = laps.find(row => row !== last && row !== double);
   if (fastest) {
     const lap = fastest.fastest_lap;
     facts.push({ key: 'modular.briefing_race_fastest', values: {

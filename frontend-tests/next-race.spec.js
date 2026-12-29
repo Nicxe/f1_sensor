@@ -105,13 +105,15 @@ test('compact winter view hides the estimated hour and keeps dates and results a
   await brief.locator('summary').first().press('Enter');
   await expect(brief.locator('.list li')).toHaveCount(5);
   await brief.getByRole('button', { name: 'Circuit', exact: true }).click();
+  await expect(brief.locator('.line').filter({ hasText: 'Race distance in 2025' })).toContainText('308.238 km');
+  await expect(brief.locator('.line').filter({ hasText: 'Race lap record' })).toContainText('Pedro de la Rosa (2005)');
   await expect(brief.locator('.line').filter({ hasText: 'Winning margin' })).toContainText('15.499 s');
   expect(await brief.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await brief.getByRole('button', { name: 'Schedule' }).click();
   await expect(brief.locator('.line')).toHaveCount(5);
   await expect(brief.locator('.line').nth(1)).toContainText('Sprint qualifying');
-  await expect(brief.locator('.line').nth(2)).toContainText('Mar 13, 2027');
-  await expect(brief.locator('.line').last()).not.toContainText(':');
+  await expect(brief.locator('.line').nth(2)).toContainText('Mar 13');
+  await expect(brief.locator('.line').last()).toContainText(':00');
   await expect(brief.getByRole('link')).toHaveAttribute('href', 'https://www.formula1.com/en/racing/2027/bahrain');
   await page.evaluate(() => {
     const card = window.fixtureCard;

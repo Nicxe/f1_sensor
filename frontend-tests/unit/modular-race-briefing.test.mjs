@@ -42,6 +42,33 @@ test('shift to the session at 24 hours, keep the GP visible and follow published
   assert.equal(uncertain.secondary.session, 'race');
 });
 
+test('circuit facts require a verified edition, never a matching race name alone', () => {
+  const { read, race } = sample();
+  const time = '2026-09-11T00:00Z';
+  const details = extra => read(time, extra).circuit;
+  assert.equal(details().format, 'modular.briefing_standard_weekend');
+  Object.assign(race.attributes, { schedule_source: 'jolpica', race_name: 'Bahrain Grand Prix',
+    circuit_id: 'sepang', scheduled_laps: 56, sprint_scheduled_laps: 19 });
+  assert.equal(details().laps, 56);
+  assert.equal(details().sprintLaps, null);
+  assert.equal(details().record, undefined);
+  race.attributes = { schedule_source: 'jolpica', circuit_id: 'monza', season: '2027', round: '14',
+    race_date: '2027-09-05', race_start_utc: '2027-09-05T13:00Z' };
+  assert.equal(details().format, null);
+  assert.equal(details().year, 2026);
+  assert.equal(details().distance, 306.72);
+  assert.equal(details().length, 5.793);
+  assert.equal(details().record.time, '1:20.901');
+  assert.equal(details({ hideResults: true }).record, null);
+  assert.deepEqual(details({ stale: true }), {});
+  Object.assign(race.attributes, { sprint_date: '2027-09-04', sprint_scheduled_laps: 18 });
+  assert.equal(details().format, 'modular.briefing_sprint_weekend');
+  assert.equal(details().sprintLaps, 18);
+  race.attributes.round = 15;
+  assert.equal(details().distance, undefined);
+  assert.equal(details().length, undefined);
+});
+
 test('winter data is scoped to the exact provisional opener, using calendar days at the circuit', () => {
   const { read, race } = sample();
   const winter = { race_start_utc: '2027-03-14T15:00:00Z', race_date: '2027-03-14',
@@ -52,6 +79,10 @@ test('winter data is scoped to the exact provisional opener, using calendar days
   const opener = read(time);
   assert.equal(opener.calendarDays, 75);
   assert.equal(opener.winter, true);
+  assert.equal(opener.circuit.year, 2025);
+  assert.equal(opener.circuit.distance, 308.238);
+  assert.equal(opener.circuit.record.time, '1:31.447');
+  assert.equal(opener.circuit.format, 'modular.briefing_sprint_weekend');
   assert.equal(opener.races.length, 5);
   assert.equal(opener.races[0].winner.driver_name, 'Oscar Piastri');
   assert.equal(opener.races.at(-1).gap_ms, 745);

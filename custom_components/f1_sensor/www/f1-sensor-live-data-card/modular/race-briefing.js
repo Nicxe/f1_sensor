@@ -34,6 +34,31 @@ const opener = {
   })),
 };
 
+// Formula 1 circuit pages checked 2026-12-29. GP distance includes the
+// start/finish offset. Keep the published edition with each distance.
+// https://www.formula1.com/en/racing/2027/bahrain and /2025/bahrain
+// https://www.formula1.com/en/racing/2027/italy and /2026/italy
+const editions = new Map([
+  ['bahrain:2027:1:2027-03-14', { length: 5.412, distance: 308.238, year: 2025,
+    record: { time: '1:31.447', driver: 'Pedro de la Rosa', year: 2005 } }],
+  ['monza:2027:14:2027-09-05', { length: 5.793, distance: 306.720, year: 2026,
+    record: { time: '1:20.901', driver: 'Lando Norris', year: 2025 } }],
+]);
+
+function circuitDetails(attrs, rows, winter, stale, hideResults) {
+  if (stale || (!winter && attrs.schedule_source !== 'jolpica')) return {};
+  const edition = editions.get([attrs.circuit_id, attrs.season, attrs.round, attrs.race_date].join(':'));
+  const scheduled = new Set(rows.map(row => row.session));
+  const sprint = scheduled.has('sprint') || scheduled.has('sprint_qualifying');
+  const standard = ['practice_1', 'practice_2', 'practice_3', 'qualifying', 'race'].every(key => scheduled.has(key));
+  const format = sprint && standard ? null : winter || sprint ? 'modular.briefing_sprint_weekend'
+    : standard ? 'modular.briefing_standard_weekend' : null;
+  return { format, laps: positiveInteger(attrs.scheduled_laps),
+    sprintLaps: sprint && !standard ? positiveInteger(attrs.sprint_scheduled_laps) : null,
+    length: edition?.length, distance: edition?.distance, year: edition?.year,
+    record: hideResults ? null : edition?.record };
+}
+
 function circuitHistory(attrs, stale, winter) {
   if (stale) return {};
   if (winter) return opener;
@@ -81,6 +106,6 @@ export function raceBriefing({ attrs, rows, now, entryId, stale, hideResults }, 
   const preferSchedule = (imminent && next && !winter) || (!races.length && (rows.length > 1 || winter));
   const defaultTab = preferSchedule ? 'schedule' : tabs[0];
   const key = JSON.stringify([entryId, attrs.circuit_id, attrs.season, attrs.round, attrs.race_date, target?.session, Boolean(imminent), winter]);
-  return { key, winter, target, secondary, remaining, calendarDays, races, history, facts,
+  return { key, winter, circuit: circuitDetails(attrs, rows, winter, stale, hideResults), target, secondary, remaining, calendarDays, races, history, facts,
     daily: dailyFactIndex(facts.length, now, timezone), tabs, defaultTab };
 }
