@@ -112,8 +112,31 @@ class NextRaceModel(NextRaceProjection, ProjectionModel):
         self._history_coordinator = None
 
     def _history_attributes(self) -> dict:
+        """Keep the sensor attributes and Recorder payload unchanged."""
         data = getattr(self._history_coordinator, "data", None)
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}
+        return {key: value for key, value in data.items() if key != "race_briefing"}
+
+    def snapshot(self) -> DataSnapshot:
+        """Only attach the card briefing to its own scheduled race."""
+        snapshot = super().snapshot()
+        attrs = snapshot.attributes
+        history = self._history_coordinator
+        data = getattr(history, "data", None)
+        briefing = data.get("race_briefing") if isinstance(data, dict) else None
+        if (
+            isinstance(briefing, dict)
+            and self.available
+            and getattr(history, "last_update_success", False)
+            and attrs.get("schedule_source") == "jolpica"
+            and all(
+                attrs.get(key) and str(attrs[key]) == briefing.get(key)
+                for key in ("season", "round", "circuit_id", "race_date")
+            )
+        ):
+            attrs["race_briefing"] = deepcopy(briefing)
+        return snapshot
 
     def _refresh_cached_state(self) -> None:
         race = self._get_next_race()

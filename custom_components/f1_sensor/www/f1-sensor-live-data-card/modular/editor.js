@@ -473,6 +473,9 @@ export class F1SensorCardEditor extends LitElement {
       </details>` : ''}
       <details><summary>${this.w('modular.module_options')}</summary>${Object.entries(definition?.options ?? {}).map(([key, option]) => {
         const title = module.type === 'incidents' && module.options.content === 'track_limits_summary' && key === 'rows' ? this.w('modular.maximum_drivers') : label(option, this.language), value = module.options[key];
+        if (module.type === 'overview' && key === 'overview_mode') return html`
+          ${this.select(title, value, [['standard', this.w('modular.briefing_standard')], ['next_race', this.w('modular.briefing_mode_next')]], next => this.setOption(key, next))}
+          <p class="muted">${this.w('modular.briefing_help')}</p>`;
         if (module.type === 'team_statistics' && ['selected', 'period', 'presentation', 'sort', 'start_round', 'end_round'].includes(key)) {
           return this.teamStatisticsOptions(module, entry, key, option, title, value);
         }

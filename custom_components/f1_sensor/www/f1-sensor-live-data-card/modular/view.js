@@ -1,6 +1,6 @@
 const version = new URL(import.meta.url).searchParams.get('v');
 const load = path => import(`${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`);
-let chartLoading, mapLoading, radarLoading, telemetryLoading, teamRadioLoading, tyreHistoryLoading, teamStatisticsLoading;
+let chartLoading, mapLoading, radarLoading, telemetryLoading, teamRadioLoading, tyreHistoryLoading, teamStatisticsLoading, raceBriefingLoading;
 const [{ LitElement, html, css, repeat }, { FIELDS, isPitField, fieldDefinition, moduleFields, moduleFocusKinds, INCIDENT_SIGNALS, label, translatePlural, words }, { formatTime, formatTimingGap, formatDelta, timingStatus, SIGNALS, statusColors, safeImageUrl, compoundMeta, trackSignal, logoDimensions }, { getTeamLogoMeta }, { resolvePresentation }] = await Promise.all([
   load('../f1-lit-3.3.2.js'), load('./catalog.js'), load('./semantics.js'), load('../platform/branding.js'), load('./config.js'),
 ]);
@@ -1254,6 +1254,15 @@ export class F1ModuleView extends LitElement {
     </li>`)}</ol></div>`;
   }
   overview() {
+    if (this.model.briefing && !this.briefingError) {
+      if (!this.briefingRequested) {
+        this.briefingRequested = true;
+        raceBriefingLoading ??= load('./race-briefing-view.js').catch(error => { raceBriefingLoading = null; throw error; });
+        raceBriefingLoading.catch(() => { this.briefingError = true; this.requestUpdate(); });
+      }
+      return html`<f1-race-briefing .model=${this.model.briefing} .settings=${this.settings}
+        ?compact=${this.compactPresentation || this.module.options.layout_mode === 'compact'} part="race-briefing"></f1-race-briefing>`;
+    }
     const items = this.model.items ?? [];
     if (!items.length) return this.empty(this.w('modular.waiting_for_information'));
     return html`<div class="overview ${this.module.options.layout_mode === 'auto' ? '' : this.module.options.layout_mode}" part="metrics">${items.map(item => item.id === 'circuit_map' ? this.circuitMap(item.value) : item.id === 'circuit_history' ? this.circuitHistory(item.value) : html`<div class="metric ${item.id === 'meeting' ? 'hero' : ''}" part="metric">
