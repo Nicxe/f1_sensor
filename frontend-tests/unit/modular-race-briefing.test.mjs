@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeDemo } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/demo.js';
 import { raceBriefing } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/race-briefing.js';
-import { RetainedSources, scheduleRows, SESSION_FIELDS } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js';
+import { briefingFrontRow, RetainedSources, scheduleRows, SESSION_FIELDS } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js';
 import { normalizeConfig } from '../../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/config.js';
 
 const settings = { language: 'en', timezone: 'Europe/Stockholm' };
@@ -40,6 +40,77 @@ test('shift to the session at 24 hours, keep the GP visible and follow published
   assert.equal(uncertain.target.session, 'sprint');
   assert.equal(uncertain.remaining, null);
   assert.equal(uncertain.secondary.session, 'race');
+});
+
+function gridFixture(kind = 'race') {
+  const { entry, race, hass } = sample();
+  const now = Date.parse('2026-09-19T17:00:00Z');
+  const start = race.attributes.race_start_utc;
+  const rows = [{ session: kind, next: true, start }];
+  const context = { session_id: null, delay_seconds: 30, replay_generation: 0, qualifying_part: null };
+  const make = (state, attributes, source = 'live') => ({
+    status: 'ready', data: { status: 'ready', source, entry_id: entry.entry_id, generation: 'first',
+      context: { ...context }, payload: { state, attributes } },
+  });
+  const attrs = { weekend_key: 'meeting:123', grid_context: kind,
+    briefing_target: { circuit_id: race.attributes.circuit_id, start_utc: start },
+    grid: [2, 1].map(n => ({ grid_position: n, racing_number: String(20 + n), grid_context: kind,
+      driver_name: 'Driver ' + n, qualifying_position: 3 - n, team_name: 'Team ' + n })),
+  };
+  entry.card_data = {
+    next_race: make(start, race.attributes, 'static'),
+    session_context: make('live', { no_spoiler: false, replay_state: 'idle' }),
+    starting_grid: make('confirmed', attrs),
+  };
+  entry.data_api = { enabled: Object.keys(entry.card_data) };
+  return { entry, hass, attrs, rows, now, resources: entry.card_data, read: () => briefingFrontRow(hass, entry, rows, now) };
+}
+
+test('show two unique front row drivers only for the next sprint or GP and keep provisional positions distinct', () => {
+  for (const kind of ['race', 'sprint']) {
+    const { read, attrs, resources } = gridFixture(kind);
+    assert.deepEqual(read(), { status: 'confirmed', sprint: kind === 'sprint', drivers: [
+      { position: 1, name: 'Driver 1', team: 'Team 1', qualifying: 2 },
+      { position: 2, name: 'Driver 2', team: 'Team 2', qualifying: 1 },
+    ] });
+    resources.starting_grid.data.payload.state = 'provisional';
+    assert.deepEqual(read().drivers.map(d => d.qualifying), [null, null]);
+    attrs.grid[0].racing_number = '21';
+    assert.equal(read(), null);
+  }
+});
+
+test('reject incomplete grids, rescheduled sessions, stale subscriptions, replay and delay transitions', () => {
+  for (const change of [
+    f => { f.attrs.grid.length = 1; },
+    f => { f.attrs.grid.push({ ...f.attrs.grid[0] }); },
+    f => { f.attrs.grid[0].grid_context = 'sprint'; },
+    f => { f.attrs.briefing_target = null; },
+    f => { f.attrs.briefing_target.circuit_id = 'other'; },
+    f => { f.attrs.briefing_target.start_utc = '2026-09-20T13:03:00Z'; },
+    f => { f.rows[0].session = 'sprint'; },
+    f => { f.rows[0].estimated = true; },
+    f => { f.rows[0].next = false; },
+    f => { f.rows[0].start = f.attrs.briefing_target.start_utc = '2026-09-19T16:00:00Z'; },
+    f => { f.rows[0].start = f.attrs.briefing_target.start_utc = '2026-09-22T13:00:00Z'; },
+    f => { f.resources.starting_grid.data.source = 'replay'; },
+    f => { f.resources.starting_grid.data.generation = 'old'; },
+    f => { f.resources.starting_grid.data.entry_id = 'other'; },
+    f => { f.resources.starting_grid.data.context.delay_seconds = 0; },
+    f => { f.resources.starting_grid.data.context.replay_generation = 1; },
+    f => { f.resources.starting_grid.data.context.session_id = 'old'; },
+    f => { f.resources.starting_grid.data.status = 'blocked'; },
+    f => { f.resources.starting_grid.status = 'disconnected'; },
+    f => { f.resources.session_context.data.payload.attributes.no_spoiler = true; },
+    f => { f.resources.session_context.data.payload.attributes.replay_state = 'selected'; },
+    f => { f.resources.next_race.data.status = 'stale'; },
+    f => { f.hass.connection = { connected: false }; },
+    f => { f.entry.data_api.enabled = ['next_race', 'session_context']; },
+  ]) {
+    const fixture = gridFixture();
+    change(fixture);
+    assert.equal(fixture.read(), null, String(change));
+  }
 });
 
 test('circuit facts require a verified edition, never a matching race name alone', () => {

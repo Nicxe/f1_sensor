@@ -514,6 +514,14 @@ class CardDataStore:
                 elif not getattr(coordinator, "last_update_success", True):
                     status, reason = "stale", "source_update_failed"
         if key == "starting_grid":
+            if payload:
+                # Bind the target to this revision before applying Live Delay.
+                target = (
+                    coordinator.briefing_target()
+                    if status == "ready" and context_token[0] == "live"
+                    else None
+                )
+                payload["attributes"]["briefing_target"] = target
             if (
                 payload
                 and payload["state"] in {"confirmed", "provisional"}
@@ -525,6 +533,16 @@ class CardDataStore:
                 )
                 if payload is None:
                     status, reason = "loading", "waiting_for_current_context"
+                elif payload["attributes"]["briefing_target"] != target:
+                    # A moved or unverified start invalidates only the link.
+                    # Never mutate a queued revision or reveal the next grid.
+                    payload = {
+                        **payload,
+                        "attributes": {
+                            **payload["attributes"],
+                            "briefing_target": None,
+                        },
+                    }
             else:
                 self._grid_revisions.clear()
         attributes = payload["attributes"] if payload else {}

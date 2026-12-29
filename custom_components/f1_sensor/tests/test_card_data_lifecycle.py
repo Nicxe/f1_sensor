@@ -184,6 +184,18 @@ _GRID_POSITIONS = {
 _CORRECTED_GRID = {
     "Lines": {"6": {"Line": 2, "GridPos": "2"}, "12": {"Line": 1, "GridPos": "1"}}
 }
+_INDEX_RACE = {
+    "Key": _RACE["Key"],
+    "Type": "Race",
+    "Name": "Race",
+    "StartDate": "2026-12-06T17:00:00",
+    "GmtOffset": "04:00:00",
+}
+_INDEX_MEETING = {
+    **_RACE["Meeting"],
+    "Circuit": {"Key": 70, "ShortName": "Yas Marina Circuit"},
+    "Sessions": [_INDEX_RACE],
+}
 
 
 @pytest.fixture
@@ -195,7 +207,8 @@ async def starting_grid_card(hass):
     await delay.async_initialize(0)
     delay._store.async_save = AsyncMock()
     session = data["session_info_coordinator"] = Source(hass, _QUALIFYING)
-    schedule = data["session_coordinator"] = SimpleNamespace(data={})
+    schedule = data["session_coordinator"] = Source(hass, {})
+    schedule.last_index_fetch_succeeded = True
     grid = data["starting_grid_coordinator"] = StartingGridCoordinator(
         hass, schedule, live_state=live
     )
@@ -216,7 +229,8 @@ async def starting_grid_card(hass):
 async def test_confirmed_grid_waits_for_delayed_race_then_notifies_open_card(
     hass, starting_grid_card, freezer
 ):
-    owner, grid, session, delay, _ = starting_grid_card
+    owner, grid, session, delay, data = starting_grid_card
+    data["session_coordinator"].data = {"Meetings": [_INDEX_MEETING]}
     freezer.move_to("2026-12-06T12:07:39Z")
     await delay.async_set_delay(50)
     messages = []
@@ -241,8 +255,121 @@ async def test_confirmed_grid_waits_for_delayed_race_then_notifies_open_card(
         assert latest["status"] == "ready"
         assert latest["payload"]["state"] == "confirmed"
         assert latest["payload"]["attributes"]["grid_count"] == 2
+        assert latest["payload"]["attributes"]["briefing_target"] == {
+            "circuit_id": "yas_marina",
+            "start_utc": "2026-12-06T13:00:00+00:00",
+        }
+        assert "briefing_target" not in grid.data
+
+        # No new grid observation arrives during a calendar refresh. An open
+        # card must lose its association while the index cannot confirm it.
+        schedule = data["session_coordinator"]
+        schedule.last_index_fetch_succeeded = False
+        schedule.update()
+        assert messages[-1]["payload"]["attributes"]["briefing_target"] is None
+        schedule.last_index_fetch_succeeded = True
+        schedule.update()
+        assert messages[-1]["payload"] == latest["payload"]
+        moved = {**_INDEX_RACE, "StartDate": "2026-12-06T17:30:00"}
+        schedule.data = {"Meetings": [{**_INDEX_MEETING, "Sessions": [moved]}]}
+        schedule.update()
+        assert messages[-1]["payload"]["attributes"]["briefing_target"] is None
+        assert messages[-1]["payload"]["state"] == "confirmed"
+        schedule.data = {"Meetings": [_INDEX_MEETING]}
+        schedule.update()
+        assert messages[-1]["payload"] == latest["payload"]
     finally:
         stop()
+
+
+@pytest.mark.parametrize(
+    ("name", "circuit", "kind", "start", "offset", "expected", "utc"),
+    [
+        (
+            "Italian Grand Prix",
+            39,
+            "Race",
+            "2025-09-07T15:00:00",
+            "+02:00",
+            "monza",
+            "2025-09-07T13:00:00",
+        ),
+        (
+            "Bahrain Grand Prix",
+            "63",
+            "Sprint",
+            "2027-03-13T12:00:00Z",
+            None,
+            "bahrain",
+            "2027-03-13T12:00:00",
+        ),
+        (
+            "Las Vegas Grand Prix",
+            152,
+            "Race",
+            "2026-11-21T20:00:00",
+            "-08:00:00",
+            "vegas",
+            "2026-11-22T04:00:00",
+        ),
+    ],
+)
+async def test_grid_briefing_matches_circuit_and_exact_start(
+    starting_grid_card, name, circuit, kind, start, offset, expected, utc
+):
+    owner, grid, session, _, data = starting_grid_card
+    meeting = {"Key": 1400, "Name": name, "Circuit": {"Key": circuit}}
+    target = {**_INDEX_RACE, "Name": kind, "StartDate": start, "GmtOffset": offset}
+    data["session_coordinator"].data = {"Meetings": [{**meeting, "Sessions": [target]}]}
+    session.data = {**_RACE, "Name": kind, "Meeting": meeting}
+    session.update()
+    grid._on_session_info(session.data)
+    grid._on_timing_app_data(_GRID_POSITIONS)
+    attrs = owner.snapshot("starting_grid")["payload"]["attributes"]
+    assert attrs["briefing_target"] == {
+        "circuit_id": expected,
+        "start_utc": utc + "+00:00",
+    }
+
+
+@pytest.mark.parametrize(
+    "meeting",
+    [
+        {"Key": 1400},
+        {"Circuit": None},
+        {"Circuit": {"Key": 99999, "ShortName": "Yas Marina Circuit"}},
+        {"Sessions": [_INDEX_RACE, {**_INDEX_RACE, "Key": 11437}]},
+        *(
+            {"Sessions": [{**_INDEX_RACE, **change}]}
+            for change in (
+                {"Key": None},
+                {"Key": 11437},
+                {"Name": "Sprint"},
+                {"Type": "Practice"},
+                {"StartDate": "2026-12-06"},
+                {"StartDate": "2026-02-31T12:00:00"},
+                {"StartDate": "2026-12-06T12:00:00+02:65"},
+                {"GmtOffset": None},
+                {"GmtOffset": "unknown"},
+                {"GmtOffset": "03:60:00"},
+                {"GmtOffset": "+24:00:00"},
+            )
+        ),
+    ],
+)
+async def test_unverified_briefing_target_keeps_regular_grid(
+    starting_grid_card, meeting
+):
+    owner, grid, session, _, data = starting_grid_card
+    data["session_coordinator"].data = {"Meetings": [{**_INDEX_MEETING, **meeting}]}
+    session.data = _RACE
+    session.update()
+    grid._on_session_info(_RACE)
+    grid._on_timing_app_data(_GRID_POSITIONS)
+    payload = owner.snapshot("starting_grid")["payload"]
+    assert payload["state"] == "confirmed"
+    assert payload["attributes"]["grid_count"] == 2
+    assert payload["attributes"]["briefing_target"] is None
 
 
 @pytest.mark.parametrize(
@@ -317,7 +444,7 @@ async def test_qualifying_provisional_grid_visible_before_confirmation(
         "EndDate": "2026-12-05T18:00:00",
         "GmtOffset": "00:00:00",
     }
-    meeting = {**_RACE["Meeting"], "Sessions": [completed, upcoming]}
+    meeting = {**_INDEX_MEETING, "Sessions": [completed, upcoming]}
     schedule = data["session_coordinator"]
     schedule.data = {"Meetings": [meeting]}
     session.data = None
@@ -326,6 +453,10 @@ async def test_qualifying_provisional_grid_visible_before_confirmation(
     idle = owner.snapshot("starting_grid")
     assert idle["status"] == "ready"
     assert idle["payload"]["state"] == "provisional"
+    assert idle["payload"]["attributes"]["briefing_target"] == {
+        "circuit_id": "yas_marina",
+        "start_utc": "2026-12-06T13:00:00+00:00",
+    }
     schedule.data = {"Meetings": [{**meeting, "Key": 1400}]}
     assert owner.snapshot("starting_grid")["payload"] is None
     schedule.data = {

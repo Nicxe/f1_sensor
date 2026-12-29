@@ -134,6 +134,21 @@ class F1RaceBriefing extends LitElement {
         <span>${this.w('modular.briefing_weekend_dates', { start: dateTime('2027-03-12', this.settings, { month: 'short', day: 'numeric', timeZone: 'UTC' }), end: this.stamp(target) })}</span></div>` : ''}
     </div>`;
   }
+  frontRow(grid) {
+    if (!grid) return '';
+    const confirmed = grid.status === 'confirmed';
+    const title = grid.sprint
+      ? confirmed ? 'modular.briefing_sprint_confirmed' : 'modular.briefing_sprint_provisional'
+      : confirmed ? 'modular.briefing_gp_confirmed' : 'modular.briefing_gp_provisional';
+    return html`<section class="body front-row">
+      <h4>${this.w(title)}</h4>
+      <ol class="list">${grid.drivers.map(row => html`<li>
+        <strong>${this.w('modular.briefing_position', { position: row.position })}</strong>
+        <div><strong>${row.name}</strong><small>${row.team}</small></div>
+        ${row.qualifying ? html`<span>${this.w('modular.briefing_qualified', { position: row.qualifying })}</span>` : ''}
+      </li>`)}</ol>
+    </section>`;
+  }
   fact({ facts, daily }) {
     if (!facts.length) return '';
     const fact = facts[(daily + this.offset) % facts.length];
@@ -215,6 +230,7 @@ class F1RaceBriefing extends LitElement {
     const info = this.info;
     return html`<div class="brief">
       ${this.hero(info)}
+      ${this.frontRow(this.model.frontRow)}
       ${this.compact ? html`<div class="body">
         ${this.fact(info)}
         <details><summary>${this.w('modular.details')}</summary>${this.panels(info)}</details>
