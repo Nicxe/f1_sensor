@@ -89,6 +89,53 @@ test('live, red flags, a break in qualifying and replay keep the saved overview'
   await expect(brief).toHaveCount(0);
 });
 
+test('next race shows a verified front row and withdraws it when the live context changes', async ({ page }) => {
+  await page.setViewportSize({ width: 355, height: 980 });
+  const brief = await mount(page);
+  await page.evaluate(() => {
+    const card = window.fixtureCard, entry = card.previewData.entries[0];
+    const race = card.hass.states[entry.entities.next_race];
+    const put = (key, state, attributes) => {
+      const data = { source: key === 'next_race' ? 'static' : 'live', status: 'ready',
+        entry_id: entry.entry_id, generation: 'grid', payload: { state, attributes },
+        context: { delay_seconds: 10, session_id: null, replay_generation: 0 } };
+      card.cardDataResources.set(key, { key, entryId: entry.entry_id, state: { status: 'ready', data } });
+    };
+    entry.data_api = { enabled: ['next_race', 'starting_grid', 'session_context'] };
+    put('next_race', race.state, race.attributes);
+    put('session_context', 'live', { no_spoiler: false, replay_state: 'idle' });
+    put('starting_grid', 'confirmed', {
+      grid_context: 'race', weekend_key: 'meeting:51',
+      briefing_target: { circuit_id: race.attributes.circuit_id, start_utc: race.attributes.race_start_utc },
+      grid: ['Alex Rivera', 'Sam Carter'].map((driver_name, i) => ({
+        grid_context: 'race', racing_number: String(10 + i), grid_position: i + 1,
+        driver_name, team_name: 'Demo Racing', qualifying_position: i ? 4 : 1,
+      })),
+    });
+    card.previewData = { ...card.previewData, now: Date.parse('2026-09-19T17:00:00Z') };
+  });
+  const front = brief.locator('.front-row');
+  await expect(front).toContainText('Confirmed front row for the Grand Prix');
+  await expect(front).toContainText('Sam Carter');
+  await expect(front).toContainText('Qualified P4');
+  expect(await brief.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.evaluate(() => {
+    const card = window.fixtureCard;
+    card.cardDataResources.get('starting_grid').state.data.payload.state = 'provisional';
+    card.revision++;
+  });
+  await expect(front).toContainText('Provisional front row');
+  await expect(front).not.toContainText('Qualified P4');
+  await page.evaluate(() => {
+    const card = window.fixtureCard;
+    card.cardDataResources.get('session_context').state.data.payload.attributes.no_spoiler = true;
+    card.revision++;
+  });
+  await expect(front).toHaveCount(0);
+  await expect(brief).not.toContainText('Sam Carter');
+  await expect(brief.getByRole('button', { name: 'Schedule' })).toBeVisible();
+});
+
 test('compact winter view hides the estimated hour and keeps dates and results accessible', async ({ page }) => {
   await page.setViewportSize({ width: 325, height: 980 });
   const brief = await mount(page, { layout_mode: 'compact' });
@@ -113,7 +160,10 @@ test('compact winter view hides the estimated hour and keeps dates and results a
   await expect(brief.locator('.line')).toHaveCount(5);
   await expect(brief.locator('.line').nth(1)).toContainText('Sprint qualifying');
   await expect(brief.locator('.line').nth(2)).toContainText('Mar 13');
-  await expect(brief.locator('.line').last()).toContainText(':00');
+  // All five starts in the fixture’s Europe/Stockholm zone.
+  for (const [i, time] of ['12:30', '16:30', '13:00', '17:00', '16:00'].entries()) {
+    await expect(brief.locator('.line').nth(i)).toContainText(time);
+  }
   await expect(brief.getByRole('link')).toHaveAttribute('href', 'https://www.formula1.com/en/racing/2027/bahrain');
   await page.evaluate(() => {
     const card = window.fixtureCard;

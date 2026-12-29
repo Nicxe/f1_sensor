@@ -345,6 +345,13 @@ export class F1SensorCard extends LitElement {
       if (module.type === 'teammate_duels') return teammateDuelSources(module);
       return teamStatisticsSources({ ...module, options: { ...module.options, ...this.choices.get(module.id) } });
     }).filter(key => entry?.data_api?.enabled?.includes(key)));
+    if (entry?.data_api?.enabled?.includes('starting_grid') && !wantedData.has('starting_grid')
+      && this.config.modules.some(module => module.type === 'overview' && module.options.overview_mode === 'next_race'
+        && usable(module) && this.moduleSessionState(module).phase !== 'active'
+        && resolveSelection(this.config.context, module, this.groupContext).mode === 'follow')
+      && data.spoilerState(this.sourceHass, entry, this.config.context.spoilers) === 'clear'
+      && data.sessionContext(this.sourceHass, entry).status !== 'break'
+      && data.briefingTarget(this.sourceHass, entry, null, Date.now())) wantedData.add('starting_grid');
     const usesEventFocus = this.config.modules.some(module => module.enabled && module.type === 'timeline' && module.options.event_focus)
       || this.config.context.scope === 'group' && this.config.context.share.includes('event_focus');
     if (usesEventFocus && entry?.data_api?.enabled?.includes('driver_positions')) wantedData.add('driver_positions');
@@ -1195,13 +1202,13 @@ export class F1SensorCard extends LitElement {
           detail: id === 'countdown' && estimated ? this.w('modular.provisional_start_time') : clocks[id] ? protection === 'clear' ? this.clockDescription(clocks[id]) : null : id === 'track_status' && protection === 'clear' && track.status !== 'available' ? this.missingMessage(track.status) : null }));
         if (showBriefing && !event.replay) {
           const now = this.modelPreview?.now ?? Date.now();
-          const { rows, source } = data.scheduleRows(viewHass, viewEntry, {
-            options: { range: 'weekend', sessions: data.SESSION_FIELDS.map(([key]) => key) },
-          }, now);
+          const { rows, source } = data.briefingSchedule(viewHass, viewEntry, now);
           model.source = source;
           if (rows.length) {
             if (!module.title) model.title = this.w('modular.briefing_mode_next');
             model.briefing = { attrs, rows, now, entryId: entry.entry_id,
+              frontRow: protection === 'clear' && !saved.retained && source.data_status === 'ready'
+                ? data.briefingFrontRow(this.sourceHass, entry, rows, now) : null,
               stale: source.data_status === 'stale' || saved.retained, hideResults: protection !== 'clear' };
           }
         }
