@@ -70,6 +70,23 @@ test('omit invalid timing, ambiguous years, reversed or duplicate races and malf
   }
 });
 
+test('a final lap requires the actual race length and a winning fastest lap needs a matching team', () => {
+  const [race] = sample([1]);
+  const facts = () => raceFacts([race]).map(({ key, values }) => translate('en', key, values));
+  Object.assign(race.winner, { constructor_name: 'Team A', laps: 42 });
+  race.fastest_lap = { driver_name: 'Other', constructor_name: 'Team B', lap: '42', time: '1:21.432' };
+  assert.deepEqual(facts(), ['In 2024, Other set the fastest time of 1:21.432 on the final lap of the race.']);
+  race.fastest_lap.lap = 43;
+  assert.deepEqual(facts(), []);
+  race.fastest_lap.lap = 41;
+  race.fastest_lap.driver_name = race.winner.driver_name;
+  assert.doesNotMatch(facts()[0], /won the race/);
+  race.fastest_lap.constructor_name = 'Team A';
+  assert.deepEqual(facts(), ['In 2024, Driver 0 won the race and set the fastest lap of 1:21.432.']);
+  race.winner.laps = null;
+  assert.doesNotMatch(facts()[0], /final lap/);
+});
+
 test('daily selection advances at midnight in the selected zone even on a short day', () => {
   const index = time => dailyFactIndex(5, Date.parse(time), 'Europe/Stockholm');
   const start = index('2025-03-29T23:00:00Z');

@@ -4,10 +4,11 @@ const [{ LitElement, html, css }, { dateTime, sharedStyles, translatePlural, wor
   import(`./semantics.js${suffix}`), import(`./race-briefing.js${suffix}`), import(`./data.js${suffix}`),
 ]);
 
-// Date-only rows for the 2027 calendar bridge. These do not drive the clock.
-const openerDays = { practice_1: '12', sprint_qualifying: '12', sprint: '13', qualifying: '13', race: '14' };
-const openerSchedule = SESSION_FIELDS.filter(([id]) => openerDays[id]).map(([id, , , label]) => ({
-  label, date: `2027-03-${openerDays[id]}`,
+// Published UTC times from https://www.formula1.com/en/racing/2027/bahrain
+// Display only. The integration owns the countdown and calendar handover.
+const openerTimes = { practice_1: '12T11:30', sprint_qualifying: '12T15:30', sprint: '13T12:00', qualifying: '13T16:00', race: '14T15:00' };
+const openerSchedule = SESSION_FIELDS.filter(([id]) => openerTimes[id]).map(([id, , , label]) => ({
+  label, start: `2027-03-${openerTimes[id]}:00Z`,
 }));
 
 const titles = {
@@ -155,13 +156,15 @@ class F1RaceBriefing extends LitElement {
             : positiveInteger(driver.grid) ? this.w('modular.briefing_from_grid', { grid: driver.grid }) : ''}</div></li>`;
       })}</ol>`;
   }
-  circuit({ history, winter, races }) {
+  circuit({ history, circuit, races }) {
     const { attrs } = this.model;
     const lines = [
       ['modular.first_f1_race', history.first_f1_race_here?.season],
       ['modular.races_held', positiveInteger(history.races_held_here)],
-      ['modular.briefing_laps', positiveInteger(attrs.scheduled_laps)],
-      ['modular.briefing_track_length', winter ? this.w('modular.briefing_kilometres', { distance: this.number(5.412, 3) }) : null],
+      ['modular.briefing_format', circuit.format && this.w(circuit.format)],
+      ['modular.briefing_laps', circuit.laps],
+      ['modular.briefing_sprint_laps', circuit.sprintLaps],
+      ['modular.briefing_track_length', circuit.length && this.w('modular.briefing_kilometres', { distance: this.number(circuit.length, 3) })],
     ];
     const previous = races[0];
     const tables = [
@@ -171,6 +174,10 @@ class F1RaceBriefing extends LitElement {
     return html`<h4>${attrs.circuit_name ?? attrs.race_name}</h4>
       <p class="muted">${[attrs.circuit_locality, attrs.circuit_country].filter(Boolean).join(', ')}</p>
       ${lines.filter(([, value]) => value).map(([name, value]) => html`<div class="line"><span>${this.w(name)}</span><strong>${value}</strong></div>`)}
+      ${circuit.distance ? html`<div class="line"><span>${this.w('modular.briefing_distance', { year: circuit.year })}</span>
+        <strong>${this.w('modular.briefing_kilometres', { distance: this.number(circuit.distance, 3) })}</strong></div>` : ''}
+      ${circuit.record ? html`<div class="line"><span>${this.w('modular.briefing_record')}</span>
+        <div><strong>${circuit.record.time}</strong><small>${this.w('modular.briefing_record_holder', circuit.record)}</small></div></div>` : ''}
       ${previous?.gap_ms > 0 ? html`<div class="line"><span>${this.w('modular.briefing_margin', { year: this.visit(previous, races) })}</span>
         <strong>${this.w('modular.briefing_gap', { seconds: this.number(previous.gap_ms / 1000, 3) })}</strong></div>` : ''}
       ${tables.map(([label, list]) => Array.isArray(list) && list.length ? html`<details>
