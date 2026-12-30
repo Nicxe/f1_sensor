@@ -47,6 +47,12 @@ test('every RC renders the complete stable-to-candidate list while beta stays in
   assert.match(beta, /Correct timing gaps/);
   assert.doesNotMatch(beta, /Add scheduled laps/);
   assert.match(beta, /\*\*beta release\*\*/);
+  const {replaceEditorial} = require('../.github/scripts/release-editorial.cjs');
+  const warning = '### Before you update\n\nRe-import the blueprint.';
+  const {notes} = replaceEditorial(beta, warning);
+  assert.match(notes, /^⭐ Enjoying \*\*F1 Sensor\*\*\?.*Star the project.*GitHub Sponsors.*Buy me a coffee/);
+  assert.match(notes, /\*\*beta release\*\*[^\n]*\n\n### Before you update\n\nRe-import the blueprint\.\n\n### Bug fixes/);
+  assert.match(notes, /Bug fixes[\s\S]*badge\/GitHub_Sponsors[\s\S]*badge\/Buy_Me_a_Coffee[\s\S]*github\/downloads/);
 
   const firstContext = fixture.context('1.1.0-rc.1', 'v1.1.0-beta.2');
   const originalCommits = firstContext.commits;
