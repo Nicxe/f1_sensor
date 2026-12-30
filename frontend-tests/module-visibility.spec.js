@@ -39,6 +39,40 @@ test('screen visibility removes hidden tabs and follows viewport changes', async
   await expect(page.getByRole('button', { name: 'Desktop overview', exact: true })).toBeVisible();
 });
 
+test('adding a second NOT condition uses HA semantics and the editor preserves a saved legacy group', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.evaluate(() => window.mountModular({ editor: true, config: { version: 3, modules: [
+    { type: 'overview', visibility: [{ condition: 'not', conditions: [
+      { condition: 'screen', media_query: '(max-width: 500px)' },
+    ] }] },
+  ] } }));
+  const editor = page.locator('f1-sensor-card-editor');
+  const open = () => editor.getByText('Visibility conditions', { exact: true }).click();
+  const group = editor.getByRole('region', { name: 'Condition 1', exact: true });
+  const mode = group.getByLabel('Invert conditions (NOT)', { exact: true });
+  await open();
+  await expect(editor.getByText('Visible now', { exact: true })).toBeVisible();
+  await group.getByLabel('Add condition', { exact: true }).selectOption('screen');
+  await expect(mode).toHaveValue('any');
+  await expect(editor.getByText('Hidden now', { exact: true })).toBeVisible();
+  const saved = await page.evaluate(() => window.savedConfig);
+  expect(saved.modules[0].visibility[0].match).toBe('any');
+  await page.evaluate(config => window.mountModular({ editor: true, config }), saved);
+  await open();
+  await expect(editor.getByText('Hidden now', { exact: true })).toBeVisible();
+
+  delete saved.modules[0].visibility[0].match;
+  await page.evaluate(config => window.mountModular({ editor: true, config }), saved);
+  await open();
+  await expect(mode).toHaveValue('all');
+  await expect(editor.getByText('Visible now', { exact: true })).toBeVisible();
+  await mode.selectOption('any');
+  await expect(editor.getByText('Hidden now', { exact: true })).toBeVisible();
+  await mode.selectOption('all');
+  await expect(editor.getByText('Visible now', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.savedConfig.modules[0].visibility[0].match)).toBe('all');
+});
+
 test('the visual editor creates a module state condition without raw JSON', async ({ page }) => {
   await page.evaluate(() => window.mountModular({ editor: true, config: { modules: [{ type: 'overview' }] } }));
   const editor = page.locator('f1-sensor-card-editor');

@@ -350,7 +350,19 @@ export class F1SensorCardEditor extends LitElement {
       return config;
     });
   }
-  addVisibility(parentPath, type) { this.updateVisibility(module => { this.visibilityList(module, parentPath).push(this.visibilityDefault(type)); }); }
+  addVisibility(parentPath, type) {
+    this.updateVisibility(module => {
+      let parent;
+      let list = module.visibility;
+      for (const index of parentPath) {
+        parent = list[index];
+        list = parent.conditions;
+      }
+      // A single NOT is unambiguous. Choose HA's "none match" when it grows.
+      if (parent?.condition === 'not') parent.match ??= 'any';
+      list.push(this.visibilityDefault(type));
+    });
+  }
   removeVisibility(path) { this.updateVisibility(module => { const list = this.visibilityList(module, path.slice(0, -1)); list.splice(path.at(-1), 1); }); }
   replaceVisibility(path, type) { this.updateVisibility(module => { const list = this.visibilityList(module, path.slice(0, -1)); list[path.at(-1)] = this.visibilityDefault(type); }); }
   setVisibilityValue(path, key, value) {
@@ -374,7 +386,13 @@ export class F1SensorCardEditor extends LitElement {
     const name = `${this.w('modular.condition')} ${path.map(index => index + 1).join('.')}`;
     const set = (key, value) => this.setVisibilityValue(path, key, value);
     const common = html`<div class="buttons">${this.select(this.w('modular.condition_type'), condition.condition, this.conditionTypeOptions(), value => this.replaceVisibility(path, value))}<button aria-label=${`${this.w('modular.remove')} ${name}`} @click=${() => this.removeVisibility(path)}>${this.w('modular.remove')}</button></div>`;
-    if (['and', 'or', 'not'].includes(condition.condition)) return html`<section class="condition-row" aria-label=${name}>${common}<p class="muted">${condition.condition === 'and' ? this.w('modular.every_nested_condition_must_match') : condition.condition === 'or' ? this.w('modular.at_least_one_nested_condition_must_match') : this.w('modular.the_nested_result_is_inverted')}</p>${this.visibilityConditions(condition.conditions, path)}</section>`;
+    if (['and', 'or', 'not'].includes(condition.condition)) {
+      const match = condition.condition === 'not' && condition.conditions.length > 1
+        ? this.select(this.w('modular.invert_conditions_not'), condition.match, [
+          ['any', this.w('modular.any_condition_or')], ['all', this.w('modular.all_conditions_and')],
+        ], value => set('match', value)) : '';
+      return html`<section class="condition-row" aria-label=${name}>${common}${match}<p class="muted">${condition.condition === 'and' ? this.w('modular.every_nested_condition_must_match') : condition.condition === 'or' ? this.w('modular.at_least_one_nested_condition_must_match') : this.w('modular.the_nested_result_is_inverted')}</p>${this.visibilityConditions(condition.conditions, path)}</section>`;
+    }
     let fields;
     if (condition.condition === 'state') {
       const negative = condition.state === undefined;

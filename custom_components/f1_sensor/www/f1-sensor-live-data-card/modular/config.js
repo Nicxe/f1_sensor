@@ -47,6 +47,12 @@ function normalizeVisibility(value, path, depth = 0) {
     if (['and', 'or', 'not'].includes(condition.condition)) {
       condition.conditions = normalizeVisibility(condition.conditions, `${conditionPath}.conditions`, depth + 1);
       if (!condition.conditions.length) fail(`${conditionPath}.conditions`, 'choose at least one condition');
+      // Previously a saved NOT inverted the entire AND group. Preserve that
+      // meaning for unmarked multi-condition groups, including nested ones.
+      if (condition.condition === 'not') {
+        if (condition.conditions.length > 1) condition.match ??= 'all';
+        if (condition.match !== undefined) choice(condition.match, ['any', 'all'], `${conditionPath}.match`);
+      }
       return condition;
     }
     if (condition.condition === 'state') {
