@@ -85,6 +85,18 @@ the module's selected session phases. The editor shows **Visible now**, **Hidden
 now** or **Always visible**, while the saved module remains available for editing.
 Hidden modules are removed from stacked content, column layouts and the card's tab list.
 
+New **NOT** groups in the editor invert **Any condition (OR)**. The module
+appears only when none of the nested conditions match. In YAML, use
+`match: any` alongside `condition: not` for this behavior.
+
+Existing **NOT** groups with multiple conditions and no `match` setting keep
+their original behavior. They invert **All conditions (AND)**, so the module
+appears if at least one condition is false. You can switch between the two
+in the editor. A single nested condition gives the same result either way.
+
+A numeric condition fails when the reading is missing, empty or only spaces.
+A reading of zero still counts as a number.
+
 For example, you can show Timing only when a helper is on and the dashboard is
 open on a tablet or desktop:
 
