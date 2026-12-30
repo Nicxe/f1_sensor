@@ -116,6 +116,7 @@ from .data_helpers import _session_status_mapping_context
 from .dhl_archive import async_close_pit_stop_archive, async_remove_pit_stop_archive
 from .entity import (
     async_prepare_translation_names,
+    entry_runtime_registry,
     register_entry_name_settings,
     unregister_entry_name_settings,
 )
@@ -162,11 +163,13 @@ from .jolpica import (
 from .jolpica_pagination import (
     JolpicaPaginationError,
     async_paginate_jolpica,
+    jolpica_season,
     lap_leaf_keys,
     merge_result_pages,
     race_leaf_keys,
     result_leaf_keys,
     standings_leaf_keys,
+    validate_jolpica_season,
     validate_single_page_jolpica,
 )
 from .lap_history import MAX_TYRE_STINTS_PER_DRIVER, record_lap_time
@@ -9384,25 +9387,21 @@ class F1DataCoordinator(DataUpdateCoordinator):
     def _request_url(self) -> str:
         return str(URL(self._url).update_query({"limit": "100"}))
 
-    def _extract_season(self, payload: Any) -> str | None:
-        """Best-effort extraction of season (year) from Ergast/Jolpica payloads."""
-        try:
-            mr = (payload or {}).get("MRData", {}) if isinstance(payload, dict) else {}
-            table = mr.get("RaceTable") or mr.get("StandingsTable", {})
-            season = table.get("season")
-            if season is not None:
-                s = str(season).strip()
-                return s if s else None
-            # Some responses include the season only on the first row.
-            rows = table.get("Races") or table.get("StandingsLists")
-            if isinstance(rows, list) and rows:
-                season2 = rows[0].get("season")
-                if season2 is not None:
-                    s2 = str(season2).strip()
-                    return s2 if s2 else None
-        except Exception:
+    _extract_season = staticmethod(jolpica_season)
+
+    def _calendar_season(self) -> str | None:
+        """Only use a calendar that this entry is actively requesting."""
+        entry = getattr(self, "config_entry", None)
+        if self._url == API_URL or entry is None:
             return None
-        return None
+        registry = entry_runtime_registry(self.hass, entry.entry_id)
+        calendar = registry.get("race_coordinator")
+        sources = registry.get("card_data_sources")
+        if calendar is None or (
+            sources is not None and not sources.is_needed(calendar)
+        ):
+            return None
+        return jolpica_season(calendar.data)
 
     def _handle_season_rollover_if_needed(self, payload: Any) -> None:
         """If current season changed, invalidate cached /current/* endpoints and refresh dependents.
@@ -9414,7 +9413,24 @@ class F1DataCoordinator(DataUpdateCoordinator):
         season = self._extract_season(payload)
         if not season:
             return
+        entry = getattr(self, "config_entry", None)
+        registry = entry_runtime_registry(self.hass, entry.entry_id) if entry else {}
+        dependents = (
+            "driver_coordinator",
+            "constructor_coordinator",
+            "last_race_coordinator",
+            "season_results_coordinator",
+            "sprint_results_coordinator",
+            "qualifying_results_coordinator",
+            "lap_position_progression_coordinator",
+        )
+        # The first calendar can arrive after standings (late subscription
+        # or recovery from a timeout). Include snapshots already in use.
         previous_seasons = self._cached_current_seasons - {season}
+        for name in dependents:
+            previous = jolpica_season(getattr(registry.get(name), "data", None))
+            if previous and previous != season:
+                previous_seasons.add(previous)
         self._cached_current_seasons = {season}
         if not previous_seasons:
             return
@@ -9441,35 +9457,27 @@ class F1DataCoordinator(DataUpdateCoordinator):
                         self._persist.pop(k, None)
                 if callable(self._persist_save):
                     self._persist_save()
-        # Trigger refresh of dependent coordinators for this entry (best effort)
-        with suppress(Exception):
-            ce = getattr(self, "config_entry", None)
-            entry_id = getattr(ce, "entry_id", None) if ce is not None else None
-            if not entry_id:
-                return
-            reg = (self.hass.data.get(DOMAIN, {}) or {}).get(entry_id, {}) or {}
-            for name in (
-                "driver_coordinator",
-                "constructor_coordinator",
-                "last_race_coordinator",
-                "season_results_coordinator",
-                "sprint_results_coordinator",
-                "qualifying_results_coordinator",
-                "lap_position_progression_coordinator",
+        if entry is None:
+            return
+        sources = registry.get("card_data_sources")
+        for name in dependents:
+            coord = registry.get(name)
+            if coord is None:
+                continue
+            # A failed refresh retains coordinator.data. Drop prior-year
+            # snapshots first, including those held by a dormant card.
+            if jolpica_season(getattr(coord, "data", None)) in previous_seasons:
+                coord.async_set_updated_data(None)
+            if sources is not None and (
+                not sources.is_needed(coord) or sources.is_preparing(name)
             ):
-                coord = reg.get(name)
-                if coord is None:
-                    continue
-                if (
-                    sources := reg.get("card_data_sources")
-                ) is not None and not sources.is_needed(coord):
-                    continue
-                ce.async_create_background_task(
-                    self.hass,
-                    coord.async_refresh(),
-                    f"Refresh {name} after F1 season rollover",
-                    eager_start=False,
-                )
+                continue
+            entry.async_create_background_task(
+                self.hass,
+                coord.async_refresh(),
+                f"Refresh {name} after F1 season rollover",
+                eager_start=False,
+            )
 
     async def async_close(self, *_):
         """Placeholder for future cleanup."""
@@ -9498,6 +9506,7 @@ class F1DataCoordinator(DataUpdateCoordinator):
                     )
                 else:
                     validate_single_page_jolpica(payload, race_leaf_keys)
+                validate_jolpica_season(payload, self._calendar_season())
 
             data = await fetch_json(
                 self.hass,
@@ -9513,6 +9522,8 @@ class F1DataCoordinator(DataUpdateCoordinator):
             )
             if self.observe_race_summary is not None:
                 await self.observe_race_summary(data)
+                # The calendar can roll over while the summary is being saved.
+                validate_jolpica_season(data, self._calendar_season())
             # No-spoiler: keep the cache warm but don't deliver new data to entities.
             if _is_no_spoiler_jolpica_blocked(self):
                 return self.data
@@ -10280,27 +10291,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
     async def async_close(self, *_):
         return
 
-    @staticmethod
-    def _extract_season(payload: Any) -> str | None:
-        """Best-effort extraction of season (year) from Ergast/Jolpica payloads."""
-        try:
-            if not isinstance(payload, dict):
-                return None
-            mr = payload.get("MRData", {}) or {}
-            rt = mr.get("RaceTable", {}) or {}
-            season = rt.get("season")
-            if season is not None:
-                s = str(season).strip()
-                return s if s else None
-            races = rt.get("Races")
-            if isinstance(races, list) and races:
-                season2 = (races[0] or {}).get("season")
-                if season2 is not None:
-                    s2 = str(season2).strip()
-                    return s2 if s2 else None
-        except Exception:
-            return None
-        return None
+    _extract_season = staticmethod(jolpica_season)
 
     @property
     def requested_season(self) -> str | None:
@@ -10352,6 +10343,13 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
                 f"Refusing Jolpica request with invalid limit {limit}"
             )
 
+        def validate_page(payload: dict[str, Any]) -> None:
+            if validator is not None:
+                validator(payload)
+            # Even a valid fallback page from /current can belong to another
+            # year. Re-read the calendar after I/O in case it just rolled over.
+            validate_jolpica_season(payload, self.requested_season)
+
         primary_base = self._effective_base_url()
         primary_url = str(
             URL(primary_base).with_query({"limit": str(limit), "offset": str(offset)})
@@ -10368,7 +10366,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
                 persist_map=self._persist,
                 persist_save=self._persist_save,
                 force_refresh=force_refresh,
-                validator=validator,
+                validator=validate_page,
             )
         except JolpicaRouteNotFoundError:
             fallback_url = str(
@@ -10389,7 +10387,7 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
                 persist_map=self._persist,
                 persist_save=self._persist_save,
                 force_refresh=force_refresh,
-                validator=validator,
+                validator=validate_page,
             )
 
     @staticmethod
@@ -10406,6 +10404,9 @@ class F1SeasonResultsCoordinator(DataUpdateCoordinator):
                 ttl_latest=self._ttl_latest,
             )
             result = merge_result_pages(paginated, self._collection)
+            # A missing calendar leaves individual pages without an expected
+            # year. Validate the complete result before publishing any rows.
+            validate_jolpica_season(result, self.requested_season)
             # No-spoiler: keep cache warm but don't deliver new data to entities.
             if _is_no_spoiler_jolpica_blocked(self):
                 blocked_data = self.data
@@ -10540,6 +10541,10 @@ class F1LapPositionProgressionCoordinator(DataUpdateCoordinator):
         """Follow result updates while lap position metadata is in use."""
         if self._result_source_unsubs:
             return
+        if self._race_coordinator is not None:
+            self._result_source_unsubs.append(
+                self._race_coordinator.async_add_listener(self._handle_calendar_update)
+            )
         for source in (
             self._season_results_coordinator,
             self._sprint_results_coordinator,
@@ -10557,9 +10562,21 @@ class F1LapPositionProgressionCoordinator(DataUpdateCoordinator):
         self._result_source_unsubs.clear()
 
     @ha_callback
+    def _handle_calendar_update(self) -> None:
+        # Rollover clears the results before the new calendar is published.
+        if (
+            isinstance(self.data, dict)
+            and self.data.get("season") != self._effective_season()
+        ):
+            self._handle_results_update()
+
+    @ha_callback
     def _handle_results_update(self) -> None:
-        if self._has_result_data() and not _is_no_spoiler_jolpica_blocked(self):
-            self.async_set_updated_data(self._build_metadata(self._effective_season()))
+        if _is_no_spoiler_jolpica_blocked(self):
+            return
+        # A rollover clears the two sources separately. Publish the empty
+        # snapshot too, so a failed refresh cannot retain the previous sprint.
+        self.async_set_updated_data(self._build_metadata(self._effective_season()))
 
     def _has_result_data(self) -> bool:
         return any(
@@ -11003,21 +11020,28 @@ class F1LapPositionProgressionCoordinator(DataUpdateCoordinator):
         type_order = 0 if session.get("type") == "sprint" else 1
         return (round_number, type_order, str(session.get("key") or ""))
 
+    def _result_races(self, source: DataUpdateCoordinator | None) -> list[dict]:
+        data = getattr(source, "data", None)
+        season = self._effective_season()
+        if self._extract_season(data) not in (None, season):
+            return []
+        return [
+            race
+            for race in self._race_table_races(data)
+            if str(race.get("season", season)) == season
+        ]
+
     def _season_result_races(self) -> list[dict]:
         return [
             race
-            for race in self._race_table_races(
-                getattr(self._season_results_coordinator, "data", None)
-            )
+            for race in self._result_races(self._season_results_coordinator)
             if race.get("Results")
         ]
 
     def _sprint_result_races(self) -> list[dict]:
         return [
             race
-            for race in self._race_table_races(
-                getattr(self._sprint_results_coordinator, "data", None)
-            )
+            for race in self._result_races(self._sprint_results_coordinator)
             if race.get("SprintResults") or race.get("Results")
         ]
 

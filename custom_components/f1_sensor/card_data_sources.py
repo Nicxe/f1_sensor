@@ -156,10 +156,13 @@ class CardDataSources:
                     for name in STATIC_SOURCE_ORDER:
                         if name not in names:
                             continue
+                        # Wait for a concurrent calendar before reading standings.
+                        # Podium tracking needs independent last-race reads.
+                        dependencies = STATIC_SOURCE_PARENTS.get(name, ())
+                        if name in ("driver_coordinator", "constructor_coordinator"):
+                            dependencies = ("race_coordinator",)
                         parents = tuple(
-                            tasks[parent]
-                            for parent in STATIC_SOURCE_PARENTS.get(name, ())
-                            if parent in tasks
+                            tasks[parent] for parent in dependencies if parent in tasks
                         )
                         tasks[name] = group.create_task(
                             self._async_prepare_source(name, parents)
