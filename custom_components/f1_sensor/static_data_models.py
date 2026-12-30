@@ -26,6 +26,7 @@ from .helpers import (
     get_country_code,
     get_country_flag_url,
 )
+from .jolpica_pagination import jolpica_season
 from .next_race import resolve_next_race
 from .race_weather import legacy_weather_observation, weather_icon
 
@@ -83,6 +84,15 @@ class NextRaceProjection(ProjectionModel):
         return race
 
 
+def _matches_results_season(coordinator, payload: dict) -> bool:
+    """Never merge points from other seasons, even before a calendar arrives."""
+    year = jolpica_season(payload)
+    expected = getattr(coordinator, "requested_season", None) or jolpica_season(
+        coordinator.data
+    )
+    return not year or not expected or year == expected
+
+
 class PointsProjection(ProjectionModel):
     """Projection extracted from _PointsProgressionBase; shared with its entity adapter."""
 
@@ -98,6 +108,8 @@ class PointsProjection(ProjectionModel):
             return []
         data = sprint_coord.data
         if not isinstance(data, dict):
+            return None
+        if not _matches_results_season(self.coordinator, data):
             return None
         return data.get("MRData", {}).get("RaceTable", {}).get("Races", [])
 
@@ -881,6 +893,8 @@ class DriverPointsProgressionModel(PointsProjection):
             points_map: dict[str, float] = {}
             round_num: int | None = None
             if coord and isinstance(coord.data, dict):
+                if not _matches_results_season(self.coordinator, coord.data):
+                    return {}, None
                 lists = (
                     coord.data.get("MRData", {})
                     .get("StandingsTable", {})
@@ -1266,6 +1280,8 @@ class ConstructorPointsProgressionModel(PointsProjection):
             points_map: dict[str, float] = {}
             round_num: int | None = None
             if coord and isinstance(coord.data, dict):
+                if not _matches_results_season(self.coordinator, coord.data):
+                    return {}, None
                 lists = (
                     coord.data.get("MRData", {})
                     .get("StandingsTable", {})

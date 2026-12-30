@@ -398,7 +398,10 @@ async def test_f1_data_coordinator_timeout_maps_to_update_failed(hass) -> None:
 
 
 @pytest.mark.asyncio
-async def test_season_results_coordinator_paginates_all_pages(hass) -> None:
+@pytest.mark.parametrize("second_season", ["2025", "2026"])
+async def test_season_results_coordinator_paginates_all_pages(
+    hass, second_season
+) -> None:
     coordinator = F1SeasonResultsCoordinator(
         hass,
         SEASON_RESULTS_URL,
@@ -415,7 +418,7 @@ async def test_season_results_coordinator_paginates_all_pages(hass) -> None:
 
     def _race(round_num: int) -> dict:
         return {
-            "season": "2025",
+            "season": second_season if round_num > 2 else "2025",
             "round": str(round_num),
             "Results": [
                 {
@@ -450,6 +453,10 @@ async def test_season_results_coordinator_paginates_all_pages(hass) -> None:
             "custom_components.f1_sensor.__init__.fetch_json",
             mock_fetch,
         )
+        if second_season != "2025":
+            with pytest.raises(UpdateFailed, match="season"):
+                await coordinator._async_update_data()
+            return
         data = await coordinator._async_update_data()
 
     races = data.get("MRData", {}).get("RaceTable", {}).get("Races", [])
@@ -823,6 +830,51 @@ async def test_lap_position_failure_without_complete_cache_returns_error(hass) -
     assert data["status"] == "error"
     assert data["session"]["status"] == "error"
     assert data["session"]["labels"] == []
+
+
+@pytest.mark.asyncio
+async def test_lap_metadata_rejects_previous_sprint_without_calendar(hass):
+    races = _lap_position_season_payload()
+    table = races["MRData"]["RaceTable"]
+    table["season"] = table["Races"][0]["season"] = "2027"
+    coordinator = F1LapPositionProgressionCoordinator(
+        hass,
+        _mock_data_coordinator(None),
+        _mock_data_coordinator(races),
+        _mock_data_coordinator(_lap_position_season_payload()),
+        "Lap positions",
+    )
+    metadata = await coordinator._async_update_data()
+    assert [session["key"] for session in metadata["sessions"]] == ["race:2027:1"]
+    assert (await coordinator.async_get_session("sprint:2027:1"))[
+        "status"
+    ] == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_lap_metadata_clears_when_both_results_expire(hass):
+    calendar = _mock_data_coordinator(_lap_position_season_payload())
+    races = _mock_data_coordinator(_lap_position_season_payload())
+    sprints = _mock_data_coordinator(_lap_position_season_payload())
+    coordinator = F1LapPositionProgressionCoordinator(
+        hass, calendar, races, sprints, "Lap positions"
+    )
+    coordinator._handle_results_update()
+    assert {session["key"] for session in coordinator.data["sessions"]} == {
+        "race:2026:1",
+        "sprint:2026:1",
+    }
+    coordinator.async_start()
+    races.data = None
+    coordinator._handle_results_update()
+    sprints.data = None
+    coordinator._handle_results_update()
+    assert coordinator.data["sessions"] == []
+    calendar.data = {"MRData": {"RaceTable": {"season": "2027", "Races": []}}}
+    calendar.async_add_listener.call_args.args[0]()
+    coordinator.async_stop()
+    assert coordinator.data["season"] == "2027"
+    assert coordinator.data["sessions"] == []
 
 
 @pytest.mark.asyncio

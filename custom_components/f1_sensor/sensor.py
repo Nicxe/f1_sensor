@@ -72,6 +72,7 @@ from .entity import (
     set_default_entity_id,
 )
 from .favorite_driver import FavoriteDriverController
+from .jolpica_pagination import jolpica_season
 from .live_window import _to_utc
 from .race_weather import weather_icon
 from .replay_entities import F1MarshalFlagsSensor, F1ReplayStatusSensor
@@ -87,11 +88,29 @@ class _ReplayOrAuthGatedStreamMixin:
         return _live_models.AuthGatedProjection._is_stream_active(self)
 
 
+def _points_restore_matches_season(coordinator, saved_year: object) -> bool:
+    """Require agreement with every known season, including zero-row results."""
+    seasons = {
+        getattr(coordinator, "requested_season", None),
+        jolpica_season(coordinator.data),
+    } - {None}
+    if not seasons:
+        # Preserve compatibility when neither the source nor the restore has a year.
+        return saved_year is None
+    return seasons == {str(saved_year).strip()}
+
+
 async def _async_setup_points_progression(sensor) -> None:
     sensor._recompute()
     if sensor.available and sensor._attr_native_value is None:
         last = await sensor.async_get_last_state()
-        if last and last.state not in (None, "unknown", "unavailable"):
+        if (
+            last
+            and last.state not in (None, "unknown", "unavailable")
+            and _points_restore_matches_season(
+                sensor.coordinator, last.attributes.get("season")
+            )
+        ):
             try:
                 sensor._attr_native_value = int(last.state)
             except Exception:
@@ -640,7 +659,29 @@ class _NextRaceMixin:
         )
 
 
-class _PointsProgressionBase(F1BaseEntity, RestoreEntity, SensorEntity):
+class _SeasonDependentSensor(F1BaseEntity):
+    """Keep the shared calendar polling while an annual results sensor is active."""
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        calendar = entry_runtime_registry(self.hass, self._entry_id).get(
+            "race_coordinator"
+        )
+        if calendar is not None:
+            season = jolpica_season(calendar.data)
+
+            @callback
+            def calendar_changed():
+                nonlocal season
+                current = jolpica_season(calendar.data)
+                if current != season:
+                    season = current
+                    self._handle_coordinator_update()
+
+            self.async_on_remove(calendar.async_add_listener(calendar_changed))
+
+
+class _PointsProgressionBase(_SeasonDependentSensor, RestoreEntity, SensorEntity):
     """Base for points progression sensors with shared setup/refresh logic."""
 
     _device_category = "championship"
@@ -1079,7 +1120,7 @@ class F1LastRaceSensor(F1BaseEntity, SensorEntity):
         )
 
 
-class F1SeasonResultsSensor(F1BaseEntity, SensorEntity):
+class F1SeasonResultsSensor(_SeasonDependentSensor, SensorEntity):
     """Sensor for full season results."""
 
     _device_category = "race"
@@ -1102,7 +1143,7 @@ class F1SeasonResultsSensor(F1BaseEntity, SensorEntity):
         ].fget(self)
 
 
-class F1TeammateDuelsSensor(F1BaseEntity, SensorEntity):
+class F1TeammateDuelsSensor(_SeasonDependentSensor, SensorEntity):
     """Count decided race duels and expose each pair's season record."""
 
     _device_category = "race"
@@ -1121,22 +1162,6 @@ class F1TeammateDuelsSensor(F1BaseEntity, SensorEntity):
             self.async_on_remove(
                 manager.add_listener(lambda _: self.async_write_ha_state())
             )
-
-        calendar = entry_runtime_registry(self.hass, self._entry_id).get(
-            "race_coordinator"
-        )
-        if calendar is not None:
-            season = self.coordinator.requested_season
-
-            @callback
-            def calendar_changed():
-                nonlocal season
-                current = self.coordinator.requested_season
-                if current != season:
-                    season = current
-                    self.async_write_ha_state()
-
-            self.async_on_remove(calendar.async_add_listener(calendar_changed))
 
     @property
     def available(self):
@@ -1157,7 +1182,7 @@ class F1TeammateDuelsSensor(F1BaseEntity, SensorEntity):
         return self._model.extra_state_attributes if self.available else None
 
 
-class F1SprintResultsSensor(F1BaseEntity, SensorEntity):
+class F1SprintResultsSensor(_SeasonDependentSensor, SensorEntity):
     """Sensor exposing sprint results across the current season."""
 
     _device_category = "race"

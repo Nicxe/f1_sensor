@@ -81,6 +81,8 @@ DATA_PRODUCTS.update(
 )
 DATA_DEPENDENCIES = {
     "next_race": ("race_coordinator", "next_race_history_coordinator"),
+    "season_results": ("race_coordinator", "season_results_coordinator"),
+    "sprint_results": ("race_coordinator", "sprint_results_coordinator"),
     **{
         key: ("race_coordinator", source)
         for key, (source, _) in SEASON_CLASSIFICATIONS.items()
@@ -194,7 +196,7 @@ def card_feature_requirements(features):
 def static_source_requirements(features):
     """Resolve sensor or module dependencies without acquiring any sources."""
     features = set(features)
-    if features & {"race_week", "calendar", "season_results", "sprint_results"}:
+    if features & {"race_week", "calendar"}:
         features.add("current_season")
     return {
         name
