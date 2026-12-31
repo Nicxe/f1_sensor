@@ -39,6 +39,13 @@
     "test:translations": "python3 scripts/check_localization.py && node --experimental-vm-modules --test frontend-tests/unit/localization.test.mjs && playwright test frontend-tests/translations.spec.js",
     "docs:translations:check": "python3 scripts/docs/translations.py check",
     "docs:translations:pending": "python3 scripts/docs/translations.py pending",
+    "docs:translations:extract": "python3 scripts/docs/translation_pipeline/extract.py",
+    "docs:translations:translate:plan": "python3 -m scripts.docs.translation_pipeline.translate --locale sv --plan",
+    "docs:translations:translate": "python3 -m scripts.docs.translation_pipeline.translate --locale sv",
+    "docs:translations:write": "python3 -m scripts.docs.translation_pipeline.write",
+    "test:docs:translation-extractor": "python3 -m unittest scripts/docs/translation_pipeline/test_extract.py",
+    "test:docs:translation-provider": "python3 -m unittest scripts/docs/translation_pipeline/test_provider.py",
+    "test:docs:translation-writer": "python3 -m unittest scripts/docs/translation_pipeline/test_write.py",
     "prebuild": "npm run docs:translations:check"
   },
   "dependencies": {

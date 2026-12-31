@@ -1,5 +1,10 @@
 # AI-assisted website translations
 
+The long-term automation design is documented in
+[`i18n/AUTOMATED_TRANSLATION.md`](./AUTOMATED_TRANSLATION.md). This file remains
+the operational instruction set for the current reviewed translations; the
+automation plan does not yet call an external provider.
+
 English is authoritative. Website translations are maintained in Git, independently
 of the integration/card catalogs owned by Weblate. All English documentation and
 blog posts have complete Swedish counterparts. The homepage, catalogs and interactive
