@@ -58,7 +58,6 @@ const versionUrl = (isPreview && !isBeta) || version === 'development' || (isBet
 const config = {
   title: 'F1 Sensor',
   tagline: 'Home Assistant F1 Sensor Integration',
-  customFields: {copyrightYear: new Date().getFullYear()},
   favicon: 'img/favicon.ico',
 
   future: { v4: true },
@@ -85,24 +84,19 @@ const config = {
           editUrl: ({docPath}) =>
             `${GITHUB_REPO_URL}/edit/${editBranch}/${DOCS_FOLDER}/${docPath}`,
         },
-        blog: {blogTitle: 'F1 Sensor Blog', blogDescription: 'News and ideas for your F1 Sensor setup', feedOptions: {type: ['rss', 'atom'], copyright: 'F1 Sensor'}},
+        blog: false,
         theme: { customCss: ['./src/css/fonts.css', './src/css/custom.css'] },
       }),
     ],
   ],
-
-  plugins: ['./scripts/docs/github-stars.cjs'],
 
   themes: [
     [
       '@easyops-cn/docusaurus-search-local',
       {
         hashed: true,
-        language: locales,
         docsRouteBasePath: '/',
-        indexBlog: true,
-        searchBarShortcut: false,
-        searchBarShortcutHint: false,
+        indexBlog: false,
         highlightSearchTermsOnTargetPage: true,
         explicitSearchResultPath: true,
         // Preserve the old URL while search opens the complete current guide.
@@ -112,7 +106,6 @@ const config = {
   ],
 
   themeConfig: {
-    docs: {sidebar: {autoCollapseCategories: true}},
     image: 'img/social-card.png',
     announcementBar: isPreview ? {
       id: isBeta ? 'beta-documentation' : 'development-documentation',
@@ -123,17 +116,15 @@ const config = {
     } : undefined,
     navbar: {
       title: 'F1 Sensor',
-      logo: { alt: '', src: 'img/logo.svg' },
+      logo: { alt: 'F1 Sensor', src: 'img/logo.svg' },
       items: [
-        {to: '/documentation', label: 'Docs', position: 'left'},
-
-        {to: '/cards/cards-overview', label: 'Dashboards', position: 'left'},
-        {to: '/blog', label: 'Blog', position: 'left'},
-
-        {to: '/reference/overview', label: 'Reference', position: 'left'},
-        {to: '/help/overview', label: 'Help', position: 'left'},
+        { type: 'docSidebar', sidebarId: 'startedSidebar', label: 'Get started', position: 'left' },
+        { type: 'docSidebar', sidebarId: 'dashboardsSidebar', label: 'Dashboards', position: 'left' },
+        { type: 'docSidebar', sidebarId: 'guidesSidebar', label: 'Guides', position: 'left' },
+        { type: 'docSidebar', sidebarId: 'referenceSidebar', label: 'Reference', position: 'left' },
+        { type: 'docSidebar', sidebarId: 'helpSidebar', label: 'Help', position: 'left' },
         {
-          label: isPreview && !isBeta ? 'Dev preview' : `${isBeta ? 'Beta' : 'Stable'} · ${versionLabel}`,
+          label: `${isBeta ? 'Beta' : isPreview ? 'Preview' : 'Stable'} · ${versionLabel}`,
           position: 'right',
           className: 'navbar-channel-menu',
           items: [
@@ -143,9 +134,7 @@ const config = {
           ],
         },
         {type: 'localeDropdown', position: 'right', className: 'f1-language', 'aria-label': 'Language / Språk'},
-        {type: 'custom-githubStars', position: 'right'},
         { type: 'search', position: 'right' },
-        {to: '/getting-started/installation', label: 'Install', position: 'right', className: 'f1-install'},
       ],
     },
     footer: {
@@ -170,7 +159,7 @@ const config = {
           {label: 'Token Helper privacy', to: '/help/f1tv-token-helper-privacy'},
         ]},
       ],
-      copyright: 'Copyright © {year} F1 Sensor. Built with Docusaurus.',
+      copyright: `Copyright © ${new Date().getFullYear()} F1 Sensor. Built with Docusaurus.`,
     },
     colorMode: { defaultMode: 'light', disableSwitch: false, respectPrefersColorScheme: true },
     prism: { theme: prismThemes.github, darkTheme: prismThemes.dracula },
