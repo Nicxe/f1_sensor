@@ -15,7 +15,7 @@ on:
         default: sv
         type: string
       files:
-        description: Space-separated docs/blog files for this reviewed pilot
+        description: Space-separated docs/blog files, or all_changed_docs for every docs/blog file
         required: true
         default: docs/features/live-delay.md
         type: string
@@ -50,6 +50,11 @@ on:
         options:
           - translate_only
           - write_pr
+      translation_run_id:
+        description: Optional translate_only run ID whose artifact should be reused by write_pr
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -106,9 +111,32 @@ jobs:
           MODEL: ${{ inputs.model }}
           LANGUAGE: ${{ inputs.language }}
           OPERATION: ${{ inputs.operation }}
+          TRANSLATION_RUN_ID: ${{ inputs.translation_run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -n "$TRANSLATION_RUN_ID" ]; then
+            artifact="documentation-translation-${LOCALE}-${TRANSLATION_RUN_ID}"
+            gh run download "$TRANSLATION_RUN_ID" \
+              --repo "$GITHUB_REPOSITORY" \
+              --name "$artifact" \
+              --dir /tmp/reused-translation
+            result_path=$(find /tmp/reused-translation -type f -name translation-result.json -print -quit)
+            test -n "$result_path" || { echo 'Translation artifact not found.' >&2; exit 1; }
+            cp "$result_path" /tmp/translation-result.json
+            exit 0
+          fi
           read -r -a FILE_LIST <<< "$FILES"
           TRANSLATION_FLAGS=()
+          if [ "$FILES" = all_changed_docs ]; then
+            FILE_LIST=()
+            for directory in docs blog; do
+              if [ -d "$SOURCE_ROOT/$directory" ]; then
+                while IFS= read -r path; do
+                  FILE_LIST+=("${path#"$SOURCE_ROOT/"}")
+                done < <(find "$SOURCE_ROOT/$directory" -type f \( -name '*.md' -o -name '*.mdx' \) -print | sort)
+              fi
+            done
+          fi
           if [ "$OPERATION" = update_locale ]; then
             TRANSLATION_FLAGS+=(--changed-only)
           else
