@@ -217,7 +217,9 @@ The manual workflow is `.github/workflows/docs-translation.yml`. It requires
 the existing `OPENAI_KEY` Actions secret and accepts a space-separated list of
 `docs/` or `blog/` files. For an existing locale, use `all_changed_docs` to
 discover every Markdown/MDX file and let the manifest filter the request to new
-or changed units. Its default `translate_only` mode calls OpenAI once, uploads
+or changed units. Set `locale` to `all_existing` to run that update across every
+configured non-English locale in one workflow and one review PR. Its default
+`translate_only` mode calls OpenAI once per locale, uploads
 the structured result as an artifact and does not modify any locale. To avoid
 paying for the same translation twice, copy that run's ID into
 `translation_run_id` when running `write_pr`; the workflow then reuses the
