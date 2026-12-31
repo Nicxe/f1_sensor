@@ -12,7 +12,7 @@
   "card.investigations.name": "Ingestions & Pénalité F1",
   "card.live_session.description": "Session en direct, météo, statut de la piste et progression des tours",
   "card.live_session.name": "Statu de session F1 en direct",
-  "card.modular.description": "Construisez votre propre vue de Formule 2 avec des modules, couleurs et chronométrage accessible configurables",
+  "card.modular.description": "Construisez votre propre vue de Formule 1 avec des modules, couleurs et chronométrage accessible configurables",
   "card.modular.name": "Senseur F1",
   "card.next_race.description": "Décompte, cédule, météo et historique de la prochaine course",
   "card.next_race.name": "Aperçu de la prochaine course de F1",
@@ -23,5 +23,14 @@
   "card.qualifying.description": "Chronométrage de qualification en direct avec secteurs, pneus et meilleurs temps",
   "card.qualifying.name": "Chronométrage de Qualification F1",
   "card.race_lap.description": "Chronométrage de course avec secteurs, pneus et arrêts aux puits",
-  "card.race_lap.name": "Tour de Course F1"
+  "card.race_lap.name": "Tour de Course F1",
+  "modular.weekdays_optional": "Jours de semaine (facultatif)",
+  "modular.day_count.other": "{count} jours",
+  "modular.days": "Jours",
+  "modular.hour_count.other": "{count} heures",
+  "modular.hours": "Heures",
+  "legacy.modular.countdown": "Compte à rebours",
+  "legacy.platform.countdown": "Compte à rebours",
+  "modular.provisional_race_start_countdown": "La date de la course est confirmée. L’heure de départ et le compte à rebours reposent sur une estimation provisoire jusqu’à ce que l’heure de départ soit publiée.",
+  "legacy.modular.country": "Pays"
 }

@@ -628,6 +628,61 @@ export function scheduleRows(hass, entry, module, now = Date.now()) {
   return { rows: marked.filter(row => module.options.past !== 'hide' || !row.past), hiddenRows: module.options.past === 'hide' ? marked.filter(row => row.past).length : 0, source: calendarSource };
 }
 
+// Only request the protected product for a timed, upcoming sprint or GP.
+// The schedule may be public, but grid positions must share the live context.
+export function briefingSchedule(hass, entry, now) {
+  return scheduleRows(hass, entry, {
+    options: { range: 'weekend', sessions: SESSION_FIELDS.map(([key]) => key) },
+  }, now);
+}
+
+export function briefingTarget(hass, entry, rows, now) {
+  const race = source(hass, entry, 'next_race');
+  const context = source(hass, entry, 'session_context');
+  if (hass?.connection?.connected === false || race.transport !== 'direct' || race.data_status !== 'ready'
+    || race.attributes.schedule_source !== 'jolpica' || !race.attributes.circuit_id
+    || context.data_status !== 'ready' || context.state !== 'live'
+    || context.attributes.no_spoiler !== false || context.attributes.replay_state !== 'idle') return null;
+  const next = (rows ?? briefingSchedule(hass, entry, now).rows).find(row => row.next);
+  if (!next?.start || next.estimated || !['sprint', 'race'].includes(next.session)) return null;
+  const until = Date.parse(next.start) - now;
+  return until > 0 && until <= 48 * 3600000 ? next : null;
+}
+
+export function briefingFrontRow(hass, entry, rows, now) {
+  const target = briefingTarget(hass, entry, rows, now);
+  if (!target) return null;
+  const selected = source(hass, entry, 'starting_grid');
+  if (selected.transport !== 'direct' || selected.status !== 'available' || selected.data_status !== 'ready'
+    || !['confirmed', 'provisional'].includes(selected.state)) return null;
+  const { session_context, starting_grid, next_race } = entry.card_data;
+  const context = session_context.data, envelope = starting_grid.data;
+  if (!context?.generation || context.source !== 'live' || envelope.source !== 'live'
+    || next_race.data?.entry_id !== entry.entry_id || next_race.data.source !== 'static'
+    || [context, envelope].some(data => data?.entry_id !== entry.entry_id || data.generation !== context.generation)
+    || !Number.isInteger(context.context?.delay_seconds) || context.context.delay_seconds < 0
+    || !Number.isInteger(context.context.replay_generation)
+    || ['delay_seconds', 'session_id', 'replay_generation', 'qualifying_part'].some(key => envelope.context?.[key] !== context.context[key])) return null;
+  const { grid, grid_context, weekend_key, briefing_target: identity } = selected.attributes;
+  if (!weekend_key || grid_context !== target.session || !identity
+    || identity.circuit_id !== next_race.data.payload.attributes.circuit_id
+    || Date.parse(publishedStart(identity.start_utc)) !== Date.parse(target.start) || !Array.isArray(grid)) return null;
+
+  const drivers = [];
+  for (const position of [1, 2]) {
+    const matches = grid.filter(row => positiveInteger(row?.grid_position) === position);
+    const driver = matches[0], number = positiveInteger(driver?.racing_number);
+    const name = nonempty(driver?.driver_name) ?? nonempty(driver?.tla);
+    if (matches.length !== 1 || driver.grid_context !== target.session || !number || !name || drivers.some(previous => previous.name === name)
+      || grid.filter(row => positiveInteger(row?.racing_number) === number).length !== 1) return null;
+    const qualifying = positiveInteger(driver.qualifying_position);
+    drivers.push({ position, name, team: nonempty(driver.team_name),
+      qualifying: selected.state === 'confirmed' && qualifying && grid.filter(row => positiveInteger(row?.qualifying_position) === qualifying).length === 1
+        ? qualifying : null });
+  }
+  return { drivers, status: selected.state, sprint: target.session === 'sprint' };
+}
+
 export function replayModel(hass, entry) {
   const status = source(hass, entry, 'replay_status'), player = source(hass, entry, 'replay_player');
   const state = ['idle', 'selected', 'loading', 'ready', 'seeking', 'playing', 'paused'].includes(status.state) ? status.state : 'unknown';
@@ -954,6 +1009,7 @@ export function retainedSourceKey(module) {
   if (module.type === 'teammate_duels') return teammateDuelSources(module)[0] ?? null;
   if (module.type === 'lap_chart' && options.metric === 'cumulative_lap_delta') return null;
   return ({
+    overview: module.briefing ? 'next_race' : null,
     timing: 'driver_positions', lap_chart: 'driver_positions',
     tyres: options.content === 'statistics' ? 'tyre_statistics' : 'current_tyres',
     pit_stops: 'pitstops',

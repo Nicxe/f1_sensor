@@ -46,6 +46,38 @@ FetchPage = Callable[
 LeafKeys = Callable[[dict[str, Any]], list[Hashable]]
 
 
+def jolpica_season(payload: object) -> str | None:
+    """Read the published year, including empty tables and row-only responses."""
+    data = payload.get("MRData") if isinstance(payload, dict) else None
+    if not isinstance(data, dict):
+        return None
+    table = data.get("RaceTable") or data.get("StandingsTable")
+    if not isinstance(table, dict):
+        return None
+    year = table.get("season")
+    if year is None:
+        rows = table.get("Races") or table.get("StandingsLists")
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            year = rows[0].get("season")
+    return str(year or "").strip() or None
+
+
+def validate_jolpica_season(payload: dict[str, Any], expected: str | None) -> None:
+    """Reject conflicting years before a response can enter either HTTP cache."""
+    table = payload.get("MRData", {})
+    table = table.get("RaceTable") or table.get("StandingsTable") or {}
+    year = jolpica_season(payload)
+    if expected and year and year != expected:
+        raise JolpicaPaginationError(f"Expected season {expected}, received {year}")
+    expected = expected or year
+    if expected:
+        for row in table.get("Races") or table.get("StandingsLists") or []:
+            if row.get("season") is not None and str(row["season"]).strip() != expected:
+                raise JolpicaPaginationError(
+                    "Jolpica row season differs from its table"
+                )
+
+
 def validate_single_page_jolpica(
     payload: dict[str, Any],
     leaf_keys: LeafKeys,

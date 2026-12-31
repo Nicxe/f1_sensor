@@ -26,6 +26,7 @@ from .helpers import (
     get_country_code,
     get_country_flag_url,
 )
+from .jolpica_pagination import jolpica_season
 from .next_race import resolve_next_race
 from .race_weather import legacy_weather_observation, weather_icon
 
@@ -83,6 +84,15 @@ class NextRaceProjection(ProjectionModel):
         return race
 
 
+def _matches_results_season(coordinator, payload: dict) -> bool:
+    """Never merge points from other seasons, even before a calendar arrives."""
+    year = jolpica_season(payload)
+    expected = getattr(coordinator, "requested_season", None) or jolpica_season(
+        coordinator.data
+    )
+    return not year or not expected or year == expected
+
+
 class PointsProjection(ProjectionModel):
     """Projection extracted from _PointsProgressionBase; shared with its entity adapter."""
 
@@ -99,6 +109,8 @@ class PointsProjection(ProjectionModel):
         data = sprint_coord.data
         if not isinstance(data, dict):
             return None
+        if not _matches_results_season(self.coordinator, data):
+            return None
         return data.get("MRData", {}).get("RaceTable", {}).get("Races", [])
 
 
@@ -112,8 +124,31 @@ class NextRaceModel(NextRaceProjection, ProjectionModel):
         self._history_coordinator = None
 
     def _history_attributes(self) -> dict:
+        """Keep the sensor attributes and Recorder payload unchanged."""
         data = getattr(self._history_coordinator, "data", None)
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}
+        return {key: value for key, value in data.items() if key != "race_briefing"}
+
+    def snapshot(self) -> DataSnapshot:
+        """Only attach the card briefing to its own scheduled race."""
+        snapshot = super().snapshot()
+        attrs = snapshot.attributes
+        history = self._history_coordinator
+        data = getattr(history, "data", None)
+        briefing = data.get("race_briefing") if isinstance(data, dict) else None
+        if (
+            isinstance(briefing, dict)
+            and self.available
+            and getattr(history, "last_update_success", False)
+            and attrs.get("schedule_source") == "jolpica"
+            and all(
+                attrs.get(key) and str(attrs[key]) == briefing.get(key)
+                for key in ("season", "round", "circuit_id", "race_date")
+            )
+        ):
+            attrs["race_briefing"] = deepcopy(briefing)
+        return snapshot
 
     def _refresh_cached_state(self) -> None:
         race = self._get_next_race()
@@ -858,6 +893,8 @@ class DriverPointsProgressionModel(PointsProjection):
             points_map: dict[str, float] = {}
             round_num: int | None = None
             if coord and isinstance(coord.data, dict):
+                if not _matches_results_season(self.coordinator, coord.data):
+                    return {}, None
                 lists = (
                     coord.data.get("MRData", {})
                     .get("StandingsTable", {})
@@ -940,8 +977,12 @@ class DriverPointsProgressionModel(PointsProjection):
                 if not code:
                     continue
                 pts = _to_float_value(res.get("points"))
-                per_round_points.setdefault(code, [])
-                wins_per_round.setdefault(code, [])
+                if code not in per_round_points:
+                    # A debut belongs at the current chart index, even if some
+                    # round numbers are missing from the published results.
+                    previous_rounds = len(round_numbers) - 1
+                    per_round_points[code] = [0.0] * previous_rounds
+                    wins_per_round[code] = [0] * previous_rounds
                 per_round_points[code].append(pts)
                 wins_per_round[code].append(1 if code == winner_code else 0)
             max_len = len(round_numbers)
@@ -1239,6 +1280,8 @@ class ConstructorPointsProgressionModel(PointsProjection):
             points_map: dict[str, float] = {}
             round_num: int | None = None
             if coord and isinstance(coord.data, dict):
+                if not _matches_results_season(self.coordinator, coord.data):
+                    return {}, None
                 lists = (
                     coord.data.get("MRData", {})
                     .get("StandingsTable", {})

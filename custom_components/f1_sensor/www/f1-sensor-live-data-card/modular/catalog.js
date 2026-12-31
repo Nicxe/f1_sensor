@@ -349,6 +349,7 @@ const module = (id, sourceText, fields, options, sources, extra = {}) => ({
 });
 export const MODULES = {
   overview: module('overview', 'Overview', ['meeting', 'circuit', 'country', 'countdown', 'circuit_map', 'circuit_history', 'session', 'session_status', 'lap_progress', 'track_status', 'session_time_elapsed', 'session_time_remaining', 'race_time_to_three_hour_limit', 'session_rain_risk'], {
+    overview_mode: { type: 'enum', values: ['standard', 'next_race'], default: 'standard', label: 'modular.briefing_mode' },
     layout_mode: { type: 'enum', values: ['auto', 'compact', 'full'], default: 'auto', label: 'Layout mode' },
   }, ['next_race', 'current_season', 'current_session', 'session_status', 'replay_status', 'replay_player', 'race_lap_count', 'track_status', 'session_time_elapsed', 'session_time_remaining', 'race_time_to_three_hour_limit', 'session_rain_risk'], { defaultFields: ['meeting', 'circuit', 'countdown', 'session_rain_risk'] }),
   calendar: module('calendar', 'Schedule', ['schedule'], {

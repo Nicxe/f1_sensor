@@ -81,6 +81,8 @@ DATA_PRODUCTS.update(
 )
 DATA_DEPENDENCIES = {
     "next_race": ("race_coordinator", "next_race_history_coordinator"),
+    "season_results": ("race_coordinator", "season_results_coordinator"),
+    "sprint_results": ("race_coordinator", "sprint_results_coordinator"),
     **{
         key: ("race_coordinator", source)
         for key, (source, _) in SEASON_CLASSIFICATIONS.items()
@@ -165,6 +167,8 @@ for key, (coordinator, model) in LIVE_PRODUCTS.items():
         "session_status_coordinator",
         *model.context_bindings.values(),
     }
+    if key == "starting_grid":
+        context_dependencies.add("session_coordinator")
     if key in {"investigations", "track_limits"}:
         context_dependencies.add("race_control_coordinator")
     DATA_DEPENDENCIES[key] = tuple(sorted({coordinator, *context_dependencies}))
@@ -192,7 +196,7 @@ def card_feature_requirements(features):
 def static_source_requirements(features):
     """Resolve sensor or module dependencies without acquiring any sources."""
     features = set(features)
-    if features & {"race_week", "calendar", "season_results", "sprint_results"}:
+    if features & {"race_week", "calendar"}:
         features.add("current_season")
     return {
         name

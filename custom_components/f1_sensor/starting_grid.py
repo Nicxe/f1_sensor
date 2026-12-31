@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import json
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -19,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from .archive import F1ArchiveClient
 from .const import DOMAIN
 from .helpers import fetch_text
+from .track_map_static_geometry import STATIC_TRACK_GEOMETRIES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -349,6 +351,76 @@ class StartingGridCoordinator(DataUpdateCoordinator):
         ):
             self.grid_observed_at = dt_util.utcnow()
         return self._now_iso()
+
+    def briefing_target(self) -> dict[str, str] | None:
+        """Identify the grid's scheduled start without acquiring another source."""
+        grid = self.data or {}
+        context = grid.get("grid_context")
+        weekend = grid.get("weekend_key")
+        if (
+            grid.get("status") not in (STATUS_PROVISIONAL, STATUS_CONFIRMED)
+            or context not in (CONTEXT_RACE, CONTEXT_SPRINT)
+            or weekend != self._weekend_key
+            or not re.fullmatch(r"meeting:[1-9][0-9]*", weekend or "")
+            or not getattr(self._session_coord, "last_update_success", True)
+            or not getattr(self._session_coord, "last_index_fetch_succeeded", False)
+        ):
+            return None
+
+        # A provisional session key can still refer to qualifying. A confirmed
+        # grid, however, must come from this precise Sprint or Race session.
+        targets = [
+            session
+            for session in self._index_sessions_for_weekend(weekend)
+            if self._session_kind_from_values(session.get("Name"), session.get("Type"))
+            == context
+        ]
+        if len(targets) != 1:
+            return None
+        target = targets[0]
+        key = self._session_key(target)
+        if (
+            target.get("Type") != "Race"
+            or target.get("Name") != self._target_session_name(context)
+            or not key
+            or (grid["status"] == STATUS_CONFIRMED and key != grid.get("session_key"))
+        ):
+            return None
+        circuit = target["_meeting"].get("Circuit")
+        if not isinstance(circuit, dict):
+            return None
+        # Use the numeric Live Timing key only. GP names and aliases can refer
+        # to a different venue in a later season.
+        entry = STATIC_TRACK_GEOMETRIES.get(str(circuit.get("Key")))
+        start = self._briefing_start(target)
+        if not entry or start is None:
+            return None
+        return {"circuit_id": entry["circuit_id"], "start_utc": start.isoformat()}
+
+    @staticmethod
+    def _briefing_start(session: dict[str, Any]) -> datetime | None:
+        """Require a full timestamp and an explicit zone for a calendar match."""
+        value = session.get("StartDate")
+        if not isinstance(value, str):
+            return None
+        match = re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?",
+            value,
+        )
+        if not match:
+            return None
+        offset = match[1] or session.get("GmtOffset")
+        if offset != "Z" and (
+            not isinstance(offset, str)
+            or not re.fullmatch(
+                r"[+-]?(?:(?:0\d|1[0-3]):[0-5]\d|14:00)(?::00)?", offset
+            )
+        ):
+            return None
+        try:
+            return StartingGridCoordinator._parse_session_datetime(value, offset)
+        except OverflowError:
+            return None
 
     def grid_matches_card_session(self, info: dict[str, Any] | None) -> bool:
         """Check the published grid against the card's delayed session identity."""

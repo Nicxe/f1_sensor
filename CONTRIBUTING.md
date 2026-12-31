@@ -126,9 +126,17 @@ actions without freezing translated wording or the number of languages.
 4. Make your changes and commit them with clear messages.
 5. Open a pull request against the correct branch of this repository.
 
-## Questions
+## Proposing changes
 
-If you are unsure whether a change fits the project direction, open an issue before starting work. This prevents effort being spent on contributions that may not be accepted.
+Share open-ended feature ideas in [Ideas](https://github.com/Nicxe/f1_sensor/discussions/categories/ideas). Describe what you want to do in Home Assistant and which part of the current workflow gets in the way.
+Use the [issue forms](https://github.com/Nicxe/f1_sensor/issues/new/choose) for reproducible bugs or work with a clear scope.
+
+F1 Sensor prioritizes correct data, reliable operation and manageable resource
+use in Home Assistant. For a proposal that uses external data, explain what the
+source measures and what the feature would show when data is missing. Proposals
+that improve existing behavior or reuse data already fetched for that use case
+are easier to maintain. Check with the maintainer about scope before starting a
+substantial implementation.
 
 ## Repository contents
 

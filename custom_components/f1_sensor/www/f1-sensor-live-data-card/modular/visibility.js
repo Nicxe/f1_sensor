@@ -19,15 +19,18 @@ function stateMet(condition, hass) {
   return !comparedValues(condition.state_not, hass).includes(state);
 }
 
+function numericValue(raw) {
+  return raw == null || (typeof raw === 'string' && !raw.trim()) ? NaN : Number(raw);
+}
+
 function numericMet(condition, hass) {
   const stateObject = hass?.states?.[condition.entity];
   const raw = condition.attribute ? stateObject?.attributes?.[condition.attribute] : stateObject?.state;
-  const value = Number(raw);
+  const value = numericValue(raw);
   if (Number.isNaN(value)) return false;
-  const threshold = input => Number(typeof input === 'string' ? entityValue(hass, input) ?? input : input);
-  const above = threshold(condition.above), below = threshold(condition.below);
-  return (condition.above === undefined || !Number.isNaN(above) && above < value)
-    && (condition.below === undefined || !Number.isNaN(below) && below > value);
+  const threshold = input => numericValue(entityValue(hass, input) ?? input);
+  return (condition.above === undefined || threshold(condition.above) < value)
+    && (condition.below === undefined || threshold(condition.below) > value);
 }
 
 function timezone(hass) {
@@ -85,7 +88,9 @@ function conditionMet(condition, hass, environment) {
     case 'time': return timeMet(condition, hass, environment.now);
     case 'and': return visibilityMet(condition.conditions, hass, environment);
     case 'or': return condition.conditions.some(item => conditionMet(item, hass, environment));
-    case 'not': return !visibilityMet(condition.conditions, hass, environment);
+    case 'not': return condition.match === 'all'
+      ? !visibilityMet(condition.conditions, hass, environment)
+      : !condition.conditions.some(item => conditionMet(item, hass, environment));
     default: return false;
   }
 }
