@@ -8,8 +8,11 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {commitsBetween, generateNotes} = require('../.github/scripts/release-notes.cjs');
 const config = require('../release.config.cjs');
-const [, notesOptions] = config.plugins.find(plugin => Array.isArray(plugin)
+const [, configuredNotes] = config.plugins.find(plugin => Array.isArray(plugin)
   && plugin[0] === './.github/scripts/release-notes.cjs');
+
+// Synthetic histories have their own boundary and no production locale paths.
+const notesOptions = {...configuredNotes, compactSince: undefined};
 
 function repository(t) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'f1-rc-notes-'));
@@ -138,4 +141,41 @@ test('stable release notes omit both testing notices while preserving branding a
   assert.match(notes, /github\/downloads\/Nicxe\/f1_sensor\/v1\.1\.0/);
   assert.match(notes, /<!-- release-editorial:start -->/);
   assert.match(notes, /<!-- release-editorial:end -->/);
+});
+
+test('mixed releases carry only rendered resolutions through beta, RC and recovery', async t => {
+  const {releaseIssues} = require('../.github/scripts/issue-fields.cjs');
+  const {replaceEditorial} = require('../.github/scripts/release-editorial.cjs');
+  const fixture = repository(t);
+  const old = fixture.commit('feat: Add an overview\n\nSee the next session.\n\nFixes #10');
+  const direct = fixture.commit('fix: Keep standings current\n\nFixes #11. Fixes #12.');
+  const feature = fixture.commit('feat: Show the next race');
+  fixture.commit('fix: Improve the overview\n\nRefs #99');
+  fixture.commit('chore: Update tooling\n\nFixes #88');
+  const reverted = fixture.commit('fix: Temporary improvement\n\nFixes #77');
+  fixture.commit('Revert "fix: Temporary improvement"\n\nThis reverts commit ' + reverted + '.');
+  const options = {...configuredNotes, compactSince: old, locales: {}, request: endpoint => {
+    const hash = endpoint.split('/')[4];
+    if (hash === direct) return {sha: direct, author: {login: 'Nicxe'}};
+    if (hash !== feature) throw new Error('No metadata');
+    if (!endpoint.endsWith('/pulls')) return {sha: feature, author: {login: 'Nicxe'}};
+    return [{number: 1160, merged_at: '2026-12-30', user: {login: 'Nicxe'},
+      base: {ref: 'dev', repo: {full_name: configuredNotes.repo}}, head: {ref: 'feature'}}];
+  }};
+  const context = fixture.context('1.1.0-beta.1', 'v1.0.0');
+  const beta = await generateNotes(options, context);
+  assert.match(beta, /\*\*Add an overview\*\*\n  See the next session\. Fixes #10/);
+  assert.match(beta, /Show the next race .*@Nicxe.*\/pull\/1160/);
+  assert.match(beta, /Keep standings current .*@Nicxe.*\/issues\/11.*\/issues\/12/);
+  const published = replaceEditorial(beta, 'See #42 and Refs #43.').notes;
+  assert.deepEqual(releaseIssues(published, options.repo), [10, 11, 12]);
+  const recovered = await generateNotes(options, {
+    ...context, lastRelease: {gitTag:'v1.0.0', version:'1.0.0'}
+  });
+  assert.equal(recovered, beta);
+  fixture.git(['tag', 'v1.1.0-beta.1']);
+  const rc = await generateNotes(options, fixture.context('1.1.0-rc.1', 'v1.1.0-beta.1'));
+  assert.deepEqual(releaseIssues(rc, options.repo), [10, 11, 12]);
+  assert.match(rc, /release candidate/);
+  assert.doesNotMatch(rc, /Temporary improvement|Update tooling/);
 });

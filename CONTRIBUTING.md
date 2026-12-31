@@ -29,10 +29,18 @@ implementation details. Use `feat:` for a new user-facing capability and
 example `feat(card): Add selectable timing fields` or
 `fix(integration): Restore delayed race timing`.
 
-Commit bodies are included in release notes. Omit the body when the summary is
-self-explanatory; otherwise keep it to one or two user-facing sentences. When
-a commit fully resolves an issue, end its body with `Fixes #123`. This preserves
-issue closure and release notifications while letting users open the context.
+Write a single sentence that stands on its own in the release notes. Explain
+what users can do or what works better. The generator adds verified author and
+pull request links. Keep a short body for essential context or user action.
+When a commit fully resolves an issue, end its body with `Fixes #123` before any
+breaking-change footer. Repeat the keyword for each resolved issue. Put partial
+references in the PR description. Publication notifications use the generated
+list of resolved issues. Preserve that list when editing a release draft.
+
+The exclusive `compactSince` boundary in `release.config.cjs` stays fixed
+across beta, release candidate and stable releases. Older entries retain their
+descriptions. Under **Translations**, new languages appear by component and
+routine updates are expandable.
 
 Use `chore(translations):`, `chore(i18n):`, `chore(accessibility):`,
 `chore(a11y):`, or `chore(compatibility):` for user-visible improvements that

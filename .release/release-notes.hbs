@@ -25,17 +25,39 @@ Thanks to {{contributorsText}} for contributing to this release.
 {{/if}}
 
 {{#each commitGroups}}
-### {{title}}
+### {{#if icon}}{{icon}} {{/if}}{{title}}
 
 {{#each commits}}
-- **{{subject}}**
+{{#if compactLine}}
+- {{compactLine}}
+{{else}}
+- **{{subject}}**{{credit}}
 {{#if bodyIndented}}
 {{bodyIndented}}
 {{/if}}
+{{/if}}
 {{/each}}
 
+{{#if newLanguages}}
+**New languages**
+
+{{#each newLanguages}}
+- {{this}}
 {{/each}}
 
+{{/if}}
+{{#if updatedLanguages}}
+<details>
+<summary>Updated languages · {{updatedLanguages.length}}</summary>
+
+{{#each updatedLanguages}}
+- {{this}}
+{{/each}}
+
+</details>
+
+{{/if}}
+{{/each}}
 [![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-30363d?style=for-the-badge&logo=github&logoColor=white)](https://github.com/sponsors/Nicxe) [![Buy Me A Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-fdd734?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/NiklasV)
 
 {{#if repoSlug}}

@@ -9,10 +9,13 @@ Target standalone documentation or blueprint work to `content`; target code to
 
 ## Release editorial (promotion PRs only)
 
-<!-- Use only for `dev` → `beta` and `beta` → `main`. Leave it blank for a routine release. -->
-<!-- Write the short user-facing introduction for the whole release here. Do not list individual fixes or features; those come from the preserved Conventional Commits. This text is inserted into the release draft after merge. -->
+<!-- Use only for `dev` → `beta` and `beta` → `main`. Leave blank if the generated changes are enough. -->
+<!-- Write in English for F1 Sensor users. This text goes into the release draft after merge, above the generated change list. -->
 <!-- release-editorial:start -->
-<!-- Write one to three user-facing sentences here. You can include a beta-testing focus or thank contributors. -->
+<!-- If users need to act, start with "### Before you update" and explain who needs to do what. -->
+<!-- In short paragraphs, name the new feature or improvement and show why it matters on a race weekend. Explain how to try it. -->
+<!-- For beta, give testers a specific check and say what to report. For main, cover the highlights since the last stable release. -->
+<!-- Speak directly to readers. Thank contributors or supporters when you have something specific to share. -->
 <!-- release-editorial:end -->
 
 ## Testing

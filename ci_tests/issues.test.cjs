@@ -202,3 +202,50 @@ test('published release candidates identify the final testing stage and retain H
 test('foreign Markdown link labels cannot become local issue references',()=>{
   assert.deepEqual(releaseIssues('[#42](https://github.com/another/project/issues/42) and [#43](https://github.com/Nicxe/f1_sensor/pull/43) and [#44](https://github.com/Nicxe/f1_sensor/issues/44)', 'Nicxe/f1_sensor'), [44]);
 });
+
+test('generated issue metadata overrides incidental references, including an empty list', () => {
+  const repo = 'Nicxe/f1_sensor';
+  const notes = 'See #42 and Refs #12. [#31](https://github.com/Nicxe/f1_sensor/pull/31)\n' +
+    'Fixes [#1159](https://github.com/Nicxe/f1_sensor/issues/1159)\n';
+  assert.deepEqual(releaseIssues(notes + '<!-- f1-resolved-issues:v1:1159,1159 -->', repo), [1159]);
+  assert.deepEqual(releaseIssues(notes + '<!-- f1-resolved-issues:v1: -->', repo), []);
+  assert.deepEqual(releaseIssues('Fixes #1159', repo), [1159]);
+  for (const invalid of ['v1:0', 'v1:123,', 'v1:abc', 'v2:123', 'v1:9007199254740992']) {
+    assert.throws(() => releaseIssues(notes + '<!-- f1-resolved-issues:' + invalid + ' -->', repo));
+  }
+  assert.throws(() => releaseIssues(notes + '<!-- f1-resolved-issues:v1:1 -->\n' +
+    '<!-- f1-resolved-issues:v1:2 -->', repo));
+});
+
+test('compact notes notify only the resolved issue, once per publication', async () => {
+  const comments = [];
+  const labels = new Set();
+  const context = {repo: {owner: 'Nicxe', repo: 'f1_sensor'}};
+  const body = 'See #42 and Refs #12.\n- Correct points progression [**@Nicxe**](https://github.com/Nicxe) ' +
+    '([#1160](https://github.com/Nicxe/f1_sensor/pull/1160)) · Fixes [#1159](https://github.com/Nicxe/f1_sensor/issues/1159)\n<!-- f1-resolved-issues:v1:1159 -->';
+  const github = {
+    paginate: async () => comments,
+    rest: {issues: {
+      get: async ({issue_number}) => {
+        assert.equal(issue_number, 1159);
+        return {data: {title: 'Points', body: '### Component\n\nIntegration', state: 'open',
+          labels: [...labels].map(name => ({name}))}};
+      },
+      getLabel: async () => ({data: {}}),
+      addLabels: async ({labels: names}) => names.forEach(name => labels.add(name)),
+      removeLabel: async ({name}) => labels.delete(name),
+      listComments() {},
+      createComment: async ({body}) => comments.push({body, user: {login: 'github-actions[bot]'}}),
+      updateComment: async () => assert.fail('Unexpected update')
+    }}
+  };
+  for (const prerelease of [true, false]) {
+    const tag_name = prerelease ? 'v7.0.0-beta.4' : 'v7.0.0';
+    const release = {id: prerelease ? 1 : 2, prerelease, tag_name, body,
+      html_url: 'https://github.com/Nicxe/f1_sensor/releases/tag/' + tag_name};
+    await releasedIssues({github, context}, {release});
+    await releasedIssues({github, context}, {release});
+    assert.equal(labels.has('In BETA-testing'), prerelease);
+    assert.equal(comments.length, prerelease ? 1 : 2);
+  }
+});

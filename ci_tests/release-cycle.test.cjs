@@ -27,6 +27,9 @@ async function dryRunInChild({root, checkout, remote, branch, createRc}) {
   const notes = config.plugins.find(plugin => plugin[0] === './.github/scripts/release-notes.cjs');
   assert.ok(analyzer);
   assert.ok(notes);
+  notes[1].compactSince = require('node:child_process').execFileSync(
+    'git', ['rev-parse', 'v6.0.0'], {cwd: checkout, encoding: 'utf8'}).trim();
+  notes[1].locales = {};
   const plugins = [
     [require.resolve(analyzer[0], {paths: [root]}), analyzer[1]],
     [path.join(root, notes[0]), notes[1]]
