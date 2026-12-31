@@ -202,3 +202,17 @@ test('published release candidates identify the final testing stage and retain H
 test('foreign Markdown link labels cannot become local issue references',()=>{
   assert.deepEqual(releaseIssues('[#42](https://github.com/another/project/issues/42) and [#43](https://github.com/Nicxe/f1_sensor/pull/43) and [#44](https://github.com/Nicxe/f1_sensor/issues/44)', 'Nicxe/f1_sensor'), [44]);
 });
+
+test('generated issue metadata overrides incidental references, including an empty list', () => {
+  const repo = 'Nicxe/f1_sensor';
+  const notes = 'See #42 and Refs #12. [#31](https://github.com/Nicxe/f1_sensor/pull/31)\n' +
+    'Fixes [#1159](https://github.com/Nicxe/f1_sensor/issues/1159)\n';
+  assert.deepEqual(releaseIssues(notes + '<!-- f1-resolved-issues:v1:1159,1159 -->', repo), [1159]);
+  assert.deepEqual(releaseIssues(notes + '<!-- f1-resolved-issues:v1: -->', repo), []);
+  assert.deepEqual(releaseIssues('Fixes #1159', repo), [1159]);
+  for (const invalid of ['v1:0', 'v1:123,', 'v1:abc', 'v2:123', 'v1:9007199254740992']) {
+    assert.throws(() => releaseIssues(notes + '<!-- f1-resolved-issues:' + invalid + ' -->', repo));
+  }
+  assert.throws(() => releaseIssues(notes + '<!-- f1-resolved-issues:v1:1 -->\n' +
+    '<!-- f1-resolved-issues:v1:2 -->', repo));
+});
