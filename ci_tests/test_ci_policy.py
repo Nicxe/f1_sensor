@@ -597,6 +597,47 @@ class PolicyTests(unittest.TestCase):
                     verification_only=verification_only,
                 )
 
+    def test_development_dispatch_accepts_null_or_absent_inputs(self):
+        for payload in ({"inputs": None}, {}, {"inputs": {}}):
+            with (
+                self.subTest(payload=payload),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                event = Path(directory) / "event.json"
+                output = Path(directory) / "output.txt"
+                event.write_text(json.dumps(payload))
+                with (
+                    patch.dict(
+                        os.environ,
+                        {
+                            "GITHUB_EVENT_PATH": str(event),
+                            "GITHUB_OUTPUT": str(output),
+                            "GITHUB_EVENT_NAME": "workflow_dispatch",
+                            "GITHUB_REF_NAME": "dev",
+                            "CI_SEPARATE_DELIVERY": "false",
+                        },
+                    ),
+                    patch.object(sys, "argv", ["ci_policy.py", "plan"]),
+                    patch("scripts.ci_policy.changed_files", return_value=None),
+                    patch(
+                        "scripts.ci_policy.subprocess.check_output",
+                        side_effect=["a" * 40, "b" * 40],
+                    ),
+                ):
+                    self.assertEqual(main(), 0)
+                values = dict(
+                    line.split("=", 1) for line in output.read_text().splitlines()
+                )
+                self.assertEqual(values["tested_sha"], "a" * 40)
+                self.assertEqual(values["tested_tree"], "b" * 40)
+                self.assertEqual(values["audit_mode"], "gate")
+                self.assertEqual(values["deploy"], "false")
+                selected = json.loads(values["selected"])
+                self.assertTrue(
+                    all(selected[name] for name in JOBS if name != "blueprints")
+                )
+                self.assertFalse(selected["blueprints"])
+
     def test_plan_accepts_explicit_false_and_keeps_immutable_delivery_inputs(self):
         for release in (False, "false"):
             with (
