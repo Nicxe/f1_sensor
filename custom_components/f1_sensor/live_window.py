@@ -1913,8 +1913,8 @@ class LiveSessionSupervisor:
                 if successor is not None:
                     if confirmed_owner:
                         self._terminal_sessions.add(_window_identity(window))
-                    for field in SessionWindow.__dataclass_fields__:
-                        setattr(window, field, getattr(successor, field))
+                    for field_name in SessionWindow.__dataclass_fields__:
+                        setattr(window, field_name, getattr(successor, field_name))
                     label = window.label
                     terminal_seen_at = None
                     confirmed_owner = True
