@@ -34,7 +34,10 @@ class ExtractorTests(unittest.TestCase):
                 encoding="utf-8",
             )
             units = extract_markdown(path, "docs/page.md")
-        self.assertEqual([item["kind"] for item in units], ["frontmatter.title", "heading.1", "paragraph"])
+        self.assertEqual(
+            [item["kind"] for item in units],
+            ["frontmatter.title", "heading.1", "paragraph"],
+        )
         self.assertIn("⟦P0⟧", units[-1]["source"])
         self.assertNotIn("never translate", " ".join(item["source"] for item in units))
         self.assertEqual(units[1]["heading_anchor"], "match-your-tv")
@@ -69,7 +72,9 @@ class ExtractorTests(unittest.TestCase):
     def test_mdx_comments_and_component_lines_are_not_translation_units(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "page.mdx"
-            path.write_text("{/* truncate */}\n<Home />\n<EntityMeta id=\"x\" />\n", encoding="utf-8")
+            path.write_text(
+                '{/* truncate */}\n<Home />\n<EntityMeta id="x" />\n', encoding="utf-8"
+            )
             units = extract_markdown(path, "docs/page.mdx")
         self.assertEqual(units, [])
 

@@ -125,7 +125,7 @@ def extract_markdown(path: Path, relative: str) -> list[dict]:
                         source_path=relative,
                         line=number,
                         kind=f"frontmatter.{match.group(1)}",
-                        source=match.group(2).strip('"\''),
+                        source=match.group(2).strip("\"'"),
                         context=f"{relative} frontmatter",
                     )
                 )
@@ -230,7 +230,7 @@ def _literal_string(value: str, quote: str) -> str:
     try:
         return ast.literal_eval(quote + value + quote)
     except (SyntaxError, ValueError):
-        return value.replace("\\\"", '"').replace("\\'", "'")
+        return value.replace('\\"', '"').replace("\\'", "'")
 
 
 def extract_code(path: Path, relative: str) -> list[dict]:
@@ -292,7 +292,9 @@ def extract(root: Path, requested: list[str] | None = None) -> list[dict]:
 
 def report(units: list[dict], files: list[Path], root: Path, locale: str) -> dict:
     source_chars = sum(len(item["source"]) for item in units)
-    protected_chars = sum(sum(len(value) for value in item["protected"]) for item in units)
+    protected_chars = sum(
+        sum(len(value) for value in item["protected"]) for item in units
+    )
     translatable_chars = max(0, source_chars - protected_chars)
     by_kind: dict[str, int] = {}
     for item in units:
@@ -330,7 +332,11 @@ def main() -> int:
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(encoded, encoding="utf-8")
-    print(json.dumps({"network_calls": 0, **result["summary"]}, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {"network_calls": 0, **result["summary"]}, ensure_ascii=False, indent=2
+        )
+    )
     return 0
 
 

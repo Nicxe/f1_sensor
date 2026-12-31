@@ -44,10 +44,19 @@ def write_code_catalog(root: Path, locale: str, units: list[dict]) -> dict:
         message_id = item.get("message_id")
         if not message_id or message_id == "unknown":
             raise ValueError(f"ui message {item['id']} has no stable message id")
-        catalog.setdefault(message_id, {})["message"] = restore(item["target"], item.get("protected", []))
+        catalog.setdefault(message_id, {})["message"] = restore(
+            item["target"], item.get("protected", [])
+        )
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return {"source": "website UI messages", "target": output.relative_to(root).as_posix(), "status": "written", "units": len(units)}
+    output.write_text(
+        json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return {
+        "source": "website UI messages",
+        "target": output.relative_to(root).as_posix(),
+        "status": "written",
+        "units": len(units),
+    }
 
 
 def _replacement_span(text: str, start: int, source: str) -> tuple[int, int] | None:
@@ -68,7 +77,11 @@ def _replacement_span(text: str, start: int, source: str) -> tuple[int, int] | N
 
 def write_file(root: Path, locale: str, source_path: str, units: list[dict]) -> dict:
     if not (source_path.startswith("docs/") or source_path.startswith("blog/")):
-        return {"source": source_path, "status": "skipped", "reason": "not a Markdown/MDX target"}
+        return {
+            "source": source_path,
+            "status": "skipped",
+            "reason": "not a Markdown/MDX target",
+        }
     source_file = root / source_path
     text = source_file.read_text(encoding="utf-8")
     replacements: list[tuple[int, int, str]] = []
@@ -87,12 +100,21 @@ def write_file(root: Path, locale: str, source_path: str, units: list[dict]) -> 
     output = target_path(root, source_path, locale)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(rendered, encoding="utf-8")
-    return {"source": source_path, "target": output.relative_to(root).as_posix(), "status": "written", "units": len(units)}
+    return {
+        "source": source_path,
+        "target": output.relative_to(root).as_posix(),
+        "status": "written",
+        "units": len(units),
+    }
 
 
-def write_result(root: Path, locale: str, result: dict, allow_unsupported: bool = False) -> dict:
+def write_result(
+    root: Path, locale: str, result: dict, allow_unsupported: bool = False
+) -> dict:
     groups: dict[str, list[dict]] = {}
-    for item, translation in zip(result.get("units", []), result.get("translations", []), strict=True):
+    for item, translation in zip(
+        result.get("units", []), result.get("translations", []), strict=True
+    ):
         merged = dict(item)
         merged["target"] = translation["target"]
         groups.setdefault(item["source_path"], []).append(merged)
@@ -103,8 +125,14 @@ def write_result(root: Path, locale: str, result: dict, allow_unsupported: bool 
         elif all(item["kind"] == "ui_message" for item in units):
             outputs.append(write_code_catalog(root, locale, units))
         elif not allow_unsupported:
-            raise ValueError(f"result contains unsupported non-document units: {source_path}")
-    return {"locale": locale, "files": outputs, "written": sum(item["status"] == "written" for item in outputs)}
+            raise ValueError(
+                f"result contains unsupported non-document units: {source_path}"
+            )
+    return {
+        "locale": locale,
+        "files": outputs,
+        "written": sum(item["status"] == "written" for item in outputs),
+    }
 
 
 def main() -> int:
