@@ -1,0 +1,23 @@
+diff --git a/node_modules/html-webpack-plugin/index.js b/node_modules/html-webpack-plugin/index.js
+--- a/node_modules/html-webpack-plugin/index.js
++++ b/node_modules/html-webpack-plugin/index.js
+@@ -923,2 +923 @@
+-            removeScriptTypeAttributes: true,
+-            removeStyleLinkTypeAttributes: true,
++            removeDefaultTypeAttributes: true,
+@@ -928,4 +927,4 @@
+-    try {
+-      html = require("html-minifier-terser").minify(html, minifyOptions);
+-    } catch (e) {
+-      const isParseError = String(e.message).indexOf("Parse Error") === 0;
++    return import("html-minifier-terser").then(({ minify }) =>
++      minify(html, minifyOptions),
++    ).catch((e) => {
++      const isParseError = /^Parse error/i.test(String(e.message));
+@@ -947,4 +946,2 @@
+-      return Promise.reject(e);
+-    }
+-
+-    return Promise.resolve(html);
++      throw e;
++    });
