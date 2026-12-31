@@ -2,6 +2,23 @@
 
 Use this guide when changing the Docusaurus site, examples, or reference pages. Write public documentation in English and organize it around what the reader wants to do.
 
+## Where a task belongs
+
+The home page explains the product. The documentation start page gives people a direct way to act. Keep the three setup links in order, then group common tasks by what the reader wants to accomplish. When adding a task to `src/components/TaskIndex`, check whether it can replace an older link. The sidebar carries the complete navigation.
+
+| Sidebar group | What belongs here |
+| --- | --- |
+| Get started | Install, configure, check a first dashboard, update or choose a channel |
+| Live and replay | Watch now or later, check account access, listen to radio or analyze a session |
+| Dashboards | Choose a preset or module, change layout or style, migrate a card |
+| Automations | Choose a blueprint or build an automation with a device trigger or event |
+| Reference | Look up an ID, attribute, value, control, event, trigger or action |
+| Help and troubleshooting | Diagnose a symptom, collect logs safely or get support |
+| Community | Contributor examples, translations and sponsorship |
+| Advanced and sources | Protocols, test observations, development and source policies |
+
+Give each workflow one home. A module such as Team Radio can appear in the module finder while its guide lives in Live and replay. Link to the exact section of that guide. Keep account comparisons on the F1TV access page, measured coverage on the dated evidence page and pairing recovery in the pairing and renewal guide. A user should be able to finish the normal workflow without visiting the evidence page.
+
 ## Frontmatter
 
 Every documentation page needs a stable `id`, a descriptive `title`, and a short `description`:
@@ -35,13 +52,17 @@ Put complete entity schemas in the reference area. A guide can summarize the con
 
 ### Card pages
 
-Start with the card’s purpose and an accurate screenshot with a caption. Explain session, entity, and optional authentication requirements. Show the visual editor workflow first, then a minimal YAML example, card-specific options, empty or waiting states, and related references.
+Name the module as it appears in the editor. Show an authentic image with a caption when available. If a capture is missing, record the gap in the review and explain the expected result in words. Explain session, entity, and optional authentication requirements. Show the visual editor workflow first, then a minimal YAML example, card-specific options, empty or waiting states, and related references.
 
-Shared options belong in the shared settings page. Do not copy the entire common table onto every card page. Link each card from the catalog and sidebar.
+Shared options belong in the shared settings page. Do not copy the entire common table onto every card page. Maintain module labels, sources and direct destinations in `src/data/cardsCatalog.js`. Group small related modules on one page and link to stable headings. Give complex workflows a dedicated guide.
 
 ### Blueprint pages
 
 Explain the result, provide the import link, list requirements, and show the smallest working configuration. Put optional filters, presence/media conditions, WLED controls, and advanced notification templates afterwards. Keep actual defaults and guards consistent with the blueprint source.
+
+### Troubleshooting
+
+Start with the symptom the user can see. Explain what is normal between sessions. Give the shortest safe diagnostic sequence, the expected result and the next action if it fails. Distinguish a missing entity, an unselected module source, unavailable account access and a quiet feed. Include redaction instructions before asking for logs.
 
 ## Entity Documentation
 
@@ -169,12 +190,23 @@ Describe the specific condition and its effect: “Live Track Map requires usabl
 | Troubleshooting and help | `docs/help/` |
 | Maintainer policies | `docs/maintainers/` |
 
-## Sidebar
+## Navigation and compatibility
 
-Add every new canonical page to `sidebars.js` and to the relevant overview. Group references by user task; avoid a single unstructured list of dozens of entities. Compatibility bridges may remain accessible through their old URLs without competing with canonical pages in the main navigation.
+Register each canonical guide once in `sidebars.js`. Prefer short `sidebar_label` values and descriptive page titles. Use at most a topic group and one subgroup above the page. Only the three setup pages have sequential navigation, controlled by `src/theme/DocItem/Paginator`. Add a direct link to the next useful action elsewhere.
+
+Preserve public paths, including their spelling and case. Retain the former heading ID when a title changes. A move needs a static destination on GitHub Pages and a usable link without scripting. For a module moved out of the old overview, check `ModuleBookmarks`, the catalog, query parameters, browser history and both channel base paths. Extend the route fixtures in `docs-tests/fixtures` without removing previous coverage. Keep the old URL and its destination in the migration record.
+
+## Reading layout
+
+- Use local Source Sans 3 for reading and Barlow Condensed for headings. Keep paragraphs within 70ch and use the shared heading scale. Reserve large display type for the home page.
+- Use the light and dark tokens in `src/css/custom.css` for text, panels, borders and focus. Use red for links, position and emphasis. Give status colors text labels or symbols.
+- Prefer lists for choices and tables for comparisons. Include units and column labels. Long IDs can wrap. Keep wide tables and copyable code independently scrollable.
+- Use `Figure` for zoomable images and `EntityMeta` and `RelatedReferences` for entity pages. Store standard IDs and filter terms in `src/data/docsCatalog.js`. Compare them with the integration and its English labels. A template can pass against a stale example, so compare representative JSON with model output too.
+- Preserve logical heading order, visible focus, meaningful link text and keyboard operation. Test touch targets at 320 and 390 CSS pixels. Respect reduced motion. Keep step numbers decorative when an ordered list already supplies the sequence.
+- Check card registration, live enablement, account permissions and archive coverage separately. Always distinguish automatic module data from entities that a template, automation or standard card must be able to read.
 
 ## Verification
 
-Run `npm run test:docs` to build and check documentation routes, links, and browser behavior. Review important pages on mobile and desktop, in light and dark mode, with keyboard navigation. Check search results, screenshots, tables, copyable examples, old fragments, and the Token Helper pairing route.
+Follow [documentation verification](docs-tests/README.md) for the setup, change checks and both base paths. Run `npm run test:docs` for focused site verification. Review important pages on mobile and desktop, in light and dark mode, with keyboard navigation. Check search results, screenshots, tables, copyable examples, old fragments, and the Token Helper pairing route.
 
 For changes that also touch integration or card behavior, run the required integration and frontend checks described in the repository instructions. A documentation preview is not evidence of real Home Assistant runtime behavior.

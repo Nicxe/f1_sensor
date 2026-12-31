@@ -1,18 +1,19 @@
 ---
 id: track-limits
 title: "Track Limits"
-description: "Track limits violations per driver (deletions, warnings, penalties) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Check lap deletions, warnings and penalties for each driver."
+keywords: ["sensor.f1_track_limits"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Track limits violations per driver (deletions, warnings, penalties).
+Check lap deletions, warnings and penalties for each driver.
 
 <EntityMeta id="track-limits" />
 
 <span id="state-and-attributes"></span>
 
-`sensor.f1_track_limits` - Aggregated track limits violations per driver, including deleted lap times, black and white flag warnings, and penalties.
+Aggregated track limits violations per driver, including deleted lap times, black and white flag warnings, and penalties.
 
 ## State
 
@@ -31,32 +32,32 @@ Race Control can report two violations on the same lap, for example at a corner 
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| by_driver | object | Map of driver TLAs to their violation data |
-| total_deletions | number | Violations that caused a lap time deletion across all drivers |
-| total_warnings | number | Drivers shown a BLACK AND WHITE flag for track limits |
-| total_penalties | number | Drivers given a track limits penalty |
-| last_update | string | ISO-8601 timestamp of last update |
-| session_key | string | Race Control session identifier used to restore the current session after a restart, or `null` before it is known |
+| `by_driver` | object | Map of driver TLAs to their violation data |
+| `total_deletions` | number | Violations that caused a lap time deletion across all drivers |
+| `total_warnings` | number | Drivers shown a BLACK AND WHITE flag for track limits |
+| `total_penalties` | number | Drivers given a track limits penalty |
+| `last_update` | string | ISO-8601 timestamp of last update |
+| `session_key` | string | Race Control session identifier used to restore the current session after a restart, or `null` before it is known |
 
 ### `by_driver` entries (keyed by driver TLA)
 
 | Field | Type | Description |
 | --- | --- | --- |
-| racing_number | string | Car number |
-| deletions | number | Violations that caused a lap time deletion for this driver |
-| warning | boolean | Whether a BLACK AND WHITE flag has been shown |
-| penalty | string | Penalty text if issued (e.g., "5 SECOND TIME PENALTY"), or null |
-| violations | list | Detailed list of all violations |
+| `racing_number` | string | Car number |
+| `deletions` | number | Violations that caused a lap time deletion for this driver |
+| `warning` | boolean | Whether a BLACK AND WHITE flag has been shown |
+| `penalty` | string | Penalty text if issued (e.g., "5 SECOND TIME PENALTY"), or null |
+| `violations` | list | Detailed list of all violations |
 
 ### `violations` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| utc | string | ISO-8601 timestamp of the violation |
-| lap | number | Lap number when violation occurred |
-| turn | number | Turn number for a deletion, or `null` at pit entry and for warnings or penalties |
-| type | string | Violation type: `time_deleted`, `warning`, or `penalty` |
-| penalty | string | Penalty text (only present when type is `penalty`) |
+| `utc` | string | ISO-8601 timestamp of the violation |
+| `lap` | number | Lap number when violation occurred |
+| `turn` | number | Turn number for a deletion, or `null` at pit entry and for warnings or penalties |
+| `type` | string | Violation type: `time_deleted`, `warning`, or `penalty` |
+| `penalty` | string | Penalty text (only present when type is `penalty`) |
 
 ## Examples
 

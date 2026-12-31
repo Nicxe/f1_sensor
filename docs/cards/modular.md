@@ -1,6 +1,7 @@
 ---
 id: modular
 title: Build your F1 Sensor card
+sidebar_label: Presets and editor
 description: Build one Formula 1 view from presets, configurable modules and accessible visual styles.
 toc_max_heading_level: 2
 ---
@@ -49,14 +50,7 @@ Assistant's preview toggle to show the same preview.
 
 Use **Add module** to add content, then select the module to edit it. Select fields or columns, reorder them with the move buttons, and open **Module options** for relevant filters and presentation choices. Modules can be moved, duplicated, disabled or removed.
 
-| Content | Available modules |
-| --- | --- |
-| Planning | Overview, Schedule and Weather. |
-| Session | [Timing](/cards/timing), [Minisectors](/cards/minisectors), Race Control, [Team Radio (experimental)](/cards/team-radio), Tyres, [Pit stops](/cards/pit-stops) and Incidents. |
-| Results | Results, [Teammate duels](/cards/cards-overview#teammate-duels-module), [Team statistics](/cards/cards-overview#team-statistics-module), Championship, Season progression and Historical archive. |
-| Analysis | Lap history chart, Session timeline, Strategy analysis, Battles and position changes, and Track map. |
-| Watching later | Replay and Replay telemetry. |
-| Officials | FIA documents. |
+[Find a module by name or topic](/cards/cards-overview#find-a-module) for its settings and examples. For a first layout, combine [Schedule and Weather](/cards/weekend) or pair [Timing](/cards/timing) with [Race Control](/cards/session#race-control-module).
 
 Data availability depends on the source and session. Adding a module does not create missing observations, enable integration features or guarantee access to every live stream. See [F1TV access and data coverage](/features/f1tv-auth), [historical results](/features/historical-results) and [weekend analysis](/features/weekend-analysis).
 

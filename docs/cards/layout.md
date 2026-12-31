@@ -1,6 +1,7 @@
 ---
 id: layout
 title: Arrange modules and card width
+sidebar_label: Layout and width
 description: Move and resize modules, use columns and give the F1 Sensor card enough space in Home Assistant.
 toc_max_heading_level: 3
 ---

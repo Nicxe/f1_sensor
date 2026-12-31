@@ -1,12 +1,13 @@
 ---
 id: session-rain-risk
 title: "Session Rain Risk"
-description: "The rain-risk percentage published by Race Control for the current Formula 1 session."
+description: "Check the rain risk that Race Control published for the current session."
+keywords: ["sensor.f1_session_rain_risk"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Show the rain-risk percentage published by Race Control for a specific session, such as Practice 3 or the race.
+Check the rain risk that Race Control published for the current session.
 
 <EntityMeta id="session-rain-risk" />
 
@@ -34,13 +35,13 @@ For example, `RISK OF RAIN FOR F1 FREE PRACTICE 3 IS 30%` provides a value of `3
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| percentage | number | Published rain risk, matching the sensor state |
-| session_key | string | F1 session key identifying the assessment's session |
-| meeting_key | string | F1 meeting key identifying the event |
-| session_name | string | Session name from the source, such as `Practice 3` |
-| utc | string | ISO-8601 timestamp of the Race Control message |
-| message | string | Original Race Control message |
-| source | string | `race_control` |
+| `percentage` | number | Published rain risk, matching the sensor state |
+| `session_key` | string | F1 session key identifying the assessment's session |
+| `meeting_key` | string | F1 meeting key identifying the event |
+| `session_name` | string | Session name from the source, such as `Practice 3` |
+| `utc` | string | ISO-8601 timestamp of the Race Control message |
+| `message` | string | Original Race Control message |
+| `source` | string | `race_control` |
 
 Unknown attribute values use `null`. Known session metadata can remain present while no percentage is available.
 
@@ -54,7 +55,7 @@ After a restart, the integration can restore a saved assessment only for the sam
 
 ## Show it on a dashboard
 
-The F1 Sensor card offers **Session rain risk** in its [Overview and Weather modules](/cards/cards-overview#overview-module). The field is hidden while no valid percentage is available. It does not require a separate Race Control module or an enabled sensor entity.
+The F1 Sensor card offers **Session rain risk** in its [Overview and Weather modules](/cards/weekend#overview-module). The field is hidden while no valid percentage is available. It does not require a separate Race Control module or an enabled sensor entity.
 
 Select **Session rain risk** under **Configure → Enabled sensors** when you want to use the percentage in standard Home Assistant cards, templates or automations. See [card data and sensor selection](/features/card-data-and-sensors).
 

@@ -1,134 +1,175 @@
 ---
 id: constructor-points-progression
 title: "Constructor Points Progression"
-description: "Constructors Point Progression \u2014 state, attributes, and examples for F1 Sensor."
+description: "Chart each constructor’s points and wins across rounds, including sprint points."
+keywords: ["sensor.f1_constructor_points_progression"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Follow constructor championship points across race rounds.
+Chart each constructor’s points and wins across rounds, including sprint points.
 
 <EntityMeta id="constructor-points-progression" />
 
 <span id="state-and-attributes"></span>
 
-`sensor.f1_constructor_points_progression` - Per‑round constructor points (including sprint) with cumulative series, suitable for charts.
-
 ## State
 
-  - Integer: number of rounds covered.
+The state is the number of rounds covered.
 
 **Example**
 ```text
-12
+3
 ```
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| season | string | Season year |
-| rounds | list | List of rounds with metadata |
-| constructors | object | Map of constructor IDs to their progression data |
-| series | object | Progression series data for charts |
+| `season` | string | Season year |
+| `rounds` | list | List of rounds with metadata |
+| `constructors` | object | Map of constructor IDs to their progression data |
+| `series` | object | Progression series data for charts |
 
 ### `rounds` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| round | string | Round number |
-| race_name | string | Grand Prix name |
-| date | string | Race date (YYYY-MM-DD) |
+| `round` | integer | Round number |
+| `race_name` | string or null | Grand Prix name when known |
+| `date` | string or null | Race date and time when published |
 
 ### `constructors` entries (keyed by constructor ID)
 
 | Field | Type | Description |
 | --- | --- | --- |
-| name | string | Team name |
-| constructorId | string | Constructor identifier |
-| points_by_round | list | Points scored in each round |
-| cumulative_points | list | Running total of points after each round |
-| wins_by_round | list | Wins per round |
-| totals | object | `{ points, wins }` - season totals |
+| `identity.name` | string | Team name |
+| `identity.constructorId` | string | Constructor identifier |
+| `points_per_round` | list | Points scored in each round |
+| `cumulative_points` | list | Running total of points after each round |
+| `wins_per_round` | list | Grand Prix wins by round (1 or 0). A round without race data can have a null entry. |
+| `totals` | object | `{ points, wins }` - season totals |
 
 ### `series` object
 
 | Field | Type | Description |
 | --- | --- | --- |
-| labels | list | Round labels for chart X-axis (e.g., ["R1", "R2", ...]) |
-| series | list | Array of series objects for charting |
+| `labels` | list | Round labels for chart X-axis (e.g., ["R1", "R2", ...]) |
+| `series` | list | Array of series objects for charting |
 
 ### `series.series` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| key | string | Constructor ID |
-| name | string | Team name |
-| data | list | Points per round |
-| cumulative | list | Cumulative points per round |
+| `key` | string | Constructor ID |
+| `name` | string | Team name |
+| `data` | list | Cumulative points at each round label |
 
 ## Examples
 
+The sample uses three fictional rounds and two drivers to show the data structure. Sprint points can also contribute to a round. If published standings exceed the sum of available results, the extra points are added to the latest round. A standings-only round can lack a race name and date.
+
+Try the templates in **Developer tools → Template** with your own entity ID.
+
 <details>
-<summary>JSON Structure Example</summary>
+<summary>Example JSON</summary>
 
 ```json
 {
   "season": "2025",
   "rounds": [
-    { "round": "1", "race_name": "Bahrain Grand Prix", "date": "2025-03-02" },
-    { "round": "2", "race_name": "Saudi Arabian Grand Prix", "date": "2025-03-09" },
-    { "round": "3", "race_name": "Australian Grand Prix", "date": "2025-03-23" }
+    {
+      "round": 1,
+      "race_name": "Example GP 1",
+      "date": "2025-03-07T12:00:00+00:00"
+    },
+    {
+      "round": 2,
+      "race_name": "Example GP 2",
+      "date": "2025-03-14T12:00:00+00:00"
+    },
+    {
+      "round": 3,
+      "race_name": "Example GP 3",
+      "date": "2025-03-21T12:00:00+00:00"
+    }
   ],
   "constructors": {
     "red_bull": {
-      "name": "Red Bull Racing",
-      "constructorId": "red_bull",
-      "points_by_round": [44, 33, 40],
-      "cumulative_points": [44, 77, 117],
-      "wins_by_round": [1, 0, 1],
+      "identity": {
+        "constructorId": "red_bull",
+        "name": "Red Bull"
+      },
+      "points_per_round": [
+        25.0,
+        18.0,
+        25.0
+      ],
+      "cumulative_points": [
+        25.0,
+        43.0,
+        68.0
+      ],
+      "wins_per_round": [
+        1,
+        0,
+        1
+      ],
       "totals": {
-        "points": 117,
+        "points": 68.0,
         "wins": 2
       }
     },
     "ferrari": {
-      "name": "Ferrari",
-      "constructorId": "ferrari",
-      "points_by_round": [33, 44, 28],
-      "cumulative_points": [33, 77, 105],
-      "wins_by_round": [0, 1, 0],
+      "identity": {
+        "constructorId": "ferrari",
+        "name": "Ferrari"
+      },
+      "points_per_round": [
+        18.0,
+        25.0,
+        18.0
+      ],
+      "cumulative_points": [
+        18.0,
+        43.0,
+        61.0
+      ],
+      "wins_per_round": [
+        0,
+        1,
+        0
+      ],
       "totals": {
-        "points": 105,
+        "points": 61.0,
         "wins": 1
-      }
-    },
-    "mclaren": {
-      "name": "McLaren",
-      "constructorId": "mclaren",
-      "points_by_round": [28, 25, 33],
-      "cumulative_points": [28, 53, 86],
-      "wins_by_round": [0, 0, 0],
-      "totals": {
-        "points": 86,
-        "wins": 0
       }
     }
   },
   "series": {
-    "labels": ["R1", "R2", "R3"],
+    "labels": [
+      "R1",
+      "R2",
+      "R3"
+    ],
     "series": [
       {
         "key": "red_bull",
-        "name": "Red Bull Racing",
-        "data": [44, 33, 40],
-        "cumulative": [44, 77, 117]
+        "name": "Red Bull",
+        "data": [
+          25.0,
+          43.0,
+          68.0
+        ]
       },
       {
         "key": "ferrari",
         "name": "Ferrari",
-        "data": [33, 44, 28],
-        "cumulative": [33, 77, 105]
+        "data": [
+          18.0,
+          43.0,
+          61.0
+        ]
       }
     ]
   }
@@ -138,7 +179,7 @@ Follow constructor championship points across race rounds.
 </details>
 
 <details>
-<summary>Jinja2 Template Examples</summary>
+<summary>Templates for totals, rounds and wins</summary>
 
 **Get a team's total points:**
 ```jinja2
@@ -153,8 +194,8 @@ Follow constructor championship points across race rounds.
 {% set constructors = state_attr('sensor.f1_constructor_points_progression', 'constructors') or {} %}
 {% set ferrari = constructors.get('ferrari') %}
 {% if ferrari %}
-  {% set pts = ferrari.points_by_round %}
-  Ferrari last round: {{ pts[-1] if pts else 0 }} points
+  {% set pts = ferrari.points_per_round %}
+  Ferrari last round: {{ pts[-1] if pts else "unknown" }} points
 {% endif %}
 ```
 
@@ -163,7 +204,7 @@ Follow constructor championship points across race rounds.
 {% set c = state_attr('sensor.f1_constructor_points_progression', 'constructors') or {} %}
 {% if c.get('red_bull') and c.get('ferrari') %}
   {% set gap = c.red_bull.totals.points - c.ferrari.totals.points %}
-  Red Bull leads Ferrari by {{ gap }} points
+  Red Bull minus Ferrari: {{ gap }} points
 {% endif %}
 ```
 
@@ -172,7 +213,7 @@ Follow constructor championship points across race rounds.
 {% set constructors = state_attr('sensor.f1_constructor_points_progression', 'constructors') or {} %}
 {% set winner = constructors.values() | sort(attribute='totals.wins', reverse=true) | first | default(none) %}
 {% if winner %}
-  Most wins: {{ winner.name }} with {{ winner.totals.wins }}
+  Most wins: {{ winner.identity.name }} with {{ winner.totals.wins }}
 {% endif %}
 ```
 
@@ -180,7 +221,7 @@ Follow constructor championship points across race rounds.
 ```jinja2
 {% set constructors = state_attr('sensor.f1_constructor_points_progression', 'constructors') or {} %}
 {% for c in constructors.values() | sort(attribute='totals.points', reverse=true) %}
-  {{ c.name }}: {{ c.totals.points }} pts
+  {{ c.identity.name }}: {{ c.totals.points }} pts
 {% endfor %}
 ```
 

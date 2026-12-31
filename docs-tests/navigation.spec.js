@@ -2,9 +2,9 @@ const {test, expect} = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 
 const pages = [
-  '', 'getting-started/installation', 'cards/cards-overview',
+  '', 'documentation', 'getting-started/installation', 'cards/cards-overview',
   'cards/modular', 'cards/timing', 'reference/overview', 'entities/track-status',
-  'features/replay-mode', 'features/team-radio-transcription', 'help/overview',
+  'features/live-timing', 'features/live-delay', 'cards/weekend', 'features/replay-mode', 'features/team-radio-transcription', 'help/overview',
 ];
 
 async function fillSearch(page, query) {
@@ -81,7 +81,7 @@ for (const theme of ['light', 'dark']) {
       await page.goto(route);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await page.evaluate(() => document.fonts.ready);
-      const violations = (await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations;
+      const violations = (await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations;
       expect(violations.map(({id, nodes}) => ({id, elements: nodes.map(n => n.target)})), route).toEqual([]);
       if (route === '') {
         await expect(page.locator('main img[alt="Home Assistant"]:visible')).toHaveCount(1);
@@ -217,18 +217,23 @@ test('desktop navigation stays on one line without overlapping channel or search
   }
 });
 
-test('navigation changes context without losing the full reference', async ({page}) => {
+test('one sidebar follows the active topic across guides, modules and entities', async ({page}) => {
   await page.goto('getting-started/installation');
   const sidebar = page.locator('.theme-doc-sidebar-menu');
-  await expect(sidebar.locator('a[href$="/entities/pit-stops"]')).toHaveCount(0);
+  await expect(sidebar.locator('a[href$="/entities/pit-stops"]')).not.toBeVisible();
   await page.locator('.navbar').getByRole('link', {name: 'Reference', exact: true}).click();
   await expect(page.getByRole('heading', {level: 1, name: 'Entity and automation reference'})).toBeVisible();
   await expect(sidebar.getByText('Drivers and timing', {exact: true})).toBeVisible();
   await page.locator('.navbar').getByRole('link', {name: 'Dashboards', exact: true}).click();
   await sidebar.getByRole('button', {name: 'Modules', exact: true}).click();
   await expect(sidebar.locator('a[href$="/cards/timing"]')).toBeVisible();
-  await expect(sidebar.locator('a[href$="/entities/pit-stops"]')).toHaveCount(0);
-  await expect(sidebar.getByRole('link', {name: 'Browse all documentation', exact: true})).toBeVisible();
+  await expect(sidebar.locator('a[href$="/entities/pit-stops"]')).not.toBeVisible();
+  await expect(sidebar.getByRole('link', {name: 'Documentation', exact: true})).toBeVisible();
+  await expect(page.locator('.navbar__link--active')).toHaveCount(1);
+  await sidebar.getByRole('button', {name: 'Live and replay', exact: true}).click();
+  await sidebar.getByRole('link', {name: 'Live Timing', exact: true}).click();
+  await expect(page).toHaveURL(/features\/live-timing$/);
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveText('Live Timing');
 });
 
 test('the entity catalogue finds fields, filters topics, and recovers from no results', async ({page}) => {
@@ -241,12 +246,14 @@ test('the entity catalogue finds fields, filters topics, and recovers from no re
   await find.fill('yellow');
   await expect(catalogue.getByRole('link', {name: 'Track Status', exact: true})).toBeVisible();
   await catalogue.getByRole('button', {name: 'Clear filters'}).click();
+  await expect(find).toBeFocused();
   await catalogue.getByLabel('Topic', {exact: true}).selectOption('Schedule and weather');
   await expect(catalogue.getByRole('link', {name: 'Next Race', exact: true})).toBeVisible();
   await expect(catalogue.getByRole('link', {name: 'Pit Stops', exact: true})).toHaveCount(0);
   await find.fill('not-a-real-f1-field');
   await expect(catalogue.getByText(/No matching entities/)).toBeVisible();
   await catalogue.getByRole('button', {name: 'Clear filters'}).click();
+  await expect(find).toBeFocused();
   await expect(catalogue.getByRole('link', {name: 'Pit Stops', exact: true})).toBeVisible();
 });
 
@@ -265,13 +272,14 @@ test('the module finder filters, recovers, and opens its focused guide on mobile
   await find.fill('not-a-real-module');
   await expect(catalogue.getByText(/No matching modules/)).toBeVisible();
   await catalogue.getByRole('button', {name: 'Clear filters'}).click();
+  await expect(find).toBeFocused();
   await expect(catalogue.locator('article')).toHaveCount(initialCount);
   await find.fill('schedule');
   await catalogue.getByRole('link', {name: 'Schedule', exact: true}).click();
-  await expect(page.locator('#calendar-module')).toBeVisible();
+  await expect(page).toHaveURL(/cards\/weekend#calendar-module$/);
   await expect(page.locator('#calendar-module')).toBeInViewport();
-  await find.fill('');
-  const violations = (await new AxeBuilder({page}).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations;
+  await page.goto('cards/cards-overview');
+  const violations = (await new AxeBuilder({page}).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations;
   expect(violations.map(({id, nodes}) => ({id, elements: nodes.map(n => n.target)}))).toEqual([]);
   await page.setViewportSize({width: 390, height: 844});
   await find.fill('minisectors');
@@ -284,9 +292,11 @@ test('the module list and guide links work without JavaScript', async ({browser}
   const context = await browser.newContext({javaScriptEnabled: false, baseURL: test.info().project.use.baseURL});
   try {
     const page = await context.newPage();
-    await page.goto('cards/cards-overview');
+    await page.goto('cards/cards-overview#calendar-module');
+    await expect(page.locator('#calendar-module')).toBeVisible();
+    await expect(page.locator('#calendar-module')).toHaveAttribute('href', /weekend#calendar-module$/);
     const catalogue = page.getByRole('region', {name: 'Dashboard module catalogue'});
-    await catalogue.locator('summary').click();
+    await expect(catalogue.locator('article').first()).toBeVisible();
     for (const item of await catalogue.locator('article').all()) await expect(item).toBeVisible();
     await catalogue.getByRole('link', {name: 'Minisectors', exact: true}).click();
     await expect(page).toHaveURL(/\/cards\/minisectors/);
@@ -297,6 +307,9 @@ test('the module list and guide links work without JavaScript', async ({browser}
 });
 
 for (const [query, title, route] of [
+  ['pit_stop_time', /Pit Stops/i, /\/(entities|cards)\/pit-stops/],
+  ['live leaderboard', /Live Timing/i, /\/features\/live-timing/],
+  ['marshal flags', /Replay marshal flags/i, /\/(entities\/marshal-flags|features\/replay-mode)/],
   ['TV delay', /Live Delay/i, /\/features\/live-delay/],
   ['flag lights', /Track Status|light/i, /\/(blueprints\/track-status-light|features\/live-delay)/],
   ['no live data', /Find and fix|Frequently asked|Live data/i, /\/(help|entities)\//],
@@ -313,3 +326,66 @@ for (const [query, title, route] of [
     await expect(page).toHaveURL(route);
   });
 }
+
+const journeys = [
+  ['Install F1 Sensor', 'getting-started/installation'],
+  ['Build your first dashboard', 'getting-started/first-dashboard'],
+  ['Enable Live Timing', 'features/live-timing'],
+  ['Sync with your TV using Live Delay', 'features/live-delay'],
+  ['Turn on No Spoiler Mode', 'features/no-spoiler-mode'],
+  ['Load a session in Replay Mode', 'features/replay-mode'],
+  ['Check which features need F1TV', 'features/f1tv-auth'],
+  ['Listen to Team Radio', 'cards/team-radio'],
+  ['Find a module', 'cards/cards-overview#find-a-module'],
+  ['Change lights with track flags', 'blueprints/track-status-light'],
+  ['Find an entity ID or attribute', 'reference/overview'],
+  ['No live data', 'help/overview#no-live-updates'],
+  ['Update F1 Sensor', 'getting-started/release-channels#upgrading-an-existing-setup'],
+  ['Replace older cards', 'cards/modular-migration'],
+];
+
+for (const width of [390, 1366]) {
+  test(`all task links reach the intended guide at ${width}px`, async ({page}) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({width, height: 844});
+    const nav = page.getByRole('navigation', {name: 'Documentation by task'});
+    for (const [label, target] of journeys) {
+      await page.goto('documentation');
+      await nav.getByRole('link', {name: label, exact: true}).click();
+      await expect(page).toHaveURL(new URL(target, test.info().project.use.baseURL).href);
+      await expect(page.locator('main h1')).toBeVisible();
+      if (target.includes('#')) await expect(page.locator('#' + target.split('#')[1])).toBeInViewport();
+      await expect(page.locator('.pagination-nav__link')).toHaveCount(
+        target === 'getting-started/installation' || target === 'getting-started/first-dashboard' ? 1 : 0
+      );
+    }
+  });
+}
+
+test('older module bookmarks keep the channel and query and reach the new heading', async ({page}) => {
+  test.setTimeout(60000);
+  for (const [fragment, guide] of [
+    ['overview-module', 'weekend'],
+    ['next-race-between-sessions', 'weekend'],
+    ['calendar-module', 'weekend'],
+    ['weather-module', 'weekend'],
+    ['radar-module', 'weekend'],
+    ['race-control-module', 'session'],
+    ['tyres-module', 'session'],
+    ['incidents-module', 'session'],
+    ['documents-module', 'session'],
+    ['results-module', 'results'],
+    ['standings-module', 'results'],
+    ['progression-module', 'results'],
+    ['teammate-duels-module', 'comparisons'],
+    ['team-statistics-module', 'comparisons'],
+    ['pit-service', 'comparisons'],
+    ['lap-chart-module', 'lap-history'],
+    ['session-timeline-event-focus', 'lap-history'],
+  ]) {
+    await page.goto(`cards/cards-overview?from=bookmark#${fragment}`);
+    const url = new URL(`cards/${guide}?from=bookmark#${fragment}`, test.info().project.use.baseURL);
+    await expect(page).toHaveURL(url.href);
+    await expect(page.locator(`#${fragment}`)).toBeInViewport();
+  }
+});

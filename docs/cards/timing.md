@@ -1,13 +1,33 @@
 ---
 id: timing
 title: Read and configure timing
+sidebar_label: Timing
 description: Choose timing columns, push laps, qualifying comparisons and driver details in the F1 Sensor card.
 toc_max_heading_level: 3
 ---
 
-Configure a **Timing** module to follow practice, qualifying or race timing. Add the module in the [F1 Sensor card editor](/cards/modular), then choose the fields and **Module options** described below.
+import {Figure} from '@site/src/components/Docs';
 
-Live timing must be enabled; live and replay data still depend on the selected session. The module does not need a matching Home Assistant timing sensor on a backend with [automatic card data](/features/card-data-and-sensors).
+Follow a driver’s lap times in practice, qualifying or a race. [Enable live timing](/features/live-timing) for a live session or [load a replay](/features/replay-mode) with timing data.
+
+## Add the Timing module
+
+1. Edit an **F1 Sensor** card and choose **Add module → Timing**. For a new card you can also choose **Follow the session**.
+2. Keep the session profile for your first view. Use **Content and columns** to change the fields.
+3. Save the card. Driver rows appear as timing arrives. Between sessions, try **Sample data** in the editor.
+
+<Figure src="/img/cards/examples/replay-timing.png" width={782} height={618} alt="Lap 40 with seven drivers, gaps, last and best lap times, tyre compounds and tyre ages." caption="In this replay, read across ANT’s row. To leader shows a gap of 4.774 seconds. Ahead shows the 1.363-second gap to PIA." />
+
+The card requests timing automatically. You only need the [Driver Positions entity](/entities/driver-positions) for uses such as a template or automation.
+
+<details>
+<summary>Why can I see Race Control but no timing rows?</summary>
+
+The two modules receive different data. Check the session and selected drivers. During a replay, try a point with timed laps. During a live session, [check the timing feed](/help/overview#no-live-updates).
+
+<Figure src="/img/cards/f1-sensor-replay-session.png" width={309} height={720} alt="Practice 1 overview and Race Control messages with an empty Timing section between them" caption="Timing keeps your settings while it waits for session data." />
+
+</details>
 
 ## Choose columns
 

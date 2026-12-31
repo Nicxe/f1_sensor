@@ -1,0 +1,33 @@
+.tasks { margin-block: 1.4rem 2rem; }
+.tasks :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.tasks :is(ul, ol) > li, .tasks ol > li + li { margin: 0; padding: 0; }
+.tasks li a {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.45rem;
+  padding-block: 0.45rem;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--f1-ink);
+  text-decoration: none;
+}
+.tasks li a:hover, .tasks li a:focus-visible { color: var(--ifm-color-primary); text-decoration: underline; }
+.tasks svg { width: 1rem; height: 1rem; margin-left: auto; flex: none; color: var(--ifm-color-primary); }
+.tasks h2 { font-size: 1.48rem; margin: 0 0 0.45rem; padding: 0; }
+.start { background: var(--f1-panel); border-top: 3px solid var(--ifm-color-primary); padding: 1rem 1.3rem; }
+.start ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.45rem; }
+.start li a { height: 100%; font-weight: 600; }
+.start span { font: 600 1.35rem var(--ifm-heading-font-family); color: var(--ifm-color-primary); }
+.tasks p { font-size: 0.91rem; margin: 0.75rem 0 1.85rem; color: var(--f1-muted); }
+.groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.8rem 3rem; }
+.groups svg { color: var(--f1-muted); width: 0.88rem; }
+.groups li { border-bottom: 1px solid var(--f1-border); }
+@media (max-width: 760px), (min-width: 997px) and (max-width: 1199px) {
+  .start ol { grid-template-columns: 1fr; gap: 0; }
+  .start { padding: 0.85rem 1rem; }
+}
+@media (max-width: 650px) {
+  .groups { grid-template-columns: 1fr; gap: 1.5rem; }
+  .tasks li a { min-height: 44px; }
+}

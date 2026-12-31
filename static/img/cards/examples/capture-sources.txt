@@ -1,0 +1,54 @@
+F1 Sensor card examples
+
+Captured on 2026-12-31 in HAdev, Home Assistant 2026.12.4.
+The development installation uses custom:f1-sensor-card with configuration
+version 3. Its local manifest version (1.0.0) is a placeholder. These examples
+do not identify a published release.
+
+Each PNG is an original Home Assistant dashboard screenshot. The temporary
+panel views used actual data, compact density and a dark or light card.
+Fields, filters and row limits vary by example. No sample data, recreated
+interface elements, audio, transcripts or account screens are included.
+
+Replay Mode — 2026 Abu Dhabi Grand Prix, Race
+Session 11436, meeting 1302. Times are elapsed from "Session live".
+
+00:51:51, lap 35 of 58
+  replay-session.png          Overview, three timing rows and the latest message
+  replay-controls.png         Paused playback, seek and sync controls
+  replay-track-map.png        Driver 81 only, with the position list
+  replay-map-sectors.png      Driver 81, start line and sector markings
+  replay-pit-stops.png        Reported visits and three detailed stops
+  replay-minisectors.png      S1, S2 and S3 for the first five drivers
+  replay-lap-times.png        Three drivers, laps 10–25
+  replay-race-control.png     Four latest messages
+  replay-tyres.png            Six drivers and current tyre ages
+  replay-incidents.png        Investigation status at the playback position
+  replay-weather.png          Recorded conditions for the session
+  replay-timeline.png         Four most recent pit events
+  replay-battles.png          Local estimates of current battles
+  replay-telemetry.png        Two laps selected before comparison
+  replay-stints.png           Stints with at least one clean lap
+  radar-during-replay.png     Current weather prompt, no historical radar
+
+00:59:50, lap 40 of 58
+  replay-timing.png           Seven drivers, custom columns and separate gaps
+
+01:16:11, lap 51 of 58
+  replay-team-radio.png       Two recent messages, playback stopped
+
+Published data independent of the playback position
+  archive-classification.png  Historical archive, 2025 Australian Grand Prix
+  fia-documents.png           FIA document list for Abu Dhabi 2026
+  race-results.png            Abu Dhabi 2026 race classification
+  driver-standings.png        Published 2026 standings after round 23
+  season-progression.png      Cumulative points through round 23 of 2026
+  teammate-duels.png          Alpine pair, 2026 GP duels
+  team-statistics.png         McLaren and Ferrari, 2026 rounds 19–23
+  next-race.png               Provisional 2027 season opener and past winners
+  schedule.png                Provisional start in UTC and circuit time
+
+After stopping playback, with no active live session
+  replay-choose.png           No recording loaded
+  timing-inactive.png         Inactive data source
+  track-map-empty.png         Circuit outline without current positions

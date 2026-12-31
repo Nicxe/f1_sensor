@@ -6,7 +6,7 @@ description: "Find live F1 session, driver, track, and race control entities wit
 
 import {EntityCatalog} from '@site/src/components/Docs';
 
-Use these entities to follow a session, build timing dashboards, and trigger automations. Each entity has a focused page with its complete state, attributes, and examples.
+Look up individual live sensors for templates and automations. To put the timing table on your dashboard, [set up Live Timing](/features/live-timing).
 
 ## Availability model
 

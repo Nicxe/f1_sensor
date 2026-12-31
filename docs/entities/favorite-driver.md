@@ -1,12 +1,13 @@
 ---
 id: favorite-driver
 title: "Favorite Driver"
-description: "Live position and timing details for a driver selected in select.f1_favorite_driver \u2014 state, attributes, and examples for F1 Sensor."
+description: "Select one driver and follow their timing, position and status in Home Assistant."
+keywords: ["sensor.f1_favorite_driver", "select.f1_favorite_driver", "favourite driver"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Live position and timing details for a driver selected in select.f1_favorite_driver.
+Select one driver and follow their timing, position and status in Home Assistant.
 
 <EntityMeta id="favorite-driver" />
 

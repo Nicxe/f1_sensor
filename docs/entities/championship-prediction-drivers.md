@@ -1,12 +1,13 @@
 ---
 id: championship-prediction-drivers
 title: "Championship Prediction (Drivers)"
-description: "Drivers championship prediction (P1 and list) (Replay Mode or F1TV Auth live timing) \u2014 state, attributes, and examples for F1 Sensor."
+description: "See how the drivers’ standings could change if the current running order holds."
+keywords: ["sensor.f1_championship_prediction_drivers"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Drivers championship prediction (P1 and list) (Replay Mode or F1TV Auth live timing).
+See how the drivers’ standings could change if the current running order holds.
 
 <EntityMeta id="championship-prediction-drivers" />
 
@@ -33,21 +34,21 @@ VER
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| predicted_driver_p1 | object | The driver currently predicted to lead the championship |
-| drivers | object | Map of all drivers keyed by racing number |
-| last_update | string | ISO-8601 timestamp of the last prediction update |
-| session_key | string or null | Session identity supplied by timing metadata |
-| session_type | string or null | `race`, `sprint`, `other`, or null when unknown |
-| prediction_status | string | `waiting_for_session`, `waiting_for_prediction`, `not_applicable`, or `ready`; separate from authentication and source availability |
+| `predicted_driver_p1` | object | The driver currently predicted to lead the championship |
+| `drivers` | object | Map of all drivers keyed by racing number |
+| `last_update` | string | ISO-8601 timestamp of the last prediction update |
+| `session_key` | string or null | Session identity supplied by timing metadata |
+| `session_type` | string or null | `race`, `sprint`, `other`, or null when unknown |
+| `prediction_status` | string | `waiting_for_session`, `waiting_for_prediction`, `not_applicable`, or `ready`; separate from authentication and source availability |
 
 ### `predicted_driver_p1` object
 
 | Field | Type | Description |
 | --- | --- | --- |
-| racing_number | string | Car number |
-| tla | string | Three-letter abbreviation |
-| points | number | Predicted final points |
-| entry | object | Full entry data from the feed |
+| `racing_number` | string | Car number |
+| `tla` | string | Three-letter abbreviation |
+| `points` | number | Predicted final points |
+| `entry` | object | Full entry data from the feed |
 
 ### `drivers` entries (keyed by racing number)
 

@@ -1,18 +1,19 @@
 ---
 id: track-weather
 title: "Track Weather"
-description: "Current on-track weather (air temp, track temp, rainfall, wind speed, etc.) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Check measured track and air temperatures, rainfall and wind during a session."
+keywords: ["sensor.f1_track_weather"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Current on-track weather (air temp, track temp, rainfall, wind speed, etc.).
+Check measured track and air temperatures, rainfall and wind during a session.
 
 <EntityMeta id="track-weather" />
 
 <span id="state-and-attributes"></span>
 
-Live trackside weather from F1 Live Timing. Updates only in direct connection with a session, and remains unchanged otherwise.
+Measurements update during a session. A confirmed break gives `unknown`. If an expected live feed stops responding, the entity can become `unavailable`. For a forecast between sessions, use [Next Race Weather](/entities/next-race-weather).
 
 For the percentage published by Race Control for a specific session, use [Session Rain Risk](/entities/session-rain-risk). That assessment is separate from observed rain in this feed.
 
@@ -33,22 +34,22 @@ Home Assistant may display the sensor state in another temperature unit, such as
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| air_temperature | number | Air temperature (°C) |
-| air_temperature_unit | string | “celsius” |
-| humidity | number | % RH |
-| humidity_unit | string | “%” |
-| pressure | number | hPa |
-| pressure_unit | string | “hPa” |
-| rainfall | number | mm |
-| rainfall_unit | string | “mm” |
-| track_temperature | number | Track temperature (°C) |
-| track_temperature_unit | string | “celsius” |
-| wind_speed | number | m/s |
-| wind_speed_unit | string | “m/s” |
-| wind_from_direction_degrees | number | Wind direction (degrees) |
-| wind_from_direction_unit | string | “degrees” |
-| measurement_inferred | boolean | True if payload had no explicit timestamp |
-:::info[INFO]
+| `air_temperature` | number | Air temperature (°C) |
+| `air_temperature_unit` | string | “celsius” |
+| `humidity` | number | % RH |
+| `humidity_unit` | string | “%” |
+| `pressure` | number | hPa |
+| `pressure_unit` | string | “hPa” |
+| `rainfall` | number | mm |
+| `rainfall_unit` | string | “mm” |
+| `track_temperature` | number | Track temperature (°C) |
+| `track_temperature_unit` | string | “celsius” |
+| `wind_speed` | number | m/s |
+| `wind_speed_unit` | string | “m/s” |
+| `wind_from_direction_degrees` | number | Wind direction (degrees) |
+| `wind_from_direction_unit` | string | “degrees” |
+| `measurement_inferred` | boolean | True if payload had no explicit timestamp |
+:::info
 Updates approximately every minute during an active session.
 :::
 

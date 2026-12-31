@@ -34,7 +34,7 @@ When someone opens a pairing, send `f1_sensor/teammate_duels/details` with the s
 
 ## Read team statistics
 
-The [Team statistics module](/cards/cards-overview#team-statistics-module) subscribes to `team_gp_stats` and `constructor_standings` for the current season. Add `team_qualifying` for qualifying measures and `team_sprint_stats` for sprint measures, weekend totals, driver contributions or round details. Each subscription covers all constructors. Changing the team selection uses the same results.
+The [Team statistics module](/cards/comparisons#team-statistics-module) subscribes to `team_gp_stats` and `constructor_standings` for the current season. Add `team_qualifying` for qualifying measures and `team_sprint_stats` for sprint measures, weekend totals, driver contributions or round details. Each subscription covers all constructors. Changing the team selection uses the same results.
 
 The three team datasets return `season` and `rounds` under `payload.attributes`. Each round contains `round`, `race_name` and `teams`. Each team has an `id`, a `name` and a list of `cars` with driver `id` and `code`. Match teams by constructor ID within the same entry, season and round. A driver can change teams.
 
@@ -109,7 +109,7 @@ Race Trace accepts only confirmed, positive, finite durations at lap numbers no 
 
 Clients require matching entry, source, session, generation and delay context across the direct timing and session envelopes, and apply their revision and spoiler checks before calculation. Race Trace is available only for an identified Race or Sprint. Unknown session type waits; a known different type is not applicable. An older backend without the advertised contract is unsupported for this measure. Temporarily absent data on a supported backend is pending and must not trigger fallback to entity history.
 
-The card calculates integer-millisecond differences from its fixed anchor before formatting seconds or cropping the displayed lap range. It does not use strategy pace filters, infer a simultaneous race gap or request an additional upstream feed. See [Lap history chart](/cards/cards-overview#lap-chart-module) for the formula, selection and gap behavior.
+The card calculates integer-millisecond differences from its fixed anchor before formatting seconds or cropping the displayed lap range. It does not use strategy pace filters, infer a simultaneous race gap or request an additional upstream feed. See [Lap history chart](/cards/lap-history#lap-chart-module) for the formula, selection and gap behavior.
 
 ### Optional event markers
 

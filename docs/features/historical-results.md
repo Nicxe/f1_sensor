@@ -1,8 +1,11 @@
 ---
 id: historical-results
 title: Browse historical results
+sidebar_label: Historical archive
 description: Use the Historical archive module to review past classifications and lap charts without starting Replay Mode.
 ---
+
+import {Figure} from '@site/src/components/Docs';
 
 Add the **Historical archive** module to the [F1 Sensor card](/cards/cards-overview) to browse published classifications, lap times and lap-position history from previous seasons. Archive requests are separate from Replay Mode.
 
@@ -17,6 +20,13 @@ Update F1 Sensor and reload the dashboard. You need a working F1 Sensor installa
 3. Under **Module options**, choose the year and archive view.
 4. Save the card.
 5. For classifications and lap charts, choose a Grand Prix and an available session. For pit stop statistics, choose a season.
+
+<details>
+<summary>Show the 2025 Australian Grand Prix results</summary>
+
+<Figure src="/img/cards/examples/archive-classification.png" width={780} height={577} alt="Historical archive with 2025, Australian Grand Prix and Race selected above the first five classified drivers." caption="Use the three selectors to change the year, Grand Prix or session. Show all expands the classification without starting a replay." />
+
+</details>
 
 | Archive view | What it shows |
 | --- | --- |

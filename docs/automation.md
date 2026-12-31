@@ -4,22 +4,16 @@ title: Automate your race weekend
 description: Start with a ready-made F1 blueprint, choose a device trigger, or copy a focused Home Assistant automation recipe.
 ---
 
+Choose a blueprint for a ready-made automation. To choose your own actions, start with a [device trigger](#build-a-device-automation).
 
-Make your lights follow track flags, receive Race Control messages, or get a reminder before a session. Start with a blueprint for a complete setup, or use a device trigger when you want to choose the actions yourself.
-
-:::info[Collection and sensor choices]
-Keep every entity used by templates, older cards and automations selected. Automatic card data does not recreate a removed automation entity. Existing installations keep their sensor choices and continue entity updates and F1 event delivery after upgrading. See [Automatic card data and optional sensors](/features/card-data-and-sensors).
-:::
+Keep the entities your automation reads selected in F1 Sensor. [Automatic card data](/features/card-data-and-sensors) can supply a dashboard even when an entity is missing. Upgrading keeps existing sensor choices, updates and event delivery.
 
 ## Choose your starting point
 
-| What you want | Recommended starting point |
-| --- | --- |
-| Lights that follow flags | [Track Status Light blueprint](/blueprints/track-status-light) |
-| Official Race Control messages | [Race Control Notifications blueprint](/blueprints/race-control-notifications) |
-| Likely stopped-car alerts | [Incident Notifications blueprint](/blueprints/incident-notifications) |
-| Pause and resume replay with your TV | [Replay Sync blueprint](/blueprints/replay-sync) |
-| Your own actions and conditions | Device automation steps below |
+- [Change lights with track flags](/blueprints/track-status-light)
+- [Get official Race Control messages](/blueprints/race-control-notifications)
+- [Receive alerts for likely stopped cars](/blueprints/incident-notifications)
+- [Pause and resume replay with your TV](/blueprints/replay-sync)
 
 ## Build a device automation
 
@@ -32,34 +26,20 @@ Keep every entity used by templates, older cards and automations selected. Autom
 Only triggers with a backing entity appear. If a trigger is missing, check the enabled features in [Configuration](/getting-started/add-integration).
 
 :::tip[Match your broadcast]
-Configure [Live Delay](/features/live-delay) before relying on live notifications or lights. When you watch a recording, use [Replay Mode](/features/replay-mode); rewinding can trigger historical notifications again.
+Configure [Live Delay](/features/live-delay) before relying on live notifications or lights. When you watch a recording, use [Replay Mode](/features/replay-mode). Rewinding can trigger historical notifications again.
 :::
 
-## Device Automation Triggers
+## Which device has the trigger? {/* #device-automation-triggers */}
 
-The [device trigger reference](/reference/device-triggers) lists every trigger and exactly when it fires. Choose a device below to go straight to its triggers.
+- <span id="race-device" />[Race](/reference/device-triggers#race-device) marks the start and end of race week.
+- <span id="session-device" />[Session](/reference/device-triggers#session-device) covers flags, Safety Car, formation start, incidents and overtake mode. **Session live** fires when session status changes to `live`.
+- <span id="officials-device" />[Officials](/reference/device-triggers#officials-device) covers Race Control, FIA documents and investigations.
+- <span id="drivers-device" />[Drivers](/reference/device-triggers#drivers-device) offers Team Radio messages and five Favorite Driver triggers.
+- <span id="system-device" />[System](/reference/device-triggers#system-device) tracks live timing connectivity.
 
-### Race device
+See [F1 Sensor actions](/reference/actions) for clearing logs and requesting a radio transcript.
 
-[Race week starts and ends](/reference/device-triggers#race-device).
-
-### Session device
-
-[Session live, flags, Safety Car, formation start, incidents, and overtake mode](/reference/device-triggers#session-device). **Session live** fires when session status changes to `live`.
-
-### Officials device
-
-[Race Control, FIA documents, and investigations](/reference/device-triggers#officials-device).
-
-### Drivers device
-
-[New team radio message and five Favorite Driver triggers](/reference/device-triggers#drivers-device).
-
-### System device
-
-[Live timing connectivity](/reference/device-triggers#system-device).
-
-## YAML Examples
+## YAML examples
 
 Open an automation’s YAML editor to use the examples below. Replace `notify.mobile_app_your_phone`, scene names, and entity IDs with those from your installation. Existing entity IDs can differ from the standard IDs in this documentation.
 

@@ -45,7 +45,7 @@ const stableDocsUrl = `https://${GITHUB_ORG_NAME}.github.io/${GITHUB_REPO_NAME}/
 const betaDocsUrl = `${stableDocsUrl}beta/`;
 const versionLabel = isBeta && !version.includes('-') ? 'Beta'
   : version === 'development' ? 'Preview' : `v${version}`;
-const versionUrl = version === 'development' || (isBeta && !version.includes('-'))
+const versionUrl = (isPreview && !isBeta) || version === 'development' || (isBeta && !version.includes('-'))
   ? `${GITHUB_REPO_URL}/releases`
   : `${GITHUB_REPO_URL}/releases/tag/v${version}`;
 
@@ -100,6 +100,7 @@ const config = {
   ],
 
   themeConfig: {
+    docs: {sidebar: {autoCollapseCategories: true}},
     image: 'img/social-card.png',
     announcementBar: isPreview ? {
       id: isBeta ? 'beta-documentation' : 'development-documentation',
@@ -110,15 +111,16 @@ const config = {
     } : undefined,
     navbar: {
       title: 'F1 Sensor',
-      logo: { alt: 'F1 Sensor', src: 'img/logo.svg' },
+      logo: { alt: '', src: 'img/logo.svg' },
       items: [
-        { type: 'docSidebar', sidebarId: 'startedSidebar', label: 'Get started', position: 'left' },
-        { type: 'docSidebar', sidebarId: 'dashboardsSidebar', label: 'Dashboards', position: 'left' },
-        { type: 'docSidebar', sidebarId: 'guidesSidebar', label: 'Guides', position: 'left' },
-        { type: 'docSidebar', sidebarId: 'referenceSidebar', label: 'Reference', position: 'left' },
-        { type: 'docSidebar', sidebarId: 'helpSidebar', label: 'Help', position: 'left' },
+        {to: '/documentation', label: 'Docs', position: 'left'},
+        {to: '/getting-started/installation', label: 'Get started', position: 'left'},
+        {to: '/cards/cards-overview', label: 'Dashboards', position: 'left'},
+        {to: '/automation', label: 'Automations', position: 'left'},
+        {to: '/reference/overview', label: 'Reference', position: 'left'},
+        {to: '/help/overview', label: 'Help', position: 'left'},
         {
-          label: `${isBeta ? 'Beta' : isPreview ? 'Preview' : 'Stable'} · ${versionLabel}`,
+          label: isPreview && !isBeta ? 'Dev preview' : `${isBeta ? 'Beta' : 'Stable'} · ${versionLabel}`,
           position: 'right',
           className: 'navbar-channel-menu',
           items: [

@@ -1,12 +1,15 @@
 ---
 id: overtake-mode
 title: "Overtake Mode"
-description: "Track-wide permission to use Overtake Mode during live sessions and replays."
+description: "Check whether Overtake Mode is permitted across the track during a live session or replay."
+keywords: ["binary_sensor.f1_overtake_mode"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Use `binary_sensor.f1_overtake_mode` to see when Race Control permits Overtake Mode across the track. Each driver’s eligibility and use of the extra electrical power are separate decisions.
+Check whether Overtake Mode is permitted across the track during a live session or replay.
+
+Each driver’s eligibility and use of extra electrical power are separate from track-wide permission.
 
 <EntityMeta id="overtake-mode" />
 

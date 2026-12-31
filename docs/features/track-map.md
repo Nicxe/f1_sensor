@@ -1,10 +1,13 @@
 ---
 id: track-map
 title: Follow cars on Track Map
+sidebar_label: Track Map
 description: Understand Track Map availability, add the card, and resolve waiting or stale position data.
 ---
 
-The **Track map** module shows car markers on a circuit map during live or replay sessions. Add it to the [F1 Sensor card](/cards/cards-overview) when you want a quick visual view of where cars are on track.
+import {Figure} from '@site/src/components/Docs';
+
+Follow cars around the circuit with the **Track map** module. Live positions require account access. For a replay, the archive must include position data.
 
 ## Availability
 
@@ -41,9 +44,18 @@ The module uses the F1 Sensor installation selected for the card. It can inherit
 
 The card shows a circuit outline, driver markers, optional lap progress, and track status context. If the session does not provide usable car positions, the card waits instead of showing misleading locations.
 
+<Figure src="/img/cards/examples/replay-track-map.png" width={502} height={720} alt="The map shows PIA on lap 35 of 58. The list below identifies car 81 as on track." caption="Abu Dhabi replay with driver focus set to Filter. Switch to Highlight to keep the other cars visible." />
+
 If Formula 1 publishes an invalid position frame, for example a frame that places every on-track car at the same zero coordinates, the card marks position data as unavailable and keeps the last usable markers stale instead of moving every car to the wrong place. It automatically recovers when valid positions return.
 
 Supported circuits can show a map quickly. For newer or unsupported circuits, replay data may need enough usable position updates before the map can be drawn.
+
+<details>
+<summary>Why can I see the circuit but no cars?</summary>
+
+<Figure src="/img/cards/examples/track-map-empty.png" width={550} height={675} alt="The Abu Dhabi circuit is visible with a count of zero drivers and no markers." caption="After replay stops, the outline can remain visible. Check for an active session with position data and clear any driver filter." />
+
+</details>
 
 ## Optional circuit markings
 

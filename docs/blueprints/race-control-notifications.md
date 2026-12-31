@@ -1,6 +1,7 @@
 ---
 id: race-control-notifications
 title: Receive Race Control notifications
+sidebar_label: Race Control notifications
 description: Forward official Race Control messages and filter them by flag, session and notification target.
 ---
 
@@ -8,7 +9,7 @@ description: Forward official Race Control messages and filter them by flag, ses
 
 Receive published Race Control messages — flag changes, safety car deployments, penalties, incident reports, and more.
 
-This blueprint listens to the [Race Control sensor](/entities/live-data#race-control) and forwards messages to any notification service you choose. All filtering is optional, so you can start simple and refine over time.
+This blueprint listens to the [Race Control sensor](/entities/race-control) and forwards messages to any notification service you choose. All filtering is optional, so you can start simple and refine over time.
 :::tip[Sync with your TV]
 For notifications to arrive at the right moment, configure the [Live Delay](/features/live-delay) to match your broadcast offset.
 :::
@@ -88,7 +89,7 @@ Limit notifications to specific session types. This is useful if you only want t
 | **Current Session Sensor** | Select the `*_current_session` sensor. Required when the filter is enabled |
 | **Allowed Current Sessions** | Which session types should send notifications. Defaults to all sessions |
 :::info
-When this filter is enabled, the automation checks the [Current Session](/entities/live-data#current-session) sensor to decide whether to send a notification. If the current session is not in the allowed list, the notification is suppressed regardless of other filter settings.
+When this filter is enabled, the automation checks the [Current Session](/entities/current-session) sensor to decide whether to send a notification. If the current session is not in the allowed list, the notification is suppressed regardless of other filter settings.
 :::
 
 ---
@@ -233,8 +234,8 @@ Enable **Filter Out Blue Flags** if you want to keep Race Control notifications 
 
 ## Related
 
-- [Race Control sensor](/entities/live-data#race-control)
-- [Session Status sensor](/entities/live-data#session-status)
+- [Race Control sensor](/entities/race-control)
+- [Session Status sensor](/entities/session-status)
 - [Incident Notifications blueprint](/blueprints/incident-notifications)
 - [Live Delay](/features/live-delay)
 - [Track Status Light blueprint](/blueprints/track-status-light)

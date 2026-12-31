@@ -1,12 +1,13 @@
 ---
 id: driver-list
 title: "Driver List"
-description: "Show list and details on all drivers, including team color, headshot URL etc \u2014 state, attributes, and examples for F1 Sensor."
+description: "Match a racing number to a driver, team, color or headshot."
+keywords: ["sensor.f1_driver_list"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Look up drivers, team colors, and headshots for your dashboard.
+Match a racing number to a driver, team, color or headshot.
 
 <EntityMeta id="driver-list" />
 
@@ -27,23 +28,23 @@ Live roster of drivers with identity and team information for the session.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| drivers | list | List of driver information, sorted by car number |
+| `drivers` | list | List of driver information, sorted by car number |
 
 ### `drivers` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| racing_number | string | Car number |
-| tla | string | Three-letter abbreviation (driver code) |
-| name | string | Full name |
-| first_name | string | First name |
-| last_name | string | Last name |
-| team | string | Team name |
-| team_color | string | Team color as hex code (e.g., "#3671C6") |
-| team_color_rgb | list | Team color as RGB values (e.g., `[54, 113, 198]`) |
-| headshot_small | string | URL to small driver headshot image |
-| headshot_large | string | URL to large driver headshot image |
-| reference | string | External reference URL or ID |
+| `racing_number` | string | Car number |
+| `tla` | string | Three-letter abbreviation (driver code) |
+| `name` | string | Full name |
+| `first_name` | string | First name |
+| `last_name` | string | Last name |
+| `team` | string | Team name |
+| `team_color` | string | Team color as hex code (e.g., "#3671C6") |
+| `team_color_rgb` | list | Team color as RGB values (e.g., `[54, 113, 198]`) |
+| `headshot_small` | string | URL to small driver headshot image |
+| `headshot_large` | string | URL to large driver headshot image |
+| `reference` | string | External reference URL or ID |
 
 ## Examples
 

@@ -1,18 +1,17 @@
 ---
 id: driver-positions
 title: "Driver Positions"
-description: "Driver positions and lap times \u2014 state, attributes, and examples for F1 Sensor."
+description: "Compare positions, gaps, lap times and sector times across the field."
+keywords: ["sensor.f1_driver_positions", "leaderboard lap times live timing"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Driver positions and lap times.
+Compare positions, gaps, lap times and sector times across the field.
 
 <EntityMeta id="driver-positions" />
 
 <span id="state-and-attributes"></span>
-
-`sensor.f1_driver_positions` - Live driver positions and lap-by-lap timing data for all drivers in the session.
 
 ## State
 
@@ -25,115 +24,117 @@ Driver positions and lap times.
 
 ## Attributes
 
+For individual positions, read `drivers`. The entity state is the leader’s lap number.
+
 | Attribute | Type | Description |
 | --- | --- | --- |
-| drivers | list | List of drivers, sorted by position when available |
-| total_laps | number | Total race distance in laps, when known |
-| fastest_lap | object | Fastest lap details during races and sprints; `null` in other session types |
-| current_qualifying_part | number | Active qualifying segment (1, 2, or 3); `null` outside qualifying sessions |
+| `drivers` | list | List of drivers, sorted by position when available |
+| `total_laps` | number | Total race distance in laps, when known |
+| `fastest_lap` | object | Fastest lap details during races and sprints; `null` in other session types |
+| `current_qualifying_part` | number | Active qualifying segment (1, 2, or 3); `null` outside qualifying sessions |
 
 ### `drivers` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| racing_number | string | Car number |
-| tla | string | Three-letter abbreviation (driver code) |
-| name | string | Driver's full name |
-| team | string | Team name |
-| team_color | string | Team color as hex code (e.g., "#3671C6") |
-| team_color_rgb | list | Team color as RGB values (e.g., `[54, 113, 198]`) |
+| `racing_number` | string | Car number |
+| `tla` | string | Three-letter abbreviation (driver code) |
+| `name` | string | Driver's full name |
+| `team` | string | Team name |
+| `team_color` | string | Team color as hex code (e.g., "#3671C6") |
+| `team_color_rgb` | list | Team color as RGB values (e.g., `[54, 113, 198]`) |
 
 ### Positions and lap history
 
 | Field | Type | Description |
 | --- | --- | --- |
-| grid_position | string | Starting grid position |
-| current_position | string | Current position in the session |
-| laps | object | Map of lap numbers to lap times (e.g., `{"1": "1:32.456", "2": "1:31.789"}`) |
-| completed_laps | number | Number of laps completed by this driver |
-| best_lap_time | string | Driver's personal best lap time; `null` when unknown or removed by the timing source |
-| best_lap_time_secs | number | Personal best lap time in seconds; `null` when no valid best time is available |
-| best_lap_time_source | string | `official` when supplied by live timing, `observed` when derived from received laps, or `null` when unavailable |
-| best_lap_lap | number | Lap number for the personal best; `null` when the source does not provide it |
-| best_lap_gap | number | Gap in seconds to the fastest practice best lap, supplied by live timing; `null` outside practice or when no valid source gap is available |
+| `grid_position` | string | Starting grid position |
+| `current_position` | string | Current position in the session |
+| `laps` | object | Map of lap numbers to lap times (e.g., `{"1": "1:32.456", "2": "1:31.789"}`) |
+| `completed_laps` | number | Number of laps completed by this driver |
+| `best_lap_time` | string | Driver's personal best lap time; `null` when unknown or removed by the timing source |
+| `best_lap_time_secs` | number | Personal best lap time in seconds; `null` when no valid best time is available |
+| `best_lap_time_source` | string | `official` when supplied by live timing, `observed` when derived from received laps, or `null` when unavailable |
+| `best_lap_lap` | number | Lap number for the personal best; `null` when the source does not provide it |
+| `best_lap_gap` | number | Gap in seconds to the fastest practice best lap, supplied by live timing; `null` outside practice or when no valid source gap is available |
 
 ### Track and pit status
 
 | Field | Type | Description |
 | --- | --- | --- |
-| status | string | Driver status: `on_track`, `pit_in`, `pit_out`, or `out` |
-| gap_to_leader | string | Public live timing gap to the session leader when available |
-| interval_to_position_ahead | string | Public live timing interval to the car directly ahead when available |
-| in_pit | boolean | Whether driver is currently in pit lane |
-| pit_out | boolean | Whether driver just exited pits |
-| retired | boolean | Whether driver has retired from the session |
-| stopped | boolean | Whether driver has stopped on track |
+| `status` | string | Driver status: `on_track`, `pit_in`, `pit_out`, or `out` |
+| `gap_to_leader` | string | Public live timing gap to the session leader when available |
+| `interval_to_position_ahead` | string | Public live timing interval to the car directly ahead when available |
+| `in_pit` | boolean | Whether driver is currently in pit lane |
+| `pit_out` | boolean | Whether driver just exited pits |
+| `retired` | boolean | Whether driver has retired from the session |
+| `stopped` | boolean | Whether driver has stopped on track |
 
 ### Session fastest lap
 
 | Field | Type | Description |
 | --- | --- | --- |
-| fastest_lap | boolean | True if this driver currently holds the session's fastest lap (race/sprint only) |
-| fastest_lap_time | string | Session's fastest lap time for its current holder; `null` for other drivers and outside races/sprints |
-| fastest_lap_time_secs | number | Session's fastest lap time in seconds for its current holder; otherwise `null` |
-| fastest_lap_lap | number | Lap number of the session's fastest lap for its current holder; otherwise `null` |
+| `fastest_lap` | boolean | True if this driver currently holds the session's fastest lap (race/sprint only) |
+| `fastest_lap_time` | string | Session's fastest lap time for its current holder; `null` for other drivers and outside races/sprints |
+| `fastest_lap_time_secs` | number | Session's fastest lap time in seconds for its current holder; otherwise `null` |
+| `fastest_lap_lap` | number | Lap number of the session's fastest lap for its current holder; otherwise `null` |
 
 ### Current sectors
 
 | Field | Type | Description |
 | --- | --- | --- |
-| sector_1 | number | Current sector 1 time in seconds; `null` while sector has not been completed this lap |
-| sector_2 | number | Current sector 2 time in seconds; `null` while not yet completed |
-| sector_3 | number | Current sector 3 time in seconds; `null` while not yet completed |
-| sector_1_lap | number | Lap number associated with the current sector 1 value |
-| sector_2_lap | number | Lap number associated with the current sector 2 value |
-| sector_3_lap | number | Lap number associated with the current sector 3 value |
-| sector_1_source | string | Source used for the current sector 1 value |
-| sector_2_source | string | Source used for the current sector 2 value |
-| sector_3_source | string | Source used for the current sector 3 value |
-| sector_1_overall_fastest | boolean | True if the current sector 1 time is the fastest by any driver this session |
-| sector_1_personal_fastest | boolean | True if the current sector 1 time is this driver's personal best |
-| sector_2_overall_fastest | boolean | True if the current sector 2 time is the overall fastest |
-| sector_2_personal_fastest | boolean | True if the current sector 2 time is this driver's personal best |
-| sector_3_overall_fastest | boolean | True if the current sector 3 time is the overall fastest |
-| sector_3_personal_fastest | boolean | True if the current sector 3 time is this driver's personal best |
+| `sector_1` | number | Current sector 1 time in seconds; `null` while sector has not been completed this lap |
+| `sector_2` | number | Current sector 2 time in seconds; `null` while not yet completed |
+| `sector_3` | number | Current sector 3 time in seconds; `null` while not yet completed |
+| `sector_1_lap` | number | Lap number associated with the current sector 1 value |
+| `sector_2_lap` | number | Lap number associated with the current sector 2 value |
+| `sector_3_lap` | number | Lap number associated with the current sector 3 value |
+| `sector_1_source` | string | Source used for the current sector 1 value |
+| `sector_2_source` | string | Source used for the current sector 2 value |
+| `sector_3_source` | string | Source used for the current sector 3 value |
+| `sector_1_overall_fastest` | boolean | True if the current sector 1 time is the fastest by any driver this session |
+| `sector_1_personal_fastest` | boolean | True if the current sector 1 time is this driver's personal best |
+| `sector_2_overall_fastest` | boolean | True if the current sector 2 time is the overall fastest |
+| `sector_2_personal_fastest` | boolean | True if the current sector 2 time is this driver's personal best |
+| `sector_3_overall_fastest` | boolean | True if the current sector 3 time is the overall fastest |
+| `sector_3_personal_fastest` | boolean | True if the current sector 3 time is this driver's personal best |
 
 ### Personal best sectors
 
 | Field | Type | Description |
 | --- | --- | --- |
-| best_sector_1 | number | Driver's personal best sector 1 time this session (or segment, in qualifying) |
-| best_sector_2 | number | Driver's personal best sector 2 time this session (or segment, in qualifying) |
-| best_sector_3 | number | Driver's personal best sector 3 time this session (or segment, in qualifying) |
-| best_sector_1_lap | number | Lap number for the driver's personal best sector 1 |
-| best_sector_2_lap | number | Lap number for the driver's personal best sector 2 |
-| best_sector_3_lap | number | Lap number for the driver's personal best sector 3 |
-| best_sector_1_session_part | string | Qualifying segment/session part for the best sector 1 value |
-| best_sector_2_session_part | string | Qualifying segment/session part for the best sector 2 value |
-| best_sector_3_session_part | string | Qualifying segment/session part for the best sector 3 value |
+| `best_sector_1` | number | Driver's personal best sector 1 time this session (or segment, in qualifying) |
+| `best_sector_2` | number | Driver's personal best sector 2 time this session (or segment, in qualifying) |
+| `best_sector_3` | number | Driver's personal best sector 3 time this session (or segment, in qualifying) |
+| `best_sector_1_lap` | number | Lap number for the driver's personal best sector 1 |
+| `best_sector_2_lap` | number | Lap number for the driver's personal best sector 2 |
+| `best_sector_3_lap` | number | Lap number for the driver's personal best sector 3 |
+| `best_sector_1_session_part` | string | Qualifying segment/session part for the best sector 1 value |
+| `best_sector_2_session_part` | string | Qualifying segment/session part for the best sector 2 value |
+| `best_sector_3_session_part` | string | Qualifying segment/session part for the best sector 3 value |
 
 ### Sector tracking context
 
 | Field | Type | Description |
 | --- | --- | --- |
-| sector_state | string | Current sector tracking state for the driver |
-| sector_current_lap | number | Lap currently being tracked for sector timing |
-| last_completed_sector | number | Last completed sector number |
-| sectors | object | Structured sector details with `current` and `personal_best` sector objects |
+| `sector_state` | string | Current sector tracking state for the driver |
+| `sector_current_lap` | number | Lap currently being tracked for sector timing |
+| `last_completed_sector` | number | Last completed sector number |
+| `sectors` | object | Structured sector details with `current` and `personal_best` sector objects |
 
 ### Qualifying results
 
 | Field | Type | Description |
 | --- | --- | --- |
-| q1_time | string | Best lap time set in Q1; `null` if no time was set or outside qualifying |
-| q1_knocked_out | boolean | True if the driver did not advance past Q1; `null` outside qualifying |
-| q1_position | number | Finishing rank in Q1 based on best lap time; `null` if no time was set |
-| q2_time | string | Best lap time set in Q2; `null` if did not participate or no time set |
-| q2_knocked_out | boolean | True if the driver did not advance past Q2; `null` outside qualifying |
-| q2_position | number | Finishing rank in Q2; `null` if no time was set |
-| q3_time | string | Best lap time set in Q3; `null` if did not participate |
-| q3_knocked_out | boolean | Always `false` (Q3 is the final segment); `null` outside qualifying |
-| q3_position | number | Finishing rank in Q3; `null` if no time was set |
+| `q1_time` | string | Best lap time set in Q1; `null` if no time was set or outside qualifying |
+| `q1_knocked_out` | boolean | True if the driver did not advance past Q1; `null` outside qualifying |
+| `q1_position` | number | Finishing rank in Q1 based on best lap time; `null` if no time was set |
+| `q2_time` | string | Best lap time set in Q2; `null` if did not participate or no time set |
+| `q2_knocked_out` | boolean | True if the driver did not advance past Q2; `null` outside qualifying |
+| `q2_position` | number | Finishing rank in Q2; `null` if no time was set |
+| `q3_time` | string | Best lap time set in Q3; `null` if did not participate |
+| `q3_knocked_out` | boolean | Always `false` (Q3 is the final segment); `null` outside qualifying |
+| `q3_position` | number | Finishing rank in Q3; `null` if no time was set |
 
 ### Personal best and session fastest lap
 

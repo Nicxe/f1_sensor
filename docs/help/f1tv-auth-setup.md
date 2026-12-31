@@ -1,25 +1,19 @@
 ---
 id: f1tv-auth-setup
 title: Connect optional F1TV access
+sidebar_label: Pairing and renewal
 description: Pair the Token Helper with Home Assistant, verify access, and renew an expiring live timing token.
 ---
 
-F1TV Auth connects optional Formula 1 live timing access to F1 Sensor through the F1TV Token Helper.
-Use it for Replay Mode and Formula 1 timing archives, or for extra live features such as Track Map, Pit Stops, Team Radio, Championship Prediction, formation start refinements and earlier incident candidates.
+Use this guide if you need to pair again, check an expiring token or diagnose rejected access. To decide whether to connect, [check the feature list](/features/f1tv-auth#availability-matrix).
 
 ## Prerequisites
 
-Before you start, make sure you have:
+- Install F1 Sensor and have your Formula 1 account ready.
+- Install the [F1TV Token Helper](https://chromewebstore.google.com/detail/f1tv-token-helper-beta/bbpgdcjohdjcechlffloekhpgdbjoafh) in Chrome or another Chromium browser.
+- Check [live and archive permissions](/features/f1tv-auth#subscription-requirement) for your feature. A successful pairing alone cannot confirm access.
 
-1. F1 Sensor installed in Home Assistant.
-2. Access to Home Assistant logs if you need to troubleshoot.
-3. A Formula 1 account. A free account has accessed the tested Replay Mode resources and live radio metadata; live car telemetry and positions were received only with the tested paid account. Check [current availability](/features/f1tv-auth#subscription-requirement) before choosing a feature.
-4. Chrome or another Chromium-based browser.
-5. The [F1TV Token Helper](https://chromewebstore.google.com/detail/f1tv-token-helper-beta/bbpgdcjohdjcechlffloekhpgdbjoafh) extension installed.
-
-
-Enable debug logging before reporting issues.
-See [Debug Logging and Logs](/help/debug-logging) for the recommended logging setup and log collection steps.
+If you need to report a problem, [enable debug logging](/help/debug-logging) before reproducing it. Review the log for private information before sharing it.
 
 ## How it works
 
@@ -29,9 +23,7 @@ Extra live features need suitable account permissions and published data; pairin
 
 ## Availability
 
-Use [data availability](/features/f1tv-auth#availability-matrix) to choose a feature. A free account has accessed the tested replay resources and live radio metadata. Live car telemetry and positions were received with the tested paid account, not the tested free account. These are observations, not guarantees for every paid plan. The [complete dated evidence](/features/f1tv-access-evidence) preserves the test windows and limitations.
-
-Local token health, upstream acceptance, account permission and current publication are separate checks. Replay uses archive files separately from live feeds.
+Start with the [availability matrix](/features/f1tv-auth#availability-matrix). If pairing succeeds but a feature is missing, check the account’s permissions and whether the session publishes the feed. A successful replay download confirms access to that recording only.
 
 ## Incident detection and F1TV Auth
 

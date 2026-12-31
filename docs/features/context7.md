@@ -1,6 +1,7 @@
 ---
 id: context7
 title: Use the documentation with an AI assistant
+sidebar_label: AI assistants and Context7
 description: Ground automation suggestions in F1 Sensor documentation and verify the result against your own setup.
 ---
 
@@ -34,7 +35,7 @@ another one when a safety car is deployed.
 
 ### With Cursor or other AI editors
 
-Install the [Context7 MCP server](https://context7.com/docs/getting-started) in your editor, then use `use context7` the same way.
+Install the [Context7 MCP server](https://context7.com/docs/overview) in your editor, then use `use context7` the same way.
 
 ### Direct library ID
 

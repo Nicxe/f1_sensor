@@ -1,6 +1,7 @@
 ---
 id: weekend-analysis
-title: Analyse a Formula 1 session
+title: Analyze a Formula 1 session
+sidebar_label: Session analysis
 description: Use timeline, strategy, battles and replay telemetry modules to understand a live or recorded session.
 ---
 
@@ -25,13 +26,15 @@ Combine analysis modules in the [F1 Sensor card](/cards/cards-overview) to move 
 
 For live use, enable the relevant timing features in the F1 Sensor integration. For recorded use, add **Replay**, load a session and start playback so analysis can receive its timing.
 
-<Figure src="/img/cards/f1-sensor-replay-session.png" alt="F1 Sensor card following Abu Dhabi Practice 1 replay with session overview and Race Control events" caption="A running Replay Mode session shown through F1 Sensor modules." />
-
 Public timing supplies session context. Optional [F1TV Auth](/features/f1tv-auth) can add live streams, while replay depends on the data published in that session's archive. Replay telemetry needs a loaded replay with usable samples for the selected laps.
 
 ## Read the session timeline
 
 **Session timeline** combines observed session, track-status, Race Control, investigation, lap, pit, weather, radio, position, battle and classification events. Filter categories, search text, choose order and limit the number of events.
+
+<Figure src="/img/cards/examples/replay-timeline.png" width={680} height={331} alt="Four pit events with their times, driver codes, lap numbers and replay source." caption="With pit events sorted newest first, PIA’s stop on lap 34 heads the list. Use the driver and lap to find the same stop in Pit stops." />
+
+Open [Pit stops](/cards/pit-stops) to check the stationary time and pit lane time when the recording includes them.
 
 Event times follow the time zone and 12/24-hour format in your Home Assistant profile. The timeline and selected-event detail show the same local time as **Race Control** for the same message. Sorting uses the underlying event time, so changing the display time zone does not change the order.
 
@@ -46,6 +49,13 @@ An analysis event is an interpretation of observed timing. Its evidence score is
 Matched comparisons require laps eligible for pace analysis. Pit laps, deleted times, incomplete or inconsistent timing, unknown track status and identified interruptions do not qualify. There is no fuel-load or traffic correction. A comparison can therefore wait for usable completed laps even after timing has started.
 
 Open **Method and supporting laps** to see the method, used laps and exclusions. The content, compound, evidence-score and clean-lap filters control the displayed rows; a driver filter does not change the session-wide compound aggregates.
+
+<details>
+<summary>See how a small sample affects a stint estimate</summary>
+
+<Figure src="/img/cards/examples/replay-stints.png" width={768} height={644} alt="Four stints with a median pace, one clean lap and a 20% evidence score in each row." caption="Each row in this replay has just one clean lap. Check the sample count before drawing conclusions about pace." />
+
+</details>
 
 ### Compare matched teammate laps
 
@@ -69,6 +79,13 @@ This estimate is separate from stationary stop time, pit-lane time and the **Est
 
 **Battles and position changes** shows current battles, battle history or detected position exchanges. Use the driver or team focus to narrow the view and filter by evidence score.
 
+<details>
+<summary>See the gaps behind three battle estimates</summary>
+
+<Figure src="/img/cards/examples/replay-battles.png" width={690} height={474} alt="Current battles shows three pairs of drivers and their observed gaps, each labelled as a derived estimate." caption="In this replay the gap between SAI and ALB is 0.154 seconds. Open Active battle estimate to inspect the supporting observations." />
+
+</details>
+
 A timing-position change alone does not prove an on-track overtake. Pit stops, penalties, lapping and track status can also change the order. Read the supporting signals and use **Race Control** or **Results** before treating an important incident or classification as official.
 
 ## Compare replay laps
@@ -76,6 +93,8 @@ A timing-position change alone does not prove an on-track overtake. Pit stops, p
 **Replay telemetry** compares up to four selected driver/lap pairs from the loaded replay. It can show recorded speed traces and a data table for the same samples.
 
 Use the replay session selector first, then choose only laps that exist in the telemetry catalogue. Live telemetry comparison and inferred corner annotations are not available. An archive classification does not imply that telemetry or complete sector data exists.
+
+<Figure src="/img/cards/examples/replay-telemetry.png" width={710} height={521} alt="Replay telemetry with Hamilton and Piastri both selected for lap 20 and the Compare selected laps button enabled." caption="Select a driver and a recorded lap, then choose Add lap. Repeat for the second driver and select Compare selected laps to check coverage." />
 
 This is retrospective analysis of the complete loaded recording, so you can select laps beyond the current playback position. No Spoiler Mode still protects access to the view.
 

@@ -1,18 +1,19 @@
 ---
 id: tyre-statistics
 title: "Tyre Statistics"
-description: "Aggregated tyre statistics per compound \u2014 state, attributes, and examples for F1 Sensor."
+description: "Compare tyre compounds by usage and recorded performance."
+keywords: ["sensor.f1_tyre_statistics", "tire statistics"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Aggregated tyre statistics per compound.
+Compare tyre compounds by usage and recorded performance.
 
 <EntityMeta id="tyre-statistics" />
 
 <span id="state-and-attributes"></span>
 
-`sensor.f1_tyre_statistics` - Aggregated tyre performance statistics per compound, showing fastest times and usage across all drivers.
+Aggregated tyre performance statistics per compound, showing fastest times and usage across all drivers.
 
 ## State
 
@@ -27,37 +28,37 @@ SOFT
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| fastest_time | string | Overall fastest lap time across all compounds |
-| fastest_time_secs | number | Fastest lap time in seconds |
-| deltas | object | Time delta to fastest for each compound (e.g., `{"MEDIUM": "+0.342", "HARD": "+0.891"}`) |
-| start_compounds | list | List of compounds used at race start, one entry per driver with racing number and compound |
-| compounds | object | Detailed statistics per compound |
+| `fastest_time` | string | Overall fastest lap time across all compounds |
+| `fastest_time_secs` | number | Fastest lap time in seconds |
+| `deltas` | object | Time delta to fastest for each compound (e.g., `{"MEDIUM": "+0.342", "HARD": "+0.891"}`) |
+| `start_compounds` | list | List of compounds used at race start, one entry per driver with racing number and compound |
+| `compounds` | object | Detailed statistics per compound |
 
 ### `compounds` entries (keyed by compound name)
 
 | Field | Type | Description |
 | --- | --- | --- |
-| best_times | list | Top 3 fastest lap times on this compound |
-| total_laps | number | Total laps completed on this compound |
-| sets_used | number | Number of new tyre sets used |
-| sets_used_total | number | Total stints on this compound |
-| compound_color | string | Hex color code for the compound |
-| compound_color_rgb | list | Compound color as RGB values (e.g., `[255, 0, 0]` for soft) |
+| `best_times` | list | Top 3 fastest lap times on this compound |
+| `total_laps` | number | Total laps completed on this compound |
+| `sets_used` | number | Number of new tyre sets used |
+| `sets_used_total` | number | Total stints on this compound |
+| `compound_color` | string | Hex color code for the compound |
+| `compound_color_rgb` | list | Compound color as RGB values (e.g., `[255, 0, 0]` for soft) |
 
 ### `best_times` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| time | string | Lap time (e.g., "1:31.234") |
-| racing_number | string | Car number |
-| tla | string | Driver code |
+| `time` | string | Lap time (e.g., "1:31.234") |
+| `racing_number` | string | Car number |
+| `tla` | string | Driver code |
 
 ### `start_compounds` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| racing_number | string | Car number |
-| compound | string | Tyre compound used at race start |
+| `racing_number` | string | Car number |
+| `compound` | string | Tyre compound used at race start |
 
 ## Examples
 

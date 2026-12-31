@@ -4,8 +4,7 @@ title: Test a beta release
 description: Test a prerelease in a separate Home Assistant setup and report useful results.
 ---
 
-Beta testing lets you try new F1 Sensor behavior before it is part of a stable release.
-Use this page if you want to test beta versions, report problems clearly, or help validate fixes.
+Try an upcoming change, reproduce a reported problem or check a fix in a separate Home Assistant installation.
 
 :::danger[Important recommendations]
 Beta versions are not guaranteed to be stable.

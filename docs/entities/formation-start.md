@@ -1,12 +1,13 @@
 ---
 id: formation-start
 title: "Formation Start"
-description: "Indicates when formation start procedure is ready (Replay Mode or F1TV Auth live timing) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Start an automation when the formation start signal becomes available in live timing or replay."
+keywords: ["binary_sensor.f1_formation_start"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Indicates when formation start procedure is ready (Replay Mode or F1TV Auth live timing).
+Start an automation when the formation start signal becomes available in live timing or replay.
 
 <EntityMeta id="formation-start" />
 
@@ -20,7 +21,6 @@ Indicates when the formation start procedure is ready. Useful for triggering aut
 
 ## State
 
-State type: on/off.
 - `on` when the formation start procedure is ready.
 - `off` when the current data shows that the procedure is not ready.
 - `unknown` between scheduled sessions.
@@ -34,14 +34,14 @@ on
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| status | string | Current status (e.g., "ready", "waiting", "active") |
-| scheduled_start | string | ISO‑8601 scheduled start time |
-| formation_start | string | ISO‑8601 timestamp when formation start actually happened |
-| delta_seconds | number | Seconds between scheduled and actual start |
-| source | string | How the data was derived |
-| session_type | string | Type of session (e.g., "Race", "Sprint") |
-| session_name | string | Name of the session |
-| error | string | Error message if any issue occurred |
+| `status` | string | Current status (e.g., "ready", "waiting", "active") |
+| `scheduled_start` | string | ISO‑8601 scheduled start time |
+| `formation_start` | string | ISO‑8601 timestamp when formation start actually happened |
+| `delta_seconds` | number | Seconds between scheduled and actual start |
+| `source` | string | How the data was derived |
+| `session_type` | string | Type of session (e.g., "Race", "Sprint") |
+| `session_name` | string | Name of the session |
+| `error` | string | Error message if any issue occurred |
 :::info[INFO]
 Available during race and sprint sessions in Replay Mode, and during live F1TV Auth timing when the required extra live data is available.
 :::

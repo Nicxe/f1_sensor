@@ -1,18 +1,17 @@
 ---
 id: replay-seeking
 title: Align and seek a replay
+sidebar_label: Replay synchronization
 description: Use the replay playbar, 30-second buttons and verified lap or qualifying markers without losing track of event behavior.
 toc_max_heading_level: 3
 ---
 
-Load a session with [Replay Mode](/features/replay-mode), then use these controls to match your recording. Rewinding can emit historical events again, including notifications, lights and incident alerts.
+Load a session in [Replay Mode](/features/replay-mode). Drag the playbar for a large jump, use the 30-second buttons for small corrections or choose a verified marker.
 
 ## Replay Seek Controls
 :::warning[Replay events can run again]
-Seeking backward can replay historical state changes again. Automations, notifications, and incident alerts that react to replayed events may run again when those events are replayed.
+Rewinding can trigger the same lights, notifications and incident alerts again. Check your automations before seeking.
 :::
-
-The replay seek controls help you line up Home Assistant with the F1 broadcast you are watching. You can use the draggable playbar for larger adjustments, or the 30-second buttons for small catch-up steps.
 
 ### Dragging the playbar
 

@@ -1,12 +1,15 @@
 ---
 id: straight-mode
 title: "Straight Mode"
-description: "Active-aero permission in the circuit’s designated Straight Mode zones."
+description: "Check whether active aero is permitted in the designated Straight Mode zones."
+keywords: ["sensor.f1_straight_mode"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Use `sensor.f1_straight_mode` to see which active-aero setting is permitted in the designated zones for the current session. The state describes permission. Individual drivers choose when to activate their wings.
+Check whether active aero is permitted in the designated Straight Mode zones.
+
+Individual drivers choose when to activate their wings. This sensor only reports permission.
 
 <EntityMeta id="straight-mode" />
 

@@ -1,9 +1,12 @@
 ---
 id: track-map-markings
 title: Track Map circuit markings and sources
+sidebar_label: Track Map sources
 description: Choose optional circuit layers and inspect their reviewed seasons, baseline sources and coverage limits.
 toc_max_heading_level: 3
 ---
+
+import {Figure} from '@site/src/components/Docs';
 
 Circuit markings are optional layers in the [Track map module](/features/track-map). The circuit outline, car positions and static markings have separate availability.
 
@@ -14,6 +17,13 @@ The optional circuit markings are experimental. Their positions may need correct
 :::
 
 In the modular card editor, select the start/finish line, corner numbers, sector boundaries, speed trap, and detection and activation points separately. Markings are available only when the session year, circuit layout, and map geometry match a reviewed source. The map uses a solid start/finish line, smaller dashed sector lines, compact corner numbers, and small ticks for speed and activation points. Markings remain visible when a car passes; the expandable list below the map gives their full descriptions. The card says when a selected marking has no verified position for the session.
+
+<details>
+<summary>See the start line and sector boundaries in Abu Dhabi</summary>
+
+<Figure src="/img/cards/examples/replay-map-sectors.png" width={448} height={720} alt="Abu Dhabi circuit with the start line by PIA and dashed boundaries for sectors two and three." caption="This replay uses the previous season’s map for the markings. The notice below the circuit identifies that limitation." />
+
+</details>
 
 These choices belong to each Track map module. Clear **Show car markers** under
 **Module options** to show the circuit without cars, and add **Driver positions

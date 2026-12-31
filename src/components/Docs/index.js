@@ -1,11 +1,16 @@
-import React, {useId, useState} from 'react';
+import React, {useId, useRef, useState} from 'react';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {entityCatalog, getEntityReference} from '@site/src/data/docsCatalog';
 import styles from './styles.module.css';
 
-export function NativeDetails({summary, children}) {
-  return <details className={styles.nativeDetails}><summary>{summary}</summary>{children}</details>;
+function searchText(value) {
+  return value.toLowerCase().replace(/[._-]+/g, ' ').trim();
+}
+
+function matches(query, fields) {
+  const text = searchText(fields.join(' '));
+  return searchText(query).split(/\s+/).every(term => text.includes(term));
 }
 
 export function EntityMeta({id}) {
@@ -14,7 +19,7 @@ export function EntityMeta({id}) {
   return (
     <div className={styles.entityMeta}>
       <p><strong>Standard {entry.entityIds.length === 1 ? 'entity ID' : 'entity IDs'}</strong>{' '}{entry.entityIds.map(entityId => <code key={entityId}>{entityId}</code>)}</p>
-      <p><Link to={entry.scope === 'live' ? '/entities/live-data#availability-model' : '/entities/static-data'}>{entry.availability}</Link><span aria-hidden="true"> · </span><Link to="/reference/overview#entity-ids">Your IDs may differ</Link></p>
+      <p><Link to={entry.scope === 'replay' ? '/features/replay-mode#replay-marshal-flags' : entry.scope === 'live' ? '/entities/live-data#availability-model' : '/entities/static-data'}>{entry.availability}</Link><span aria-hidden="true"> · </span><Link to="/reference/overview#entity-ids">Your IDs may differ</Link></p>
     </div>
   );
 }
@@ -27,6 +32,7 @@ export function RelatedReferences({id}) {
 
 export function EntityCatalog({scope, children}) {
   const id = useId();
+  const search = useRef(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All topics');
   const [availability, setAvailability] = useState('All data sources');
@@ -43,30 +49,49 @@ export function EntityCatalog({scope, children}) {
     || (anchor === slug(entry.category) && entries.find(item => item.category === entry.category)?.id === entry.id));
   const categories = [...new Set(entries.map(entry => entry.category))];
   const sources = [...new Set(entries.map(entry => entry.availability))];
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const visible = entries.filter(entry => (
     (category === 'All topics' || entry.category === category)
     && (availability === 'All data sources' || entry.availability === availability)
-    && terms.every(term => [entry.title, entry.description, entry.category, entry.availability, entry.keywords, ...entry.entityIds].join(' ').toLowerCase().includes(term))
+    && matches(query, [entry.title, entry.description, entry.category, entry.availability, entry.keywords, ...entry.entityIds])
   ));
-  const filtered = query || category !== 'All topics' || availability !== 'All data sources';
+  const filtered = query.trim() || category !== 'All topics' || availability !== 'All data sources';
   return (
     <section className={styles.entityCatalogue} aria-label="Entity reference catalogue">
       <div className={styles.catalogControls}>
-        <div className={styles.catalogSearch}><label htmlFor={`${id}-search`}>Find an entity or attribute</label><input id={`${id}-search`} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try yellow, weather, f1_pitstops…" /></div>
+        <div className={styles.catalogSearch}><label htmlFor={`${id}-search`}>Find an entity or attribute</label><input ref={search} id={`${id}-search`} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try yellow, weather, f1_pitstops…" /></div>
         <div><label htmlFor={`${id}-topic`}>Topic</label><select id={`${id}-topic`} value={category} onChange={event => setCategory(event.target.value)}><option>All topics</option>{categories.map(item => <option key={item}>{item}</option>)}</select></div>
         <div><label htmlFor={`${id}-source`}>Data source</label><select id={`${id}-source`} value={availability} onChange={event => setAvailability(event.target.value)}><option>All data sources</option>{sources.map(item => <option key={item}>{item}</option>)}</select></div>
       </div>
-      <div className={styles.catalogSummary}><p className={styles.count} role="status">{visible.length} of {entries.length} entity references</p>{filtered && <button type="button" onClick={() => {setQuery(''); setCategory('All topics'); setAvailability('All data sources');}}>Clear filters</button>}</div>
-      {visible.length === 0 ? <p>No matching entities. Try a shorter term or clear the filters. For event payloads and playback helpers, use the reference links above.</p> : <ul className={styles.entityList}>{visible.map(entry => <li key={entry.id}><article>{anchorsFor(entry).map(anchor => <Link key={anchor} id={anchor} aria-hidden="true" className={styles.catalogAnchor} />)}<div className={styles.entityCardHeader}><span className={styles.eyebrow}>{entry.category}</span><span className={styles.sourceLabel}>{entry.availability}</span></div><h3><Link to={entry.href}>{entry.title}</Link></h3><p>{entry.description}</p><div className={styles.entityIds}>{entry.entityIds.map(entityId => <code key={entityId}>{entityId}</code>)}</div></article></li>)}</ul>}
+      <div className={styles.catalogSummary}><p className={styles.count} role="status">{visible.length} of {entries.length} entity references</p>{filtered && <button type="button" onClick={() => {search.current?.focus(); setQuery(''); setCategory('All topics'); setAvailability('All data sources');}}>Clear filters</button>}</div>
+      {visible.length === 0 ? (
+        <p>No matching entities. Try a shorter term or clear the filters.</p>
+      ) : (
+        <ul className={styles.entityList} role="list">
+          {visible.map(entry => (
+            <li key={entry.id}>
+              {anchorsFor(entry).map(anchor => <Link key={anchor} id={anchor} aria-hidden="true" className={styles.catalogAnchor} />)}
+              <article>
+                <div className={styles.entityCardHeader}>
+                  <h3><Link to={entry.href}>{entry.title}</Link></h3>
+                  <span className={styles.sourceLabel}>{entry.availability}</span>
+                </div>
+                <p>{entry.description}</p>
+                <div className={styles.entityIds}>
+                  {entry.entityIds.map(entityId => <code key={entityId}>{entityId}</code>)}
+                </div>
+              </article>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className={styles.catalogNote}>Data-source labels are a starting point. Each reference keeps its exact session requirements, unavailable states and exceptions.</p>
     </section>
   );
 }
 
-export function Figure({src, alt, caption, enlarge = true}) {
+export function Figure({src, alt, caption, width, height, enlarge = true}) {
   const imageUrl = useBaseUrl(src);
-  const picture = <img src={imageUrl} alt={alt} loading="lazy" decoding="async" />;
+  const picture = <img src={imageUrl} alt={alt} width={width} height={height} loading="lazy" decoding="async" />;
   return (
     <figure className={styles.figure}>
       {enlarge ? <a href={imageUrl} target="_blank" rel="noreferrer" aria-label={`Open full-size image: ${alt} (new tab)`}>{picture}</a> : picture}
@@ -75,49 +100,49 @@ export function Figure({src, alt, caption, enlarge = true}) {
   );
 }
 
-function GalleryCard({card, compact = false}) {
-  const imageUrl = useBaseUrl(card.image || '/img/logo.svg');
-  const labels = Array.isArray(card.availability) ? card.availability : [card.availability].filter(Boolean);
-  // Native fragment navigation reveals a target inside closed <details>.
-  const target = card.nativeAnchor ? `pathname://${card.href || card.to}` : card.href || card.to;
-  const targetProps = card.nativeAnchor ? {target: '_self'} : {};
-  return (
-    <article className={`${styles.galleryCard} ${compact ? styles.compactGalleryCard : ''}`}>
-      {!compact && <Link to={target} {...targetProps} className={styles.preview} tabIndex={-1} aria-hidden="true">
-        {card.image ? <img src={imageUrl} alt="" loading="lazy" decoding="async" /> : <span className={styles.previewLabel}>{card.title}<span>View setup and configuration</span></span>}
-      </Link>}
-      <div className={styles.galleryBody}>
-        <span className={styles.eyebrow}>{card.category}</span>
-        <h3><Link to={target} {...targetProps}>{card.title}<span aria-hidden="true"> ↗</span></Link></h3>
-        <p>{card.description}</p>
-        {labels.length > 0 && <ul className={styles.badges} aria-label={compact ? 'Source notes' : 'Data availability'}>{labels.map(label => <li key={label}>{label}</li>)}</ul>}
-      </div>
-    </article>
-  );
-}
-
-export function CardGallery({cards, compact = false, itemLabel = 'card', regionLabel = 'Dashboard card catalogue', searchLabel = 'Find a card'}) {
+export function ModuleCatalog({cards}) {
   const id = useId();
-  const allLabel = `All ${itemLabel}s`;
-  const [category, setCategory] = useState(allLabel);
+  const search = useRef(null);
+  const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(false);
-  const categories = [allLabel, ...new Set(cards.map(card => card.category).filter(Boolean))];
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = cards.filter(card => (category === allLabel || card.category === category)
-    && terms.every(term => [card.id, card.title, card.description, card.keywords, ...(card.sources || [])].join(' ').toLowerCase().includes(term)));
-  const filtered = query || category !== allLabel;
-  const results = visible.length ? <div className={styles.gallery}>{visible.map(card => <GalleryCard key={card.id || card.href || card.to} card={card} compact={compact} />)}</div>
-    : <p>No matching {itemLabel}s. Try a shorter term or clear the filters.</p>;
+  const topics = [...new Set(cards.map(card => card.category))];
+  const visible = cards.filter(card =>
+    (!category || card.category === category)
+    && matches(query, [card.id, card.title, card.category, card.description,
+      card.keywords, ...card.sources, ...card.availability])
+  );
+
   return (
-    <section className={styles.catalogue} aria-label={regionLabel}>
-      {compact && <noscript><p>Search and topic filters need JavaScript. Expand the module list below to browse every guide.</p></noscript>}
-      {compact ? <div className={styles.cardFinderControls}>
-        <div><label htmlFor={`${id}-search`}>{searchLabel}</label><input id={`${id}-search`} type="search" value={query} onChange={event => {setQuery(event.target.value); setExpanded(true);}} placeholder="Try minisectors, radio, strategy…" /></div>
-        <div><label htmlFor={`${id}-topic`}>Module topic</label><select id={`${id}-topic`} value={category} onChange={event => {setCategory(event.target.value); setExpanded(true);}}>{categories.map(item => <option key={item}>{item}</option>)}</select></div>
-      </div> : categories.length > 2 && <div className={styles.filters} role="group" aria-label="Filter dashboard cards">{categories.map(item => <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}</div>}
-      <div className={styles.catalogSummary}><p className={styles.count} role="status">{visible.length} of {cards.length} {itemLabel}s{category !== allLabel && ` · ${category}`}</p>{filtered && <button type="button" onClick={() => {setQuery(''); setCategory(allLabel); setExpanded(true);}}>Clear filters</button>}</div>
-      {compact ? <details className={styles.moduleResults} open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}><summary>Browse {visible.length} {visible.length === 1 ? itemLabel : `${itemLabel}s`}</summary>{results}</details> : results}
+    <section className={styles.catalogue} aria-label="Dashboard module catalogue">
+      <div className={styles.cardFinderControls}>
+        <div>
+          <label htmlFor={`${id}-search`}>Find a module</label>
+          <input ref={search} id={`${id}-search`} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try radio, leaderboard, strategy…" />
+        </div>
+        <div>
+          <label htmlFor={`${id}-topic`}>Module topic</label>
+          <select id={`${id}-topic`} value={category} onChange={event => setCategory(event.target.value)}>
+            <option value="">All modules</option>
+            {topics.map(topic => <option key={topic}>{topic}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className={styles.catalogSummary}>
+        <p className={styles.count} role="status">{visible.length} of {cards.length} modules</p>
+        {(query || category) && <button type="button" onClick={() => {search.current?.focus(); setQuery(''); setCategory('');}}>Clear filters</button>}
+      </div>
+      {visible.length === 0 && <p>No matching modules. Try a shorter term or clear the filters.</p>}
+      <div className={styles.moduleList}>
+        {visible.map(card => (
+          <article key={card.id}>
+            <h3><Link to={card.href}>{card.title}</Link></h3>
+            <div>
+              <p>{card.description}</p>
+              <span className={styles.sourceLabel}>{card.availability.join(' · ')}</span>
+            </div>
+          </article>
+        ))}
+      </div>
     </section>
   );
 }

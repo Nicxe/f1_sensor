@@ -1,12 +1,13 @@
 ---
 id: next-race-weather
 title: "Next Race Weather"
-description: "Native current conditions and forecasts for the next race circuit \u2014 state, attributes, and examples for F1 Sensor."
+description: "Use Home Assistant’s weather card to check conditions and forecasts for the next circuit."
+keywords: ["weather.f1_weather", "weather forecast"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Native current conditions and forecasts for the next race circuit.
+Use Home Assistant’s weather card to check conditions and forecasts for the next circuit.
 
 <EntityMeta id="next-race-weather" />
 
@@ -32,22 +33,22 @@ The entity supports Home Assistant's hourly, daily, and twice-daily forecast typ
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| temperature | number | Current air temperature |
-| humidity | number | Current relative humidity (%) |
-| cloud_coverage | number | Current cloud cover (%) |
-| wind_speed | number | Current wind speed |
-| wind_gust_speed | number | Current wind gust speed |
-| wind_bearing | number | Current wind direction in degrees |
-| visibility | number | Current visibility |
-| race_start | string | Race start timestamp |
-| race_forecast_available | boolean | Whether a forecast for race start is available |
-| season | string | Season year for the next race |
-| round | string | Round number for the next race |
-| race_name | string | Grand Prix name |
-| circuit_id | string | Circuit identifier |
-| circuit_name | string | Circuit name |
-| circuit_locality | string | City/area |
-| circuit_country | string | Country |
+| `temperature` | number | Current air temperature |
+| `humidity` | number | Current relative humidity (%) |
+| `cloud_coverage` | number | Current cloud cover (%) |
+| `wind_speed` | number | Current wind speed |
+| `wind_gust_speed` | number | Current wind gust speed |
+| `wind_bearing` | number | Current wind direction in degrees |
+| `visibility` | number | Current visibility |
+| `race_start` | string | Race start timestamp |
+| `race_forecast_available` | boolean | Whether a forecast for race start is available |
+| `season` | string | Season year for the next race |
+| `round` | string | Round number for the next race |
+| `race_name` | string | Grand Prix name |
+| `circuit_id` | string | Circuit identifier |
+| `circuit_name` | string | Circuit name |
+| `circuit_locality` | string | City/area |
+| `circuit_country` | string | Country |
 
 :::info[Existing weather sensor]
 The existing `sensor.f1_weather` remains available for backward compatibility and for the F1 Sensor card's Weather modules.

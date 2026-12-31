@@ -1,25 +1,25 @@
 ---
 id: starting-grid
 title: "Starting Grid"
-description: "Provisional or confirmed Sprint/Race starting grid \u2014 state, attributes, and examples for F1 Sensor."
+description: "Check whether the starting order for the next sprint or Grand Prix is provisional or confirmed."
+keywords: ["sensor.f1_starting_grid", "grid order pole position"]
 ---
 
 import {EntityMeta, RelatedReferences, FlowSteps} from '@site/src/components/Docs';
 
-Provisional or confirmed Sprint/Race starting grid.
+Check whether the starting order for the next sprint or Grand Prix is provisional or confirmed.
 
 <EntityMeta id="starting-grid" />
 
 <span id="state-and-attributes"></span>
 
-`sensor.f1_starting_grid` - Current weekend starting grid for the next relevant Sprint or Race. The sensor keeps old grid data from previous weekends from appearing as current data, and clears the grid when the related start is no longer relevant.
+Current weekend starting grid for the next relevant Sprint or Race. The sensor keeps old grid data from previous weekends from appearing as current data, and clears the grid when the related start is no longer relevant.
 
 On a normal race weekend, the sensor builds a Race grid from Qualifying. On a sprint weekend, it first builds a Sprint grid from Sprint Qualifying, then clears that grid after the Sprint and builds the Race grid from Qualifying.
 
 ## State
 
-State type: enum.
-- One of: `waiting_for_sprint_qualifying`, `waiting_for_qualifying`, `collecting`, `provisional`, `confirmed`, `unavailable`, `completed`.
+The possible values are `waiting_for_sprint_qualifying`, `waiting_for_qualifying`, `collecting`, `provisional`, `confirmed`, `unavailable`, `completed`.
 
 | Value | Description |
 | --- | --- |
@@ -82,41 +82,41 @@ If Home Assistant first connects after a Sprint or Race has started and the live
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| status | string | Same value as the sensor state |
-| grid_context | string | `sprint`, `race`, or `none`, depending on which start the grid applies to |
-| weekend_key | string | Weekend identifier used to keep restored data scoped to the current race weekend |
-| weekend_format | string | `normal`, `sprint`, or `unknown` |
-| meeting_name | string | Race weekend name |
-| session_key | string | Source session identifier when available |
-| source_session_name | string | Session used to build the current grid, such as `Sprint Qualifying`, `Qualifying`, `Sprint`, or `Race` |
-| target_session_name | string | Session the grid applies to, such as `Sprint` or `Race` |
-| source | string | `live_timing_qualifying`, `live_timing_archive`, `live_timing_gridpos`, or `null` |
-| source_updated_at | string | ISO-8601 timestamp for the last source update |
-| cleared_at | string | ISO-8601 timestamp when the grid was cleared |
-| cleared_reason | string | Reason the grid was cleared, such as `new_weekend`, `sprint_completed`, `race_completed`, or `ambiguous_grid_position` |
-| grid_count | number | Number of drivers in the grid |
-| grid | list | Ordered starting grid rows |
+| `status` | string | Same value as the sensor state |
+| `grid_context` | string | `sprint`, `race`, or `none`, depending on which start the grid applies to |
+| `weekend_key` | string | Weekend identifier used to keep restored data scoped to the current race weekend |
+| `weekend_format` | string | `normal`, `sprint`, or `unknown` |
+| `meeting_name` | string | Race weekend name |
+| `session_key` | string | Source session identifier when available |
+| `source_session_name` | string | Session used to build the current grid, such as `Sprint Qualifying`, `Qualifying`, `Sprint`, or `Race` |
+| `target_session_name` | string | Session the grid applies to, such as `Sprint` or `Race` |
+| `source` | string | `live_timing_qualifying`, `live_timing_archive`, `live_timing_gridpos`, or `null` |
+| `source_updated_at` | string | ISO-8601 timestamp for the last source update |
+| `cleared_at` | string | ISO-8601 timestamp when the grid was cleared |
+| `cleared_reason` | string | Reason the grid was cleared, such as `new_weekend`, `sprint_completed`, `race_completed`, or `ambiguous_grid_position` |
+| `grid_count` | number | Number of drivers in the grid |
+| `grid` | list | Ordered starting grid rows |
 
 ### `grid` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| grid_position | number | Starting grid position |
-| qualifying_position | number | Original qualifying position |
-| racing_number | string | Car number |
-| tla | string | Driver TLA |
-| driver_name | string | Driver name |
-| team_name | string | Team name |
-| team_color | string | Team color |
-| qualifying_time | string | Best qualifying time used for the grid row |
-| qualifying_time_secs | number | Best qualifying time in seconds |
-| qualifying_segment | string | Q/SQ segment, such as `Q3` or `SQ3` |
-| qualifying_lap | number | Lap number for the qualifying time |
-| segment_times | list | Segment timing details used to derive the row |
-| grid_delta | number | Difference between grid position and qualifying position |
-| changed_from_qualifying | boolean | True when penalties or grid updates moved the driver |
-| source | string | Source used for this grid row |
-| grid_context | string | `sprint` or `race` |
+| `grid_position` | number | Starting grid position |
+| `qualifying_position` | number | Original qualifying position |
+| `racing_number` | string | Car number |
+| `tla` | string | Driver TLA |
+| `driver_name` | string | Driver name |
+| `team_name` | string | Team name |
+| `team_color` | string | Team color |
+| `qualifying_time` | string | Best qualifying time used for the grid row |
+| `qualifying_time_secs` | number | Best qualifying time in seconds |
+| `qualifying_segment` | string | Q/SQ segment, such as `Q3` or `SQ3` |
+| `qualifying_lap` | number | Lap number for the qualifying time |
+| `segment_times` | list | Segment timing details used to derive the row |
+| `grid_delta` | number | Difference between grid position and qualifying position |
+| `changed_from_qualifying` | boolean | True when penalties or grid updates moved the driver |
+| `source` | string | Source used for this grid row |
+| `grid_context` | string | `sprint` or `race` |
 
 :::info
 The grid is provisional when it is built from qualifying timing and confirmed when final starting grid data becomes available. The `grid` attribute is marked as unrecorded to avoid storing large race-weekend data in the Home Assistant recorder.

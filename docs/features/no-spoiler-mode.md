@@ -4,14 +4,14 @@ title: No Spoiler Mode
 description: Freeze spoiler-sensitive information before a session, watch with Replay Mode, and choose when to reveal results.
 ---
 
-Turn on No Spoiler Mode **before the session starts** when you plan to watch later. It holds spoiler-sensitive information in F1 Sensor while schedule information remains useful.
+Turn on No Spoiler Mode **before the session starts** when you plan to watch later. The switch applies to **all F1 Sensor installations** in Home Assistant. Schedules remain visible.
 
 ## The complete workflow
 
-1. **Before watching:** turn on `switch.f1_no_spoiler_mode` and check that it is on.
-2. **During the live session:** F1 Sensor holds spoiler-sensitive updates and stops the live connection. This is not a recording of the session.
-3. **When you are ready:** load the completed session in [Replay Mode](/features/replay-mode). Archived data can drive your dashboard and automations while you watch.
-4. **After watching:** turn No Spoiler Mode off when you are ready for current results and standings.
+1. On the F1 Sensor **System** device, turn on **No Spoiler Mode** (`switch.f1_no_spoiler_mode`). Check that the switch stays on.
+2. **During the live session**, F1 Sensor pauses spoiler-sensitive updates and stops the live connection. It does not record the session.
+3. **When you are ready**, load the completed session in [Replay Mode](/features/replay-mode). Archived data can drive your dashboard and automations while you watch.
+4. **After watching**, turn No Spoiler Mode off when you are ready for current results and standings.
 
 ## What to expect
 

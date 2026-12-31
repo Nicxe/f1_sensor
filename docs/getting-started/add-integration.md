@@ -4,49 +4,36 @@ title: Configure F1 Sensor
 description: Choose your data, enable live features, and find the entities created by F1 Sensor.
 ---
 
-Choose the live features and Home Assistant entities you need, then build your dashboard. Complete [installation and restart](/getting-started/installation) first.
+Start with the included dashboard card. Turn on live timing if you want to follow a session or make your lights react to flags.
 
-[![Open your Home Assistant instance and start configuration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start?domain=f1_sensor)
+## Open setup {/* #manual-configuration */}
 
-## Manual Configuration
-
-If the button above does not work, you can also perform the following steps manually:
-
-1. Browse to your Home Assistant instance.
-2. Go to **Settings > Devices & Services**.
-3. In the bottom right corner, select the **Add Integration** button.
-4. From the list, select **F1 Sensor**.
-5. Follow the on-screen instructions to complete the setup.
+If the form is already open, go straight to the settings below. Otherwise, after [installation](/getting-started/installation), select **Settings → Devices & services → Add integration → F1 Sensor** or [open setup in Home Assistant](https://my.home-assistant.io/redirect/config_flow_start?domain=f1_sensor).
 
 ## Choose modules and sensors separately
 
-Add the modules you want in the **F1 Sensor** card. Their [data is available automatically](/features/card-data-and-sensors), independently of sensor exposure. There is no separate card-data checklist.
+Add modules in the **F1 Sensor** card editor. The card requests its data automatically. Select **Enabled sensors** for anything you use in automations, templates, standard cards or older dashboards.
 
-Select only the entities you want to use in Home Assistant, such as Next race and weather for standard cards, or Track Status for a light automation. You can change sensor choices later in the integration settings. Keep entities used by automations, templates or older F1 cards; reducing the selection can remove their registry entries.
-
-Existing installations keep their sensor choices and start normally after updating. See [the automatic card data upgrade notice](/getting-started/required-data-choice).
+Keep your current choices when upgrading. Removing a selection can delete its registry entry and affect existing automations. [Read the upgrade notice](/getting-started/required-data-choice) before reducing the list.
 
 ## Configuration choices
 
-The setup form controls live access and the entities exposed in Home Assistant. The modular card gets data for its modules automatically; sensor selection is for automations, templates, standard cards and older F1 cards.
+Change these choices later in **Settings → Devices & services → F1 Sensor**. Use **Reconfigure** for live settings.
 
 | Setting | What to choose |
 | --- | --- |
 | **Device name** | Keep the default unless you run multiple F1 Sensor entries |
+| **Install the F1 Sensor dashboard card** | Leave this on to make the card available in the dashboard editor |
 | **Enabled sensors** | Select the static, live, and helper entities you want Home Assistant to create |
-| **Enable live F1 API** | Turn this on for live session status, track status, Safety Car, Race Control, weather, timing, tyres, and incident alerts |
-| **First day of race week** | Choose when `binary_sensor.f1_race_week` should turn on for your dashboards and automations |
+| **Enable live F1 API** | Off by default. Turn it on for live session status, track status, Safety Car, Race Control, weather, timing, tyres, and incident alerts |
+| **First day of race week** | Monday by default. Choose when `binary_sensor.f1_race_week` should turn on for your dashboards and automations |
 | **Connect F1TV access with Token Helper** | Optional. Connect account access for Replay Mode, Formula 1 timing archives, or extra live features such as Track Map, Pit Stops, Team Radio, Championship Prediction and earlier incident candidates |
 
 ## Live data setup
 
-Enable **Enable live F1 API** for live session data, whether you display it in modular cards or selected entities. Public live timing works without F1TV pairing: session status, track flags, Safety Car, Race Control, weather, driver timing, tyres and confirmed incident alerts are available when the source publishes them.
+[Public live timing](/features/live-timing) works without pairing. The live setting applies to both the dashboard and the entities you select. To match a TV broadcast, set an initial delay and [calibrate it while watching](/features/live-delay).
 
-When live data is enabled, you can set an initial delay and then [calibrate Live Delay with your TV](/features/live-delay). Measure your own broadcast; no universal delay fits every service.
-
-Optional [F1TV access](/features/f1tv-auth) can enable or improve Track Map, Pit Stops, Team Radio, Championship Prediction, formation start and earlier incident candidates when the account receives the required live feeds. For practical pairing steps, use [Connect optional F1TV access](/help/f1tv-auth-setup).
-
-Replay Mode is separate. It downloads the completed-session timing archive using connected Formula 1 account access. It can show data that needed extra permissions live, but only when the archive contains it. See [Replay Mode](/features/replay-mode) and [Incident Detection](/features/incident-detection).
+Check [account requirements](/features/f1tv-auth#availability-matrix) for extra feeds. [Replay Mode](/features/replay-mode) uses archived timing files. A recording can include data the account could not receive live.
 
 ## Check your setup
 
@@ -55,9 +42,9 @@ Replay Mode is separate. It downloads the completed-session timing archive using
 3. If you enabled live data, an inactive live state between sessions is normal. Use [data availability](/features/f1tv-auth) before treating waiting as a setup error.
 4. For an automation, confirm that its required entities are selected, then use a [device trigger or blueprint](/automation).
 
-## Device Structure
+## Device structure
 
-The integration organizes all entities across **six dedicated sub-devices**, which appear under **Settings > Devices & Services > Devices** in Home Assistant.
+Find the six F1 Sensor devices under **Settings → Devices & services → Devices**.
 
 | Device | What it contains |
 | --- | --- |
@@ -70,11 +57,11 @@ The integration organizes all entities across **six dedicated sub-devices**, whi
 
 *Entities marked with an asterisk depend on either [Replay Mode](/features/replay-mode) or optional [F1TV Auth](/features/f1tv-auth), depending on whether you are using historical replay data or extra live timing data.
 
-Each device exposes its own set of [device automation triggers](/automation#device-automation-triggers), making it straightforward to build automations directly from the UI without writing YAML.
+See [available device triggers](/reference/device-triggers) to choose a device in the automation editor.
 For device changes in older releases, see [upgrading an existing setup](/getting-started/release-channels#upgrading-an-existing-setup).
 
 ## Find your entities
 
 This documentation always refers to the standard `entity_id`, for example `sensor.f1_track_status` or `binary_sensor.f1_safety_car`.
 
-Display names in Home Assistant can be localized, and older installations may already have different registry IDs. When you search in Home Assistant, search for the `f1_` suffix or check the entity’s `entity_id` in the entity settings instead of relying on the display name alone.
+Display names in Home Assistant can be localized, and older installations may already have different registry IDs. When you search in Home Assistant, search for `f1_` or check the entity’s `entity_id` in the entity settings instead of relying on the display name alone.

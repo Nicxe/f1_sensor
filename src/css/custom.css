@@ -7,7 +7,7 @@
   --ifm-color-primary-light: #d01a36;
   --ifm-color-primary-lighter: #da1c38;
   --ifm-color-primary-lightest: #e6324c;
-  --ifm-background-color: #f7f6f2;
+  --ifm-background-color: #fafaf9;
   --ifm-background-surface-color: #ffffff;
   --ifm-font-color-base: #182129;
   --ifm-font-family-base: 'Source Sans 3', sans-serif;
@@ -16,22 +16,22 @@
   --ifm-font-size-base: 18px;
   --ifm-line-height-base: 1.65;
   --ifm-code-font-size: 88%;
-  --ifm-code-background: #ebeae5;
-  --ifm-navbar-background-color: #f7f6f2;
-  --ifm-navbar-height: 4rem;
+  --ifm-code-background: #eceff1;
+  --ifm-navbar-background-color: #fafaf9;
+  --ifm-navbar-height: 3.6rem;
   --ifm-navbar-shadow: none;
   --ifm-footer-background-color: #15191e;
   --ifm-menu-color: #47505a;
   --ifm-menu-color-background-active: #bd18310b;
-  --ifm-toc-border-color: #dcdedb;
-  --ifm-table-border-color: #dcdedb;
+  --ifm-toc-border-color: #dce0e2;
+  --ifm-table-border-color: #dce0e2;
   --ifm-table-stripe-background: #18212903;
   --ifm-global-radius: 0.35rem;
   --docusaurus-highlighted-code-line-bg: #bd18310d;
-  --f1-border: #dcdedb;
+  --f1-border: #dce0e2;
   --f1-muted: #59616a;
   --f1-panel: #ffffff;
-  --f1-panel-muted: #efeee9;
+  --f1-panel-muted: #eff1f2;
   --f1-ink: #182129;
   --f1-accent-soft: #bd18310b;
 }
@@ -66,7 +66,7 @@ body { -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--ifm-color-primary); color: var(--ifm-background-color); }
 a { text-underline-offset: 0.18em; }
 .markdown p a, .markdown li > a, .markdown td a, .markdown dd a { text-decoration: underline; }
-a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--ifm-color-primary); outline-offset: 4px; }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--ifm-color-primary); outline-offset: 4px; }
 .navbar { --ifm-navbar-search-input-placeholder-color: var(--f1-ink); border-bottom: 1px solid var(--f1-border); padding-inline: 1.6rem; }
 .theme-announcement-bar .close { color: inherit; opacity: 1; }
 .navbar__brand { gap: 0.35rem; flex-shrink: 0; }
@@ -77,11 +77,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .navbar__link { font-size: 0.88rem; font-weight: 600; }
 .navbar-version-chip { font-size: 0.7rem; }
 .navbar-channel-menu { font-size: 0.76rem; white-space: nowrap; }
-@media (min-width: 997px) and (max-width: 1199px) {
-  .navbar { --ifm-navbar-item-padding-horizontal: 0.4rem; padding-inline: 1rem; }
+@media (min-width: 997px) and (max-width: 1299px) {
+  .navbar { --ifm-navbar-item-padding-horizontal: 0.32rem; padding-inline: 1rem; }
   .navbar__title { font-size: 1.2rem; }
   .navbar__link { white-space: nowrap; }
-  .navbar .navbar__search-input { width: 7rem; }
+  .navbar .navbar__search-input { width: 6rem; }
+  .navbar__link { font-size: 0.82rem; }
   .navbar .navbar__search kbd { display: none; }
 }
 .theme-doc-sidebar-container { border-right-color: var(--f1-border) !important; }
@@ -89,23 +90,23 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .menu__link { padding: 0.45rem 0.65rem; border-radius: 0.2rem; }
 .menu__link--active { font-weight: 600; }
 .menu__list .menu__list { border-left: 1px solid var(--f1-border); margin-left: 0.8rem; }
-.theme-doc-breadcrumbs { margin-bottom: 1.6rem !important; }
+.theme-doc-breadcrumbs { margin-bottom: 1rem !important; }
 .breadcrumbs__link { font-size: 0.75rem; border-radius: 0.2rem; }
 .markdown { --ifm-h2-vertical-rhythm-top: 2; }
-.markdown h1 { font-size: clamp(2.4rem, 4vw, 3.5rem); line-height: 1.06; letter-spacing: -0.015em; }
-.markdown h2 { font-size: 2rem; line-height: 1.18; padding-top: 0.35rem; }
-.markdown h3 { font-size: 1.5rem; line-height: 1.25; }
+.markdown h1 { font-size: clamp(2rem, 3.2vw, 2.65rem); line-height: 1.06; letter-spacing: -0.015em; }
+.markdown h2 { font-size: 1.65rem; line-height: 1.18; padding-top: 0.35rem; }
+.markdown h3 { font-size: 1.32rem; line-height: 1.25; }
 .markdown h4 { font-size: 1.15rem; }
-.markdown > p, .markdown > ul, .markdown > ol { max-width: 76ch; }
-.markdown > p:first-of-type { font-size: 1.08rem; color: var(--f1-muted); }
+.markdown > p, .markdown > ul, .markdown > ol { max-width: 70ch; }
+.markdown > p:first-of-type { font-size: 1.04rem; color: var(--f1-muted); }
 .markdown li { padding-left: 0.1rem; }
 .markdown img { border-radius: 0.4rem; height: auto; }
 .markdown hr { background: var(--f1-border); height: 1px; margin: 2.5rem 0; }
-.markdown table { width: 100%; font-size: 0.88rem; line-height: 1.5; border-collapse: collapse; }
+.markdown table { display: block; overflow-x: auto; width: 100%; font-size: 0.88rem; line-height: 1.5; border-collapse: collapse; }
 .markdown th { background: var(--f1-panel-muted); text-align: left; font-weight: 600; }
-.markdown th, .markdown td { border-left: 0; border-right: 0; padding: 0.8rem; }
+.markdown th, .markdown td { border-left: 0; border-right: 0; min-width: 7rem; padding: 0.65rem 0.75rem; }
 .markdown td code { overflow-wrap: anywhere; }
-.markdown pre { border: 1px solid var(--f1-border); box-shadow: none; }
+.markdown pre { font-size: 0.88rem; line-height: 1.6; border: 1px solid var(--f1-border); box-shadow: none; }
 /* Prism's bundled light palette has several token colors below AA contrast.
    The renderer sets inline colors, so these scoped overrides need priority. */
 [data-theme='light'] .prism-code .token:is(.comment, .prolog, .doctype, .cdata) { color: #626b75 !important; }
@@ -117,7 +118,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .markdown details { border: 1px solid var(--f1-border); border-radius: 0.35rem; box-shadow: none; }
 .markdown summary { font-weight: 600; }
 .alert { border-width: 1px 1px 1px 3px; border-radius: 0.35rem; box-shadow: none; font-size: 0.92rem; }
-.table-of-contents { font-size: 0.76rem; line-height: 1.5; }
+.table-of-contents { font-size: 0.82rem; line-height: 1.45; }
 .table-of-contents__link--active { font-weight: 600; }
 .pagination-nav__link { background: var(--f1-panel); border-color: var(--f1-border); border-radius: 0.35rem; }
 .pagination-nav__label { font-family: var(--ifm-heading-font-family); font-size: 1.3rem; }
@@ -125,6 +126,31 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .footer__title { font-family: var(--ifm-heading-font-family); font-size: 1.15rem; letter-spacing: 0.02em; }
 .footer__link-item, .footer__copyright { font-size: 0.85rem; }
 .footer__copyright { color: #b6bdc6; }
+/* Reading layout and current location */
+:root { --doc-sidebar-width: 284px; }
+.theme-doc-sidebar-container { background-color: var(--f1-panel); }
+.theme-doc-sidebar-menu > li > .menu__list-item-collapsible .menu__link { font-weight: 600; color: var(--f1-ink); }
+.menu__link[aria-current='page'] { box-shadow: inset 3px 0 var(--ifm-color-primary); }
+.menu__link, .menu__caret { min-height: 2.25rem; }
+.markdown :is(p, li, dd, td, th) code { overflow-wrap: anywhere; }
+.markdown :is(th, td):last-child { min-width: min(14rem, 55vw); }
+.markdown ol > li::marker { font-weight: 700; color: var(--ifm-color-primary); }
+.markdown ol > li + li { margin-top: 0.5rem; }
+.markdown > h2 { border-top: 1px solid var(--f1-border); padding-top: 1.1rem; }
+.markdown > h2:first-of-type { border: 0; padding-top: 0; }
+.theme-doc-markdown .alert { --ifm-alert-padding-vertical: 0.9rem; }
+@media (min-width: 997px) {
+  main > .container { padding-inline: clamp(1.25rem, 3vw, 3.5rem); }
+  .theme-doc-markdown { padding-bottom: 0.5rem; }
+}
+@media (max-width: 996px) {
+  .menu__link, .menu__caret { min-height: 44px; }
+  .theme-doc-breadcrumbs { margin-bottom: 0.65rem !important; }
+  .theme-doc-toc-mobile { margin-bottom: 1rem !important; }
+  .breadcrumbs__item:last-child, .breadcrumbs__item:nth-last-child(2)::after { display: none; }
+  .markdown > h2 { margin-top: 1.65rem; }
+  .theme-doc-markdown > table { overscroll-behavior-inline: contain; }
+}
 /* The welcome page uses an editorial layout and the native navbar. */
 body:has(.f1-home) .theme-doc-sidebar-container,
 body:has(.f1-home) .theme-doc-breadcrumbs,
@@ -145,10 +171,13 @@ body:has(.f1-home) main > .container > .row > .col { max-width: 100% !important;
   :root { --ifm-font-size-base: 17px; }
   .navbar__title { font-size: 1.2rem; }
   .navbar-version-chip { display: none; }
-  .markdown table { font-size: 0.8rem; }
+  .markdown table { font-size: 0.89rem; }
   .markdown th, .markdown td { padding: 0.65rem; }
   body:has(.f1-home) main > .container { padding-inline: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+/* With scripting disabled, only show a continuation link for the requested bookmark. */
+.module-bookmarks a:not(:target) { display: none; }
+.module-bookmarks a:target { display: block; margin-block: 0.8rem; font-weight: 600; }

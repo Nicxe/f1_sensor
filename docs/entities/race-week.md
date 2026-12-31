@@ -1,22 +1,22 @@
 ---
 id: race-week
 title: "Race Week"
-description: "on during race week \u2014 state, attributes, and examples for F1 Sensor."
+description: "Show race-week controls only when the next Grand Prix falls in the configured week."
+keywords: ["binary_sensor.f1_race_week"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-on during race week.
+Show race-week controls only when the next Grand Prix falls in the configured week.
 
 <EntityMeta id="race-week" />
 
 <span id="state-and-attributes"></span>
 
-`binary_sensor.f1_race_week` - True when the next race is scheduled in the current calendar week.
+Choose **First day of race week** in the integration settings. Monday is the default. Saturday and Sunday are also available.
 
 ## State
 
-State type: on/off.
 - `on` during weeks containing the next race date; otherwise `off`.
 
 **Example**
@@ -28,11 +28,11 @@ on
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| days_until_next_race | number | Days from today to the next race date |
-| next_race_name | string | Grand Prix name of the next race |
-| schedule_source | string or null | `jolpica` for API data, `official_calendar_fallback` for the temporary 2027 opener, or `null` when no next race is available |
-| race_start_estimated | boolean | `true` for the fallback or when Jolpica has not supplied a race start time; otherwise `false` |
-| schedule_source_url | string or null | Official calendar source for the fallback; otherwise `null` |
+| `days_until_next_race` | number | Days from today to the next race date |
+| `next_race_name` | string | Grand Prix name of the next race |
+| `schedule_source` | string or null | `jolpica` for API data, `official_calendar_fallback` for the temporary 2027 opener, or `null` when no next race is available |
+| `race_start_estimated` | boolean | `true` for the fallback or when Jolpica has not supplied a race start time; otherwise `false` |
+| `schedule_source_url` | string or null | Official calendar source for the fallback; otherwise `null` |
 
 ## Between seasons
 

@@ -4,8 +4,7 @@ title: Collect useful debug logs
 description: Reproduce an F1 Sensor issue, download debug logs, and include the context needed to investigate.
 ---
 
-Debug logging helps you collect useful information when F1 Sensor does not behave as expected.
-Use this page when you are asked to provide logs for a GitHub issue, beta test, replay test, or F1TV Auth problem.
+Capture one occurrence of the problem. Include your Home Assistant and F1 Sensor versions, what you expected and what happened. For live and replay issues, name the session and the time you saw the problem.
 
 :::warning
 Never share F1TV tokens, full `Authorization` headers, cookies, callback URLs, nonce values, or browser session data in an issue, screenshot, log excerpt, or discussion post.
@@ -14,8 +13,7 @@ Redact secrets before sharing logs.
 
 ## Enable debug logging
 
-Home Assistant can enable debug logging for an integration from the UI.
-Use this flow first when you are collecting logs for an issue:
+Start in Home Assistant with the affected installation.
 
 1. Open **Settings**.
 2. Go to **Devices & services**.

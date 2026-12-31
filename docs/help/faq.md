@@ -14,7 +14,7 @@ Use stable for everyday use. Beta is for testing the next release; dev is for de
 
 ### Do I need an API key or a separate weather account?
 
-No API key is required for normal setup or public live timing. Replay Mode requires a Formula 1 account with a valid token; a free account is sufficient. Additional authenticated live features depend on account permissions and session availability. Start with [installation](/getting-started/installation).
+No API key is required for normal setup or public live timing. Replay Mode requires accepted Formula 1 account access. A free account worked for the tested archives. Additional authenticated live features depend on account permissions and session availability. Start with [installation](/getting-started/installation).
 
 ### Can I show the data on an ESPHome display?
 
@@ -28,7 +28,7 @@ Use the **Schedule** module in the [F1 Sensor card](/cards/cards-overview) for w
 
 ### Do I need F1TV Auth or an F1 TV Pro subscription?
 
-Public live timing supports session status, track flags, Race Control, weather, driver timing, tyres and confirmed incident alerts without F1TV Auth. Replay Mode and the integration's archive features require a valid Formula 1 account token, which can come from a free account. This does not establish access to extra live feeds or F1 TV video replays. Read the [account and access guidance](/features/f1tv-auth) before pairing.
+Public live timing supports session status, track flags, Race Control, weather, driver timing, tyres and confirmed incident alerts without F1TV Auth. Replay Mode needs accepted account access. [Historical archive](/features/historical-results) uses published results without pairing. This does not establish access to extra live feeds or F1 TV video replays. Read the [account and access guidance](/features/f1tv-auth) before pairing.
 
 ### Why does Track Map work in replay but not live?
 
@@ -44,7 +44,7 @@ Reported pit counts and timed stop records come from separate data. A positive c
 
 Tyre stints in Strategy analysis are also separate from stop timing. A valid token or a working replay does not prove that every live pit detail is available. See [Pit Stops](/entities/pit-stops) for nullable fields, count semantics and the difference between stationary time, pit-lane time and estimated loss.
 
-The card's [Pit stops module](/cards/modular#show-pit-stops) shows reported counts separately when a driver has no detail records. A live pit-lane duration can add a partial detail row, but cannot fill the missing stationary time or event timestamp.
+The card's [Pit stops module](/cards/pit-stops) shows reported counts separately when a driver has no detail records. A live pit-lane duration can add a partial detail row, but cannot fill the missing stationary time or event timestamp.
 
 ### Why do live sensors stop between sessions?
 

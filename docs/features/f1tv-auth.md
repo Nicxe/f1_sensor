@@ -1,10 +1,12 @@
 ---
 id: f1tv-auth
 title: Data availability and F1TV access
+keywords: [no F1TV account, live timing permissions, free account, subscription, token]
+sidebar_label: F1TV access and data
 description: Compare public live timing with authenticated live, archive media and Replay Mode before connecting F1TV access.
 ---
 
-F1 Sensor works with public live timing without a Formula 1 account token. Connecting a free or paid account can add access, but token validity, account permissions and the data published for a session are separate checks.
+You can follow schedules, flags and public timing without an F1TV account. Connect a Formula 1 account for Replay Mode or additional live feeds.
 
 ## Availability matrix
 
@@ -15,7 +17,16 @@ F1 Sensor works with public live timing without a Formula 1 account token. Conne
 | Recorded timing with Replay Mode | Accepted Formula 1 account access | A free account worked for the tested archive resources; files and coverage vary by session |
 | Published historical classifications | No F1TV Auth | Use [Historical archive](/features/historical-results); it does not start Replay Mode |
 
-For the complete feature-by-feature free/paid comparison, read the [dated availability matrix](/features/f1tv-access-evidence#availability-matrix). Live positions and telemetry were received with the tested paid account and not the tested free account; this is not a guarantee for every paid plan. Pit counts, pit-lane duration and stationary time have separate coverage.
+For the differences between free and paid accounts, [check the dated observations](/features/f1tv-access-evidence#availability-matrix). Coverage varies by session and plan.
+
+## Connect an account
+
+1. Install the [F1TV Token Helper](https://chromewebstore.google.com/detail/f1tv-token-helper-beta/bbpgdcjohdjcechlffloekhpgdbjoafh) in a Chromium browser.
+2. In **Settings → Devices & services → F1 Sensor → Reconfigure**, select **Connect F1TV access with Token Helper**, then **Open website**.
+3. Keep the original pairing tab active and open the extension. Sign in to Formula 1 if prompted. Return to that tab, select **Fetch**, then **Send to Home Assistant**.
+4. After the integration reloads, check `sensor.f1_f1tv_token_status` and try the feature in an appropriate session. If the link expires, [restart pairing from Home Assistant](/help/f1tv-auth-setup#step-1---start-pairing-from-home-assistant).
+
+Never share tokens, callback URLs or pairing screenshots. The helper sends the authorization value to your own Home Assistant instance.
 
 ### What the live checks establish
 
@@ -25,7 +36,7 @@ For the complete feature-by-feature free/paid comparison, read the [dated availa
 
 Public live timing continues when access is missing, expired, invalid or rejected. Connected access adds requests for extra live feeds and for Formula 1 archive discovery, downloads, telemetry and Team Radio media. Your account still needs permission and the session must publish suitable data.
 
-## What works without F1TV Auth
+## What can I watch without an F1TV account? {/* #what-works-without-f1tv-auth */}
 
 Public live timing covers the normal live features most dashboards and automations use:
 
@@ -41,7 +52,7 @@ A quiet event-driven feed does not by itself mean authentication has failed. See
 
 ## What F1TV Auth can add during live sessions
 
-Connected access lets F1 Sensor request additional live feeds for Track Map, Pit Stops, Team Radio, Championship Prediction, formation-start refinement and earlier incident candidates. An accepted token does not guarantee all these features: your account must receive the required feed, and Formula 1 must publish relevant updates during the session.
+Besides the extra feeds in the table, authenticated car data can refine [formation start](/entities/formation-start) and help identify [earlier incident candidates](/features/incident-detection).
 
 ## Account and access requirements {/* #subscription-requirement */}
 
@@ -49,17 +60,15 @@ A free Formula 1 account accessed the tested timing archives, including Replay M
 
 Timing archives do not provide F1 TV video replay access. Formula 1 can change permissions or publication on its unofficial timing API.
 
-:::info[Three separate checks]
-A locally valid token is not proof that Formula 1 accepts it. An accepted token is not proof of every account permission, and a permitted feed can remain quiet when no relevant data is published. Public live timing continues if connected access is missing, expired, invalid or rejected.
+:::info[If a feature stays empty]
+Check the token locally, then confirm that Formula 1 accepts it. The account must have permission for the feed and the session must publish the data.
 :::
 
 ## Token Helper and renewal
 
-[Connect optional F1TV access](/help/f1tv-auth-setup) using the Token Helper. It reads a short-lived token from your own browser session and sends it to your own Home Assistant pairing callback; Home Assistant does not ask for your Formula 1 password.
+Home Assistant does not ask for your Formula 1 password. F1 Sensor tries to renew the token during its final 24 hours, even with your browser closed. Temporary failures are retried. You need to pair again when the underlying session expires, is revoked or is missing from the token.
 
-F1 Sensor attempts renewal during the token's final 24 hours while its saved session is usable. Temporary connection failures are retried and your browser can be closed. Renewal is best effort: the observed underlying session lifetime is about 30 days from sign-in and can be revoked earlier. Tokens without a usable session need manual pairing.
-
-See [token lifetime, status and renewal controls](/help/f1tv-auth-setup#step-3---understand-token-lifetime) for the complete workflow and authenticity checks.
+[Check expiry, renew or clear access](/help/f1tv-auth-setup#step-3---understand-token-lifetime) using the status sensors and controls. The observed session lifetime of about 30 days is measured from sign-in.
 
 ## Privacy and safety
 
@@ -71,12 +80,9 @@ Downloaded diagnostics can include redacted token health and live timing activit
 
 ## Limitations
 
-- Replay Mode and archive access require accepted Formula 1 account access. A free account worked for the tested archive resources; individual files can still be unavailable or rejected.
-- Automatic renewal requires a usable session in the saved token. You still need Token Helper when that session expires or is revoked.
-- Live car telemetry and positions were verified with the tested paid account, not every subscription plan. They were absent with the tested free account.
-- Live driver race information and prediction data were received with the tested paid account during the race. A prediction snapshot does not by itself prove continuously changing predictions.
-- Detailed Pit Stops depend on the fields actually received. Reported counts, pit-lane duration and stationary time have separate coverage; live stationary time remains unverified.
-- Replay Mode uses the same saved authorization as authenticated live features, but archive access does not prove live-feed access.
+- Live driver race information and prediction data arrived with the tested paid account during a race. A single prediction snapshot cannot establish how often predictions change.
+- Pit counts, pit-lane duration and stationary time have separate coverage. Live stationary time remains unverified.
+- Replay Mode uses the same saved authorization as authenticated live features. Access to an archive and permission to receive a live feed are separate.
 
 ## Related pages
 

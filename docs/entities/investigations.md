@@ -1,18 +1,19 @@
 ---
 id: investigations
 title: "Investigations"
-description: "Active steward investigations and pending penalties \u2014 state, attributes, and examples for F1 Sensor."
+description: "Check which incidents the stewards are investigating and which penalties are pending."
+keywords: ["sensor.f1_investigations"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Active steward investigations and pending penalties.
+Check which incidents the stewards are investigating and which penalties are pending.
 
 <EntityMeta id="investigations" />
 
 <span id="state-and-attributes"></span>
 
-`sensor.f1_investigations` - Active steward investigations and pending penalties. Shows only currently relevant information with automatic lifecycle management.
+Active steward investigations and pending penalties. Shows only currently relevant information with automatic lifecycle management.
 
 ## State
 
@@ -28,40 +29,40 @@ Active steward investigations and pending penalties.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| noted | list | Incidents noted but not yet under investigation |
-| under_investigation | list | Active steward investigations |
-| no_further_action | list | Recent NFI decisions (auto-expire after 5 minutes) |
-| penalties | list | Penalties issued but not yet served |
-| last_update | string | ISO-8601 timestamp of last update |
+| `noted` | list | Incidents noted but not yet under investigation |
+| `under_investigation` | list | Active steward investigations |
+| `no_further_action` | list | Recent NFI decisions (auto-expire after 5 minutes) |
+| `penalties` | list | Penalties issued but not yet served |
+| `last_update` | string | ISO-8601 timestamp of last update |
 
 Each entry in `noted` and `under_investigation` contains:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| utc | string | ISO-8601 timestamp when the incident was noted |
-| lap | number | Lap number when the incident occurred |
-| drivers | list | Driver TLAs involved (sorted alphabetically) |
-| racing_numbers | list | Car numbers involved |
-| location | string | Location such as "TURN 7", "PIT LANE" (or null) |
-| reason | string | Reason such as "CAUSING A COLLISION", "LEAVING THE TRACK AND GAINING AN ADVANTAGE" (or null) |
-| after_race | boolean | Whether the investigation will happen after the race (only in `under_investigation`) |
+| `utc` | string | ISO-8601 timestamp when the incident was noted |
+| `lap` | number | Lap number when the incident occurred |
+| `drivers` | list | Driver TLAs involved (sorted alphabetically) |
+| `racing_numbers` | list | Car numbers involved |
+| `location` | string | Location such as "TURN 7", "PIT LANE" (or null) |
+| `reason` | string | Reason such as "CAUSING A COLLISION", "LEAVING THE TRACK AND GAINING AN ADVANTAGE" (or null) |
+| `after_race` | boolean | Whether the investigation will happen after the race (only in `under_investigation`) |
 
 Each entry in `no_further_action` contains the same fields plus:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| nfi_utc | string | ISO-8601 timestamp when NFI was decided (used for auto-expiry) |
+| `nfi_utc` | string | ISO-8601 timestamp when NFI was decided (used for auto-expiry) |
 
 ### `penalties` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| driver | string | Driver TLA who received the penalty |
-| racing_number | string | Car number |
-| penalty | string | Penalty type (e.g., "5 SECOND TIME PENALTY", "DRIVE THROUGH PENALTY") |
-| reason | string | Reason for the penalty |
-| utc | string | ISO-8601 timestamp when penalty was issued |
-| lap | number | Lap number when penalty was issued |
+| `driver` | string | Driver TLA who received the penalty |
+| `racing_number` | string | Car number |
+| `penalty` | string | Penalty type (e.g., "5 SECOND TIME PENALTY", "DRIVE THROUGH PENALTY") |
+| `reason` | string | Reason for the penalty |
+| `utc` | string | ISO-8601 timestamp when penalty was issued |
+| `lap` | number | Lap number when penalty was issued |
 
 ## Examples
 

@@ -1,15 +1,16 @@
 ---
 id: favorite-driver
 title: Follow your favorite driver
+sidebar_label: Favorite Driver
 description: Select a driver once and use their position, timing and pit activity in dashboards and automations.
 ---
 
-Favorite Driver follows the driver you choose and gives you one entity for their position and timing. You can also react when that driver gains a place, enters the pits or retires.
+Select a driver once to follow their position and timing. You can trigger an automation when they gain a place, enter the pits or retire.
 
 ## Enable and select
 
 1. Open **Settings → Devices & services → F1 Sensor → Reconfigure**.
-2. Enable live data and include **Favorite driver** in the enabled features.
+2. Turn on **Enable live F1 API** and select **Favorite driver (live)** under **Enabled sensors**.
 3. Open the **Drivers** device and find `select.f1_favorite_driver`.
 4. Choose the driver's three-letter abbreviation when the driver list is available.
 

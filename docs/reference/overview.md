@@ -1,14 +1,15 @@
 ---
 id: overview
 title: "Entity and automation reference"
+sidebar_label: Find an entity
 description: "Browse all F1 Sensor entities by topic, then look up states, attributes, events, and device triggers."
 ---
 
 import {EntityCatalog} from '@site/src/components/Docs';
 
-Find the exact entity, state, or attribute you need for a dashboard or automation.
+Search by name, entity ID or attribute. Open a result to see when the value updates and how to use it.
 
-[State values](/reference/values) · [Events](/entities/events) · [Controls](#controls) · [Other references](#choose-a-reference)
+[State values](/reference/values) · [Events](/entities/events) · [Actions](/reference/actions) · [Controls](#controls) · [Other references](#choose-a-reference)
 
 ## Find an entity
 
@@ -20,8 +21,6 @@ Find the exact entity, state, or attribute you need for a dashboard or automatio
 <span id="officials-and-incidents"></span>
 </EntityCatalog>
 
-Search by name, entity ID or attribute, then narrow by topic or data source. The full state, nested fields, examples and source limitations remain on each reference page.
-
 ## Choose a reference
 
 | You need | Start here |
@@ -30,6 +29,7 @@ Search by name, entity ID or attribute, then narrow by topic or data source. The
 | Track flag or session phase values | [State values and terminology](/reference/values) |
 | A trigger in the automation editor | [Device triggers](/reference/device-triggers) |
 | An event payload | [Events](/entities/events) |
+| Clear a Race Control log or transcribe a radio clip | [Actions](/reference/actions) |
 | Live Delay helper values and calibration | [Live Delay controls](/reference/live-delay-controls) |
 | Replay selectors, buttons, and media player actions | [Replay controls](/reference/replay-controls) |
 | Token, replay, or connection health | [Diagnostics](/entities/diagnostics) |

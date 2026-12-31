@@ -1,12 +1,13 @@
 ---
 id: current-session
 title: "Current Session"
-description: "Current ongoing session, like Practice 1, Qualification, Race \u2014 state, attributes, and examples for F1 Sensor."
+description: "Identify the practice, qualifying, sprint or race session that F1 Sensor is following."
+keywords: ["sensor.f1_current_session"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Identify the session currently being followed, such as practice, qualifying, or the race.
+Identify the practice, qualifying, sprint or race session that F1 Sensor is following.
 
 <EntityMeta id="current-session" />
 
@@ -28,21 +29,21 @@ Qualifying
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| type | string | Raw `Type` from feed (Practice/Qualifying/Race) |
-| name | string | Raw `Name` (may carry “Sprint”/“Sprint Qualifying”) |
-| number | number | Session number (e.g., 1/2/3 for practice) |
-| session_part | number | Detected session part (e.g., 1/2/3 for Q1/Q2/Q3) when available |
-| meeting_key | number | Meeting key |
-| meeting_name | string | Meeting name |
-| meeting_location | string | Location |
-| meeting_country | string | Country |
-| circuit_short_name | string | Circuit short name |
-| gmt_offset | string | Event GMT offset |
-| start | string | Session start ISO‑8601 |
-| end | string | Session end ISO‑8601 |
-| live_status | string | Raw `SessionStatus` message (`Started`, `Finished`, etc.) |
-| active | boolean | True when live running is active |
-| last_label | string | Last resolved label when not active |
+| `type` | string | Raw `Type` from feed (Practice/Qualifying/Race) |
+| `name` | string | Raw `Name` (may carry “Sprint”/“Sprint Qualifying”) |
+| `number` | number | Session number (e.g., 1/2/3 for practice) |
+| `session_part` | number | Detected session part (e.g., 1/2/3 for Q1/Q2/Q3) when available |
+| `meeting_key` | number | Meeting key |
+| `meeting_name` | string | Meeting name |
+| `meeting_location` | string | Location |
+| `meeting_country` | string | Country |
+| `circuit_short_name` | string | Circuit short name |
+| `gmt_offset` | string | Event GMT offset |
+| `start` | string | Session start ISO‑8601 |
+| `end` | string | Session end ISO‑8601 |
+| `live_status` | string | Raw `SessionStatus` message (`Started`, `Finished`, etc.) |
+| `active` | boolean | True when live running is active |
+| `last_label` | string | Last resolved label when not active |
 
 ## Related references
 

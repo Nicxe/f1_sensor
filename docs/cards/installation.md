@@ -1,6 +1,7 @@
 ---
 id: installation
 title: Install and update the F1 Sensor card
+sidebar_label: Installation and updates
 description: Load the bundled F1 Sensor dashboard card and troubleshoot its browser resource.
 ---
 

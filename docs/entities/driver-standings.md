@@ -1,22 +1,19 @@
 ---
 id: driver-standings
 title: "Driver Standings"
-description: "Current driver championship standings \u2014 state, attributes, and examples for F1 Sensor."
+description: "Look up the championship leader and each driver’s published points and wins."
+keywords: ["sensor.f1_driver_standings"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-:::info[Collection and sensor choices]
-Keep every entity used by templates, older cards and automations selected. Automatic card data does not recreate a removed automation entity. Existing installations keep their sensor choices and continue entity updates and F1 event delivery after upgrading. See [Automatic card data and optional sensors](/features/card-data-and-sensors).
-:::
-
-Current driver championship standings.
+Look up the championship leader and each driver’s published points and wins.
 
 <EntityMeta id="driver-standings" />
 
 <span id="state-and-attributes"></span>
 
-`sensor.f1_driver_standings` - Driver standings snapshot from Jolpica's Ergast-compatible API.
+Driver standings snapshot from Jolpica's Ergast-compatible API.
 
 ## State
 
@@ -31,18 +28,18 @@ Current driver championship standings.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| season | string | Season year |
-| round | string | Round of the standings snapshot |
-| driver_standings | list | Ergast "DriverStandings" array |
+| `season` | string | Season year |
+| `round` | string | Round of the standings snapshot |
+| `driver_standings` | list | Ergast "DriverStandings" array |
 
 ### `driver_standings` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| position | string | Championship position |
-| positionText | string | Position as display text |
-| points | string | Total points |
-| wins | string | Number of wins |
+| `position` | string | Championship position |
+| `positionText` | string | Position as display text |
+| `points` | string | Total points |
+| `wins` | string | Number of wins |
 | Driver | object | Driver information |
 | Constructors | list | List of constructor(s) the driver has raced for |
 
@@ -50,23 +47,23 @@ Current driver championship standings.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| driverId | string | Driver identifier (e.g., "max_verstappen") |
-| permanentNumber | string | Permanent car number |
-| code | string | Three-letter driver code (TLA) |
-| url | string | Wikipedia URL |
-| givenName | string | First name |
-| familyName | string | Last name |
-| dateOfBirth | string | Date of birth (YYYY-MM-DD) |
-| nationality | string | Nationality |
+| `driverId` | string | Driver identifier (e.g., "max_verstappen") |
+| `permanentNumber` | string | Permanent car number |
+| `code` | string | Three-letter driver code (TLA) |
+| `url` | string | Wikipedia URL |
+| `givenName` | string | First name |
+| `familyName` | string | Last name |
+| `dateOfBirth` | string | Date of birth (YYYY-MM-DD) |
+| `nationality` | string | Nationality |
 
 ### `Constructors` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| constructorId | string | Constructor identifier |
-| url | string | Wikipedia URL |
-| name | string | Team name |
-| nationality | string | Team nationality |
+| `constructorId` | string | Constructor identifier |
+| `url` | string | Wikipedia URL |
+| `name` | string | Team name |
+| `nationality` | string | Team nationality |
 
 ## Examples
 

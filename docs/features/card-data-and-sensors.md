@@ -1,6 +1,7 @@
 ---
 id: card-data-and-sensors
 title: Automatic card data and optional sensors
+sidebar_label: Card data and sensors
 description: Add F1 Sensor card modules without choosing data sources or creating matching Home Assistant sensors.
 ---
 

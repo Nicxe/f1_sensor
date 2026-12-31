@@ -1,6 +1,7 @@
 ---
 id: modular-styling
 title: Style the F1 Sensor card with custom CSS
+sidebar_label: Appearance and CSS
 description: Use scoped CSS, stable F1 variables and public parts to customize one F1 Sensor card.
 toc_max_heading_level: 3
 ---

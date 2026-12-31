@@ -5,7 +5,7 @@ export const cardsCatalog = [
     "title": "Overview",
     "category": "Planning",
     "description": "Show the meeting, circuit and countdown, with optional session status, lap progress and session rain risk.",
-    "href": "/cards/cards-overview#overview-module",
+    "href": "/cards/weekend#overview-module",
     "availability": [
       "Schedule and session context"
     ],
@@ -23,31 +23,29 @@ export const cardsCatalog = [
       "session_time_remaining",
       "race_time_to_three_hour_limit",
       "session_rain_risk"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "calendar",
     "title": "Schedule",
     "category": "Planning",
     "description": "Show weekend or season session times, and choose Home Assistant, circuit or UTC time.",
-    "href": "/cards/cards-overview#calendar-module",
+    "href": "/cards/weekend#calendar-module",
     "availability": [
       "Published schedule"
     ],
-    "keywords": "calendar schedule timezone weekend season sessions",
+    "keywords": "calendar schedule timezone weekend season sessions timetable start times",
     "sources": [
       "next_race",
       "current_season"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "weather",
     "title": "Weather",
     "category": "Planning",
     "description": "Compare current conditions, race-start forecasts, track measurements and the session's published rain risk.",
-    "href": "/cards/cards-overview#weather-module",
+    "href": "/cards/weekend#weather-module",
     "availability": [
       "Forecasts and session measurements differ"
     ],
@@ -56,26 +54,24 @@ export const cardsCatalog = [
       "weather",
       "track_weather",
       "session_rain_risk"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "radar",
     "title": "Precipitation radar (beta)",
     "category": "Planning",
     "description": "Play recent precipitation maps and near-term forecasts around a circuit, using LibreWXR radar, satellite estimates and weather models.",
-    "href": "/cards/cards-overview#radar-module",
+    "href": "/cards/weekend#radar-module",
     "availability": [
       "Current weather; ground radar coverage varies"
     ],
-    "keywords": "radar precipitation rain satellite weather map animation librewxr beta",
+    "keywords": "radar precipitation rain satellite weather map animation librewxr beta showers",
     "sources": [
       "current_season",
       "next_race",
       "replay_status",
       "live_delay_number"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "timing",
@@ -86,7 +82,7 @@ export const cardsCatalog = [
     "availability": [
       "Session timing"
     ],
-    "keywords": "positions laps qualifying practice push sectors gaps",
+    "keywords": "positions laps qualifying practice push sectors gaps leaderboard lap times live standings",
     "sources": [
       "driver_positions",
       "driver_list",
@@ -119,16 +115,15 @@ export const cardsCatalog = [
     "title": "Race Control",
     "category": "Session",
     "description": "Read official messages and filter by text, category or driver focus.",
-    "href": "/cards/cards-overview#race-control-module",
+    "href": "/cards/session#race-control-module",
     "availability": [
       "Published Race Control messages"
     ],
-    "keywords": "race control flags yellow safety car stewards",
+    "keywords": "race control flags yellow safety car stewards red",
     "sources": [
       "race_control",
       "current_session"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "team_radio",
@@ -139,7 +134,7 @@ export const cardsCatalog = [
     "availability": [
       "Experimental curated clips"
     ],
-    "keywords": "team radio audio transcription speech driver",
+    "keywords": "team radio audio transcription speech driver recordings messages",
     "sources": [
       "team_radio",
       "driver_list"
@@ -150,7 +145,7 @@ export const cardsCatalog = [
     "title": "Tyres",
     "category": "Session",
     "description": "Choose current tyres per driver or compound statistics, usage and best recorded runs.",
-    "href": "/cards/cards-overview#tyres-module",
+    "href": "/cards/session#tyres-module",
     "availability": [
       "Session tyre data"
     ],
@@ -159,8 +154,7 @@ export const cardsCatalog = [
       "current_tyres",
       "tyre_statistics",
       "driver_list"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "pit_stops",
@@ -184,7 +178,7 @@ export const cardsCatalog = [
     "title": "Incidents",
     "category": "Session",
     "description": "Show steward investigations, penalties or track-limit violations and summaries.",
-    "href": "/cards/cards-overview#incidents-module",
+    "href": "/cards/session#incidents-module",
     "availability": [
       "Investigations and track limits"
     ],
@@ -193,15 +187,14 @@ export const cardsCatalog = [
       "investigations",
       "track_limits",
       "driver_list"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "results",
     "title": "Results",
     "category": "Results",
     "description": "Choose latest race, race or sprint classifications, or the current weekend starting grid.",
-    "href": "/cards/cards-overview#results-module",
+    "href": "/cards/results#results-module",
     "availability": [
       "Classification and grid sources differ"
     ],
@@ -211,15 +204,14 @@ export const cardsCatalog = [
       "season_results",
       "sprint_results",
       "starting_grid"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "teammate_duels",
     "title": "Teammate duels",
     "category": "Results",
     "description": "Choose GP statistics, qualifying, sprint races and retirements for each teammate pairing.",
-    "href": "/cards/cards-overview#teammate-duels-module",
+    "href": "/cards/comparisons#teammate-duels-module",
     "availability": [
       "Published Grand Prix, qualifying or sprint results"
     ],
@@ -229,15 +221,14 @@ export const cardsCatalog = [
       "teammate_gp_stats",
       "teammate_qualifying",
       "teammate_sprint"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "team_statistics",
     "title": "Team statistics",
     "category": "Results",
     "description": "Follow one team, compare selected constructors or sort the whole field by points, podiums, retirements and more.",
-    "href": "/cards/cards-overview#team-statistics-module",
+    "href": "/cards/comparisons#team-statistics-module",
     "availability": [
       "Published results for the current season"
     ],
@@ -247,26 +238,24 @@ export const cardsCatalog = [
       "team_gp_stats",
       "team_sprint_stats",
       "team_qualifying"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "standings",
     "title": "Championship",
     "category": "Results",
     "description": "Follow driver or team standings, with prediction fields when the source supplies them.",
-    "href": "/cards/cards-overview#standings-module",
+    "href": "/cards/results#standings-module",
     "availability": [
       "Prediction coverage is separate"
     ],
-    "keywords": "championship standings drivers constructors teams prediction points",
+    "keywords": "championship standings drivers constructors teams prediction points table",
     "sources": [
       "driver_standings",
       "constructor_standings",
       "championship_prediction_drivers",
       "championship_prediction_teams"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "archive",
@@ -287,7 +276,7 @@ export const cardsCatalog = [
     "title": "Season progression",
     "category": "Results",
     "description": "Chart cumulative points, points per round or wins for selected drivers or teams.",
-    "href": "/cards/cards-overview#progression-module",
+    "href": "/cards/results#progression-module",
     "availability": [
       "Season points and wins"
     ],
@@ -295,15 +284,14 @@ export const cardsCatalog = [
     "sources": [
       "driver_points_progression",
       "constructor_points_progression"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "lap_chart",
     "title": "Lap history chart",
     "category": "Analysis",
     "description": "Compare observed lap times or changes between laps for selected drivers and lap ranges.",
-    "href": "/cards/cards-overview#lap-chart-module",
+    "href": "/cards/lap-history#lap-chart-module",
     "availability": [
       "Observed session laps"
     ],
@@ -312,8 +300,7 @@ export const cardsCatalog = [
       "driver_positions",
       "driver_list",
       "current_session"
-    ],
-    "nativeAnchor": true
+    ]
   },
   {
     "id": "timeline",
@@ -366,7 +353,7 @@ export const cardsCatalog = [
     "availability": [
       "Usable position data required"
     ],
-    "keywords": "track map car positions circuit corners sectors",
+    "keywords": "track map car positions circuit corners sectors gps",
     "sources": [
       "track_map",
       "driver_positions",
@@ -384,7 +371,7 @@ export const cardsCatalog = [
     "availability": [
       "Published session archive"
     ],
-    "keywords": "replay playback watch later seek pause sync archive",
+    "keywords": "replay playback watch later seek pause sync archive recording rewind",
     "sources": [
       "replay_status",
       "replay_player",
@@ -417,14 +404,13 @@ export const cardsCatalog = [
     "title": "FIA documents",
     "category": "Officials",
     "description": "List published FIA documents, search titles or show the latest document.",
-    "href": "/cards/cards-overview#documents-module",
+    "href": "/cards/session#documents-module",
     "availability": [
       "Published documents"
     ],
     "keywords": "fia documents stewards official pdf decisions",
     "sources": [
       "fia_documents"
-    ],
-    "nativeAnchor": true
+    ]
   }
 ];

@@ -1,41 +1,35 @@
 ---
 id: overview
-title: Make race day your own
-description: Choose a guide for live TV, replay, automations, optional F1TV access or post-race analysis.
+title: Plan your race weekend
+description: Prepare one dashboard for live TV, delayed viewing and post-race analysis.
 ---
 
-Choose what you want to do next. Each guide explains the setup, when data is available, and what to check if it does not appear.
-
-## Explore the new features
-
-See [What's new](/features/whats-new) for the unified dashboard card, analysis modules, Historical archive, Favorite Driver and shared dashboard controls.
+Start with [a dashboard that shows the next race](/getting-started/first-dashboard). You can test the layout with sample data before a session begins.
 
 ## Watch live
 
-| I want to… | Start here |
-| --- | --- |
-| Match dashboard timing and lights to my TV | [Live Delay](/features/live-delay) |
-| See the cars on a circuit map | [Track Map](/features/track-map) |
-| Follow one driver | [Favorite Driver](/features/favorite-driver) |
-| Understand which features need a token | [Data availability and F1TV access](/features/f1tv-auth) |
+1. [Enable Live Timing](/features/live-timing). Public timing covers flags, weather and driver timing.
+2. If you follow one driver, [select a favorite](/features/favorite-driver). For [Track Map](/features/track-map) or [Team Radio](/cards/team-radio), check [account permissions](/features/f1tv-auth) before the start.
+3. When you see a flag change, compare the dashboard with your TV. If the dashboard is ahead, [set Live Delay](/features/live-delay). The delay also affects live lights and alerts.
 
 ## Watch later
 
-Enable [No Spoiler Mode](/features/no-spoiler-mode) before the session. When the session archive is available, use [Replay Mode](/features/replay-mode) to follow the recording. The [Replay Sync blueprint](/blueprints/replay-sync) can follow your TV's play/pause changes after you align playback.
+Turn on [No Spoiler Mode](/features/no-spoiler-mode) **before the start**. Once the recording is available, [load the archived session](/features/replay-mode). Align the broadcast and timing before using [Replay Sync](/blueprints/replay-sync) to follow play and pause.
 
-For published classifications without playback, use [Historical archive](/features/historical-results).
+For the final classification alone, [look up past results](/features/historical-results). No playback is needed.
 
 ## Build your race-day setup
 
-- [Build the F1 Sensor card](/cards/cards-overview), from a simple next-race panel to live timing.
-- [Create your first automation](/automation), then use a blueprint for lights or notifications.
-- [Understand incident alerts](/features/incident-detection) and choose conservative notification filters.
-- [Explore session analysis and results](/features/weekend-analysis) for an overview of the session and its history.
-
-## Find an exact field
-
-Use the [reference](/reference/overview) for entity IDs, state values, attributes and device triggers. If something is missing or waiting, start with [troubleshooting](/help/overview).
+Add [flag lights or notifications](/automation) only after checking the timing. [Incident alerts](/features/incident-detection) describe likely incidents, so choose conservative filters. After the session, [compare lap times and strategy](/features/weekend-analysis).
 
 ## Choose card data and sensors
 
-[Automatic card data and optional sensors](/features/card-data-and-sensors) explains how card modules get data independently of sensor entities. Existing installations continue normally; read [Upgrading to automatic card data](/getting-started/required-data-choice) for the optional information notice. Client authors can use the [card data protocol](/reference/card-data-api).
+Modules [request their own data](/features/card-data-and-sensors). Select entities separately for standard cards and automations. If you upgraded, [review the optional notice](/getting-started/required-data-choice). Custom clients can use the [card data protocol](/reference/card-data-api).
+
+## Find an exact field
+
+Look up [entity IDs and attributes](/reference/overview) or [device triggers](/reference/device-triggers). If an expected value is missing, [check the session and source](/help/overview).
+
+## What changed in my version? {/* #explore-the-new-features */}
+
+[What’s new](/features/whats-new) explains the unified dashboard card, analysis modules, Historical archive, Favorite Driver and shared controls.

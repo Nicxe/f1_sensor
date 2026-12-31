@@ -1,12 +1,15 @@
 ---
 id: pit-stops
 title: "Pit Stops"
-description: "Reported pit counts, available stop times and their limits during live timing and Replay Mode."
+description: "Compare reported pit visits with the available stationary and pit-lane times."
+keywords: ["sensor.f1_pitstops", "pit stops pit lane pit count"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Follow reported pit counts and available stop times for each car. Use `sensor.f1_pitstops` in dashboards, templates, and automations, or add the **Pit stops** module to the [F1 Sensor card](/cards/modular#show-pit-stops).
+Compare reported pit visits with the available stationary and pit-lane times.
+
+On a dashboard, [show pit visits and stop times](/cards/pit-stops) without exposing this sensor.
 
 <EntityMeta id="pit-stops" />
 
@@ -18,7 +21,7 @@ This entity stays registered in Home Assistant. It updates in [Replay Mode](/fea
 Counts and detailed stops are separate. Public timing can contain per-driver pit counts while the detailed stop feed remains absent. The Pit Stops entity and card dataset still use the Replay Mode or authenticated-live availability rules; public source counts alone do not enable them without connected access. An accepted token does not guarantee every detail field. See the [account availability comparison](/features/f1tv-auth#availability-matrix).
 :::
 
-`sensor.f1_pitstops` - Reported pit counts and available stop records from F1 Live Timing, grouped by car.
+Reported pit counts and available stop records from F1 Live Timing, grouped by car.
 
 ## State
 
@@ -36,29 +39,29 @@ Counts and detailed stops are separate. Public timing can contain per-driver pit
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| cars | object | Map of racing numbers to reported counts and available stop records |
-| last_update | string or null | ISO-8601 time when Home Assistant last delivered this dataset, including count-only updates; not the time of a pit event |
+| `cars` | object | Map of racing numbers to reported counts and available stop records |
+| `last_update` | string or null | ISO-8601 time when Home Assistant last delivered this dataset, including count-only updates; not the time of a pit event |
 
 ### `cars` entries (keyed by racing number)
 
 | Field | Type | Description |
 | --- | --- | --- |
-| tla | string or null | Driver code (TLA), when available |
-| name | string or null | Driver name, when available |
-| team | string or null | Team name, when available |
-| count | number | Reported pit count, or the number of retained detail records if larger; not a count of verified stationary services |
-| stops | list | Available stop records; at most the ten most recent records per car are retained |
+| `tla` | string or null | Driver code (TLA), when available |
+| `name` | string or null | Driver name, when available |
+| `team` | string or null | Team name, when available |
+| `count` | number | Reported pit count, or the number of retained detail records if larger; not a count of verified stationary services |
+| `stops` | list | Available stop records; at most the ten most recent records per car are retained |
 
 ### `stops` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| lap | number or null | Stop lap supplied by the source; not inferred from the current lap or pit count |
-| timestamp | string or null | Stop timestamp supplied by the source, when available |
-| pit_stop_time | number or null | Stationary time in seconds, when supplied by the source |
-| pit_lane_time | number or null | Total time through the pit lane in seconds, when available |
-| pit_delta | number or null | Estimated lap-time loss in seconds, when enough lap history is available |
-| source | string | `PitStopSeries` for a detailed source record, or `PitLaneTimeCollection` for the live pit-lane-time fallback |
+| `lap` | number or null | Stop lap supplied by the source; not inferred from the current lap or pit count |
+| `timestamp` | string or null | Stop timestamp supplied by the source, when available |
+| `pit_stop_time` | number or null | Stationary time in seconds, when supplied by the source |
+| `pit_lane_time` | number or null | Total time through the pit lane in seconds, when available |
+| `pit_delta` | number or null | Estimated lap-time loss in seconds, when enough lap history is available |
+| `source` | string | `PitStopSeries` for a detailed source record, or `PitLaneTimeCollection` for the live pit-lane-time fallback |
 
 ## Counts without stop details
 

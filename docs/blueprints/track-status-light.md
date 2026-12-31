@@ -1,6 +1,7 @@
 ---
 id: track-status-light
 title: Make a light follow track flags
+sidebar_label: Track Status Light
 description: Import the Track Status blueprint, choose an RGB light, and configure session and presence conditions.
 ---
 
@@ -8,35 +9,26 @@ import {FlagLegend} from '@site/src/components/Docs';
 
 <span id="track-status-light" />
 
-Turn any RGB light into a live F1 race status indicator. The light color changes automatically to reflect the current track condition — green for clear racing, yellow for caution, red for a red flag, and distinct colors for Safety Car and Virtual Safety Car.
-
-The blueprint is built around the [Track Status](/entities/live-data#track-status) and [Session Status](/entities/live-data#session-status) sensors from F1 Sensor, and includes optional gates for presence, media player state, and a do-not-disturb time window.
-
-For WLED users, an optional advanced mode lets you map track states directly to WLED playlists or presets instead of plain RGB colors, giving you full control over animations, segments, and palettes.
-:::tip[Sync with your TV]
-For the light to change at the same time as you see the flag on screen, configure the [Live Delay](/features/live-delay) to match your broadcast offset.
-:::
-
----
-
-<FlagLegend />
+Use an RGB light to see the current flag while you watch. By default, clear racing is green. Yellow flags and Virtual Safety Car share yellow. Red flags and Safety Car share red.
 
 ## Requirements
 
-- F1 Sensor integration installed with live data enabled
-- An RGB-capable light entity (or a group entity containing lights) in Home Assistant
-- For WLED Advanced mode: a [WLED](https://kno.wled.ge/) light with its companion playlist and/or preset entities, plus optional palette, intensity, and speed helper entities exposed in Home Assistant (optional)
-
----
+- Enable live data and select [Track Status](/entities/track-status) and [Session Status](/entities/session-status).
+- Choose an RGB light or light group in Home Assistant.
+- For optional [WLED](https://kno.wled.ge/) playlists or presets, expose the matching entities in Home Assistant. You can also expose palette, intensity and speed controls.
 
 ## First working setup
 
-1. Import the blueprint below and create an automation from it.
+1. [Import the blueprint](#import-the-blueprint) and create an automation from it.
 2. Select your Session Status and Track Status entities.
 3. Choose an RGB light. Keep the default colors and session phases for the first test.
 4. Save, then verify the behavior during a suitable session or controlled replay. Review presence, TV and quiet-hour conditions before adding the automation to your everyday setup.
 
-Stop here for a basic RGB setup. Use the setting groups below only when you need to change behavior:
+If the light changes before the TV picture, [match Live Delay to your broadcast](/features/live-delay).
+
+<FlagLegend />
+
+For a custom setup, choose the behavior you want to change.
 
 - [Sources and active phases](#step-2--data-sources)
 - [Light behavior](#step-4--light-behavior), [flag colors](#step-6--flag-colors) and [alerts](#step-7--alert-behavior)
@@ -84,7 +76,7 @@ Display names may be translated in Home Assistant. If you upgraded from an older
 | **Track Status Sensor** | Select the `*_track_status` sensor. This drives the light color |
 | **Active Session Phases** | The light only updates when the session is in one of these phases. Defaults to `live` and `suspended` |
 :::info[Session phases]
-The session goes through a sequence of phases during an event. During `pre`, `break`, `finished`, `finalised`, and `ended` the light will not update unless you include those phases in the active list. See [Session Status values](/entities/live-data#session-status) for the full list.
+The session goes through a sequence of phases during an event. During `pre`, `break`, `finished`, `finalised`, and `ended` the light will not update unless you include those phases in the active list. See [Session Status values](/entities/session-status) for the full list.
 :::
 
 ---
@@ -99,7 +91,7 @@ Limit the automation to specific session types, for example only during Race and
 | **Current Session Sensor** | Select the `*_current_session` sensor. Required when the filter is enabled |
 | **Allowed Current Sessions** | Which session types should activate the light. Defaults to all sessions |
 :::info
-When this filter is enabled, the automation checks the [Current Session](/entities/live-data#current-session) sensor to decide whether to run. If the session type is not in the allowed list, light updates are suppressed entirely for that session.
+When this filter is enabled, the automation checks the [Current Session](/entities/current-session) sensor to decide whether to run. If the session type is not in the allowed list, light updates are suppressed entirely for that session.
 
 During a suspension or a break, an `unknown` Current Session can use its last session label when the retained session details match Session Status. An unavailable sensor or details from another session keep light updates blocked. Keep `suspended` in **Active Session Phases** to follow red flags during interruptions.
 :::
@@ -301,13 +293,13 @@ Create your playlists and presets in the WLED web UI first, then enter the exact
 
 ## Testing
 
-You can simulate track and session changes without waiting for a live session.
+A state change can operate real lights and trigger other automations. Use an isolated test setup with a test light, or wait for a suitable live session. Check any flashing settings before you begin.
 
-1. Go to **Developer Tools > States**
-2. Find your `*_track_status` or `*_session_status` entity
-3. Set the state manually to any valid value (e.g. `SC`, `RED`, `live`)
+1. In **Developer tools → States**, find the selected Session Status and Track Status entities. Note their original states and attributes.
+2. Set Session Status to an active phase such as `live`. Make sure the presence, media, time and other conditions allow the automation to run.
+3. Change Track Status from `CLEAR` to `YELLOW`. With default colors, the light should change from green to yellow. Check the automation trace if it stays unchanged.
+4. Return the test entities to their original states. The next integration update can also replace a manual state.
 
-The automation will react immediately as if the sensor had changed naturally.
 :::info
 Valid track status values: `CLEAR`, `YELLOW`, `VSC`, `SC`, `RED`
 
@@ -318,7 +310,7 @@ Valid session phase values: `pre`, `live`, `suspended`, `break`, `finished`, `fi
 
 ## Behavior
 
-The automation has two triggers: one for track status changes and one for session status changes. When a track update arrives and all conditions pass (active session phase, presence, media player, DND window), the light switches to the matching color.
+Three state triggers watch for a track update, entry into an active session phase and departure from the active phases. During an active phase, the light follows the track status when the configured conditions allow it.
 
 When a session enters active phases, an optional snapshot of the light state is saved. Before each YELLOW, RED, SC, or VSC update, another optional snapshot is taken. These snapshots allow the automation to restore the light to its previous state — either after an alert clears, or when the session ends.
 
@@ -328,13 +320,13 @@ When the CLEAR status arrives, the light can show the clear color, restore immed
 
 When WLED Advanced mode is enabled and a valid playlist or preset is configured for the current track state, it is activated directly on the WLED device instead of using the normal color and flash logic. When both a playlist and a preset are configured for the same state, the playlist takes priority. States with neither a playlist nor a preset configured fall back to the standard RGB behavior. The companion palette, intensity, and speed entities are included in snapshots and restores so the full WLED state is preserved.
 
-When the session transitions to the finished phase and a WLED finished playlist or preset is configured, it is activated briefly before the end action runs. When the session leaves active phases, the configured end action runs after an optional delay. If a WLED session-end playlist or preset is configured and the end action is **Set neutral color**, it is used instead of the neutral color. Temporary scenes created during the session are cleaned up automatically when the session ends.
+When the session transitions to the finished phase and a WLED finished playlist or preset is configured, it is activated briefly before the end action runs. When the session leaves active phases, the configured end action runs after an optional delay. If a WLED session-end playlist or preset is configured and the end action is **Set neutral color**, it is used instead of the neutral color. Temporary scenes are deleted at session end if **Delete Runtime Scenes On Session End** is enabled.
 
 ---
 
 ## Related
 
-- [Track Status sensor](/entities/live-data#track-status)
-- [Session Status sensor](/entities/live-data#session-status)
+- [Track Status sensor](/entities/track-status)
+- [Session Status sensor](/entities/session-status)
 - [Live Delay](/features/live-delay)
 - [Race Control Notifications blueprint](/blueprints/race-control-notifications)

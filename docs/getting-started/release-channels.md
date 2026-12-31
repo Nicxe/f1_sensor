@@ -4,8 +4,14 @@ title: Updates and release channels
 description: Choose stable or beta, update an existing installation, and understand which features are documented.
 ---
 
-F1 Sensor uses separate release channels so you can choose between stable releases, beta testing, and active development builds.
-Most users should stay on the stable channel.
+Choose **stable** for everyday use. Check the version in Home Assistant before following instructions for a beta or development build.
+
+## Update an existing installation {/* #upgrading-an-existing-setup */}
+
+1. Check your installed version and [read the release notes](https://github.com/Nicxe/f1_sensor/releases). Back up your setup. If you have standalone cards, [plan their replacement](/cards/modular-migration#before-upgrading) before updating.
+2. On Home Assistant 2026.11 or later, open **Settings → Updates** and install the F1 Sensor update. On an older supported release, update F1 Sensor in HACS. If you installed manually, use the [release package](/getting-started/installation#step-1---install-the-integration).
+3. Restart Home Assistant and reload the dashboard. Open a card and check your usual entities. Keep your existing entity IDs.
+4. [Update imported blueprints separately](/blueprints/track-status-light#import-the-blueprint) if their source has changed.
 
 ## Channel overview
 
@@ -93,9 +99,7 @@ For beta and dev testing, include the exact F1 Sensor version, Home Assistant ve
 
 See [Debug Logging and Logs](/help/debug-logging) before opening an issue.
 
-## Upgrading an existing setup
-
-Read the release notes before updating. Existing entity IDs are preserved; keep your own IDs in dashboards and automations. Restart Home Assistant after installation and reload your browser to update the bundled card.
+## Older installations
 
 :::warning[Upgrading from v3 to v4]
 After updating to v4.0.0, the original single F1 Sensor device will appear empty in Home Assistant and should be removed manually from **Settings > Devices & Services > Devices**.
@@ -103,7 +107,7 @@ After updating to v4.0.0, the original single F1 Sensor device will appear empty
 All entity IDs remain unchanged, so automations and dashboard cards that reference entities by their ID will continue to work without modification. However, dashboard views organized by device and any device-based conditions or triggers in automations will need to be updated to reference the new sub-devices.
 :::
 
-For older standalone dashboard resources, use the [card migration guide](/cards/installation).
+For older standalone dashboard resources, use the [card migration guide](/cards/modular-migration).
 
 ## Documentation previews
 

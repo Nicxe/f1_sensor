@@ -1,45 +1,25 @@
 ---
 id: live-delay
 title: "Live Delay: sync with your TV"
+sidebar_label: Live Delay
 description: Measure and set Live Delay so dashboard updates and automations follow your broadcast.
 ---
 
-The live update delay lets you delay delivery of live messages and live Track Map updates so they better align with what you see on TV or streaming services.
-
-This is especially useful for dashboards and automations, for example flashing lights on a red flag or reacting to safety car deployments, so they happen at the same moment you see them on screen.
-
-[See dashboards and Live Delay in the introduction on YouTube (01:55)](https://www.youtube.com/watch?v=R72LXKdiNxA&t=115s).
-
 import {DelayDemo} from '@site/src/components/Docs';
+
+If flags or lights change before you see them on TV, set **Live Delay** for that F1 Sensor installation. It affects live dashboards and automations. For recordings, use [replay seeking](/features/replay-seeking).
 
 ## Choose a control
 
-| You want | Use |
-| --- | --- |
-| Enter a known delay | [Manual delay](#option-1---manual-delay-adjustment) |
-| Match a reference from the card | [Card calibration controls](#optional-controls-in-the-f1-sensor-card) |
-| Use Home Assistant helper entities | [Guided calibration](#option-2---guided-calibration) |
-| Align a recorded session | [Replay seeking](/features/replay-seeking) |
+- **Know the gap?** Enter it in seconds on the [System device](#option-1---manual-delay-adjustment).
+- **Watching a race already?** Use [Calibrate with TV](#optional-controls-in-the-f1-sensor-card) and choose **Lap sync (race/sprint)**.
+- **Using a custom dashboard?** Use the [calibration helpers](#option-2---guided-calibration).
 
-## Typical broadcast delays
-
-Your provider, device and stream buffering determine how far the picture trails the live timing. Measure the difference on your own broadcast rather than using a fixed provider estimate.
-
-<DelayDemo />
-
-Choose **manual adjustment** if you already know the delay, or **guided calibration** to measure a shared reference point. For a recorded session, use [Replay Mode](/features/replay-mode) instead.
-:::info[Standard entity IDs]
-This page uses the standard helper entity IDs for new installations: `number.f1_live_delay`, `switch.f1_delay_calibration`, `button.f1_delay_calibration_match`, and `select.f1_live_delay_reference`.
-
-If you upgraded from an older release and already have different registry IDs, keep using those existing entities. The integration does not rename installed entities automatically.
-:::
-
----
-
+[Watch the TV sync example on YouTube (01:55)](https://www.youtube.com/watch?v=R72LXKdiNxA&t=115s).
 
 ## Option 1 - Manual delay adjustment
 
-At its core, Live Delay is a single value, stored in `number.f1_live_delay`.
+Use a value from 0 to 300 seconds. Older installations can have different helper IDs. Keep your existing entities.
 
 1. Open the **System** device under F1 Sensor.
 2. Find `number.f1_live_delay` and enter your delay in seconds.
@@ -50,7 +30,7 @@ A larger value makes live data arrive later in Home Assistant.
 
 ![Manual Live Delay](/img/live_delay_manual.png)
 
-This method is simple and reliable. The guided calibration below is optional.
+If the timing still drifts, measure again after changing streams or devices.
 :::tip
 Use a reference visible both in the timing and in the broadcast, such as the session start or a completed lap. A broadcaster may show a delayed or edited graphic, so check the result again after calibration.
 :::
@@ -163,3 +143,9 @@ The timer starts when the next lap completes. You can arm this at any point duri
 :::
 
 ---
+
+## Typical broadcast delays
+
+The gap depends on the provider, device and buffering. Try the example below to see how a delay affects a flag change, then measure your own broadcast.
+
+<DelayDemo />

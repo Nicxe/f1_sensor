@@ -31,7 +31,31 @@ test('the module finder covers every current card module exactly once', async ()
   }
 });
 
-for (const baselineName of ['../quality/docs-legacy-routes.json', './fixtures/reorganization-routes.json']) {
+test('entity references use registered translation keys and show the standard IDs', async () => {
+  const {entityCatalog} = await import('../src/data/docsCatalog.js');
+  const {entity} = require('../custom_components/f1_sensor/translations/en.json');
+  const seen = new Set();
+  for (const entry of entityCatalog) {
+    const html = fs.readFileSync(path.join(build, entry.href.slice(1) + '.html'), 'utf8');
+    assert.ok(entry.entityIds.length > 0, entry.href);
+    for (const id of entry.entityIds) {
+      const [domain, key] = id.split('.f1_');
+      assert.ok(entity[domain]?.[key], `Unknown entity key for ${id}`);
+      assert.ok(html.includes(id), `Missing ${id} in ${entry.href}`);
+      assert.ok(!seen.has(id), `Duplicate catalogue ID: ${id}`);
+      seen.add(id);
+    }
+    for (const section of ['state', 'attributes']) {
+      assert.match(html, new RegExp(`<h2[^>]*\\bid=["']?${section}["'\\s>]`), `${entry.href}#${section}`);
+    }
+  }
+});
+
+for (const baselineName of [
+  '../quality/docs-legacy-routes.json',
+  './fixtures/reorganization-routes.json',
+  './fixtures/task-routes.json',
+]) {
 test(`existing documentation routes and fragment links still resolve (${baselineName})`, () => {
   const baseline = require(baselineName);
   for (const {path: route, anchors} of baseline.routes) {

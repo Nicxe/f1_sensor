@@ -8,12 +8,9 @@ Device triggers let you build automations in Home Assistant without entering ent
 
 ## Choose a device
 
-The easiest way to build automations is through the Home Assistant UI using device triggers. Go to **Settings > Devices & Services > Devices**, select any F1 Sensor sub-device, and choose **Automations > Add trigger** to see the available triggers without writing any YAML.
-:::info
-Device triggers are the recommended starting point. Home Assistant stores the selected device and entity references. For ready-to-use YAML, see [Automation recipes](/automation#yaml-examples).
-:::
+Open **Settings → Devices & services → Devices**, choose an F1 Sensor device, then select **Automations → Add trigger**. Only triggers with an enabled backing entity appear.
 
-Triggers are organized per sub-device. Only triggers whose backing entity is enabled will appear.
+For example, choose **Session** for a yellow flag. Home Assistant stores the device and entity references for you. [See the automation examples](/automation#yaml-examples) for a YAML alternative.
 
 ## Race device
 

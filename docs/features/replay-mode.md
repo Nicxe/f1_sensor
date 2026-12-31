@@ -1,12 +1,13 @@
 ---
 id: replay-mode
 title: Watch a session with Replay Mode
+sidebar_label: Replay Mode
 description: Load a completed Formula 1 session, match it to your recording, and control dashboard playback.
 ---
 
-import {FlowSteps} from '@site/src/components/Docs';
+import {Figure} from '@site/src/components/Docs';
 
-Replay Mode plays a completed session's archived timing through Home Assistant while you watch a recording. Dashboards, track-flag lights, Race Control notifications and incident alerts can follow the recorded session; optional incident locations need usable archived Track Map data.
+Play archived timing alongside your own video recording. Your dashboard, lights and notifications can follow the recorded session.
 
 ## Before you start
 
@@ -19,28 +20,13 @@ Replay Mode plays a completed session's archived timing through Home Assistant w
 Rewinding can replay historical state changes and events. Replay-driven automations, lights, incident alerts and notifications may run again by design.
 :::
 
----
-
-<FlowSteps label="Replay workflow" steps={[
-  {title: 'Select', description: 'Choose a season, event and completed session.'},
-  {title: 'Load', description: 'Download the available archived timing streams.'},
-  {title: 'Align', description: 'Find the same session moment in your TV replay.'},
-  {title: 'Play', description: 'Start playback, then pause or seek as needed.'},
-]} />
-
 ## What to expect
 
-Load the session, align the same start reference on your TV, then play. The selectors, buttons and media player let you pause or seek later. Archive access and live-feed permissions are separate.
+Edit your **F1 Sensor** card and choose **Add module → Replay** to get the controls together. You can also use the entities below on the **System** device. Keep your existing IDs if they differ from the examples.
 
-[Watch Replay Mode in the introduction on YouTube (01:38)](https://www.youtube.com/watch?v=R72LXKdiNxA&t=98s).
+<Figure src="/img/cards/examples/replay-choose.png" width={660} height={250} alt="The Replay module shows No replay loaded with disabled playback controls and Choose replay below them." caption="Expand Choose replay to select a recording. The playback controls become available after loading." />
 
-:::info[Standard entity IDs]
-This page uses the standard Replay Mode entity IDs for new installations, such as `select.f1_replay_year` and `media_player.f1_replay_player`.
-
-If you upgraded from an older release and already have different registry IDs, keep using those existing entities. The integration does not rename installed entities automatically.
-:::
-
----
+[Watch the replay example on YouTube (01:38)](https://www.youtube.com/watch?v=R72LXKdiNxA&t=98s).
 
 ## Using Replay Mode
 
@@ -71,7 +57,7 @@ The formation lap start point is estimated. If the archive does not provide a us
 
 Press `button.f1_replay_load` to download the session data.
 
-The `sensor.f1_replay_status` shows download progress.
+Wait for `sensor.f1_replay_status` to show that the session is ready. If the download fails, [check the archive and account](/help/overview#a-replay-session-is-missing).
 
 ### Step 4 - Sync with your broadcast
 
@@ -83,7 +69,7 @@ Start the session on your TV or streaming service. When you see the session begi
 
 **For practice and qualifying:** press play when the session goes live at pit exit opening.
 
-From this point, the replayed live sensors follow what you see on screen.
+Compare the session clock or lap number with your recording. If they drift, adjust the playbar.
 
 ### Step 5 - Control playback
 
@@ -95,6 +81,8 @@ If you pause your TV, pause the replay to stay in sync. When you resume, resume 
 - **Back 30 seconds** - Press `button.f1_replay_back_30` to move replay back 30 seconds
 - **Forward 30 seconds** - Press `button.f1_replay_forward_30` to move replay forward 30 seconds
 - **Stop** - Press `button.f1_replay_stop` to end playback and return to idle
+
+<Figure src="/img/cards/examples/replay-controls.png" width={660} height={567} alt="Paused Abu Dhabi replay with a playbar, 30-second controls and a lap selector." caption="The replay is 51 minutes and 51 seconds from the selected start. Use the playbar for a large jump or the 30-second buttons for a small correction." />
 
 ---
 
@@ -115,7 +103,7 @@ Use the [playbar, 30-second buttons or verified lap and qualifying markers](/fea
 [Read the full seek behavior and practical sync steps](/features/replay-seeking#replay-seek-controls).
 
 
-## Replay improvements
+## After loading or seeking {/* #replay-improvements */}
 
 Loading and seeking restore the session's accumulated timing state. Large jumps can still briefly show `seeking`; wait for that operation to finish before sending another command. A previously watched session may need downloading again.
 
@@ -131,7 +119,7 @@ Elapsed archive times use millisecond precision. Fractional seconds are interpre
 
 A saved session from an incompatible timestamp parser is downloaded again when you load it. If that download fails, playback remains unavailable and you can retry later. A replacement becomes usable only after its files have been built and checked. Compatible saved sessions are reused, and index-only improvements do not require another download.
 
-## Replay Mode vs Developer mode
+## When to use Developer mode {/* #replay-mode-vs-developer-mode */}
 
 Use Replay Mode to watch a completed session. [Developer mode](/help/developer-mode#developer-mode-vs-replay-mode) is for repeatable tests using a local dump; it starts when the integration loads, has no pause or seek controls, and is hidden in normal builds.
 
@@ -185,73 +173,14 @@ Add the **Replay** module to the [F1 Sensor card](/cards/modular). It combines t
 
 ## Replay marshal flags
 
-Enable **Replay marshal flags** on the F1 Sensor system device **before loading a session**. The sensor is disabled by default. Enabling it can reload the integration and stop an existing replay. Its default entity ID is `sensor.f1_marshal_flags`.
+For sector lights, enable **Replay marshal flags** on the System device **before loading a session**. It is disabled by default. Enabling it can reload the integration and stop playback. It works only for supported recordings.
 
-The sensor covers [all weekends with map highlights](/features/track-map#yellow-flags-in-replay). It also reports sector numbers for Jeddah in 2025 and Shanghai, Suzuka, Miami, Monaco, the Hungaroring, Madrid and Yas Marina in 2026. It works without a map card or car positions. It receives no live flags.
+<span id="example-for-two-wled-segments" />
 
-**State**
+[Check coverage and sensor fields](/entities/marshal-flags) or [map flags to WLED segments](/entities/marshal-flags#example-for-two-wled-segments).
 
-- `active` means at least one local yellow or double yellow is reported.
-- `clear` means no local yellow flags are active. Other track restrictions can still apply.
-- `unknown` means the current flags cannot be verified. This includes seeking, stopped playback and unsupported sessions.
-
-**Example**
-
-During São Paulo practice, two sectors can be active at the same time.
-
-```yaml
-state: active
-attributes:
-  source: replay
-  season: 2026
-  circuit_key: "14"
-  session_key: "11405"
-  binding: "2026/14/11405"
-  sectors:
-    "12": YELLOW
-    "13": DOUBLE YELLOW
-```
-
-**Attributes**
-
-| Attribute | Type | Description |
-| --- | --- | --- |
-| `source` | string | Always `replay` in this pilot |
-| `season` | number | Selected year |
-| `circuit_key` | string | Circuit identifier |
-| `session_key` | string | Recorded session identifier |
-| `binding` | string | Year, circuit and session separated by slashes |
-| `sectors` | object | Complete set of active marshal sector numbers and flags |
-
-When no session is bound, the year and identifiers are null and the sector set is empty. A pause keeps the last verified observation.
-
-### Example for two WLED segments
-
-Choose the sectors and segments to match your strip. For the São Paulo example above, a mapping in your automation could look like this.
-
-```yaml
-binding: "2026/14/11405"
-sector_to_segment:
-  "12": 7
-  "13": 3
-```
-
-This example shows the mapping only. F1 Sensor supplies the signal and your automation controls the lights.
-
-1. Read the sensor when the automation starts or reloads. A warning may already be active.
-2. Use a state trigger without a `from` or `to` filter. This catches changes to `sectors` while the state stays `active`.
-3. Check that `binding` matches the selected recording. Read the latest complete sector set before each update. Here, segment 7 shows yellow and segment 3 shows double yellow. When sector 13 clears, turn off the effect on segment 3 and keep segment 7 yellow.
-4. Remove the effect from both mapped segments on `clear`, `unknown`, loss of the sensor or a binding mismatch. Leave unrelated segments alone.
-
-A slow light may miss short changes. After an interruption, apply the current set again. If the archived flag data differs from the reviewed recording, the sensor stays `unknown` and the rest of the replay can continue.
-
-## Media Player Entity
-
-Use `media_player.f1_replay_player` for standard play, pause, stop and seek. The [Replay control reference](/reference/replay-controls#media-player-entity) lists its states and attributes.
-
-## Replay Status Sensor
-
-`sensor.f1_replay_status` reports loading, ready, playing, paused and seeking. See [status fields and progress](/reference/replay-controls#replay-status-sensor) when building your own dashboard.
+<span id="media-player-entity" />
+<span id="replay-status-sensor" />
 
 ## Example: Sync with Apple TV
 

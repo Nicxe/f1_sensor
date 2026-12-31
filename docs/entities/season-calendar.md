@@ -1,20 +1,19 @@
 ---
 id: season-calendar
 title: "Season Calendar"
-description: "Full season calendar with all sessions \u2014 state, attributes, and examples for F1 Sensor."
+description: "Show sessions with published start times in the Home Assistant calendar."
+keywords: ["calendar.f1_season_calendar"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Full season calendar with all sessions.
+Show sessions with published start times in the Home Assistant calendar.
 
 <EntityMeta id="season-calendar" />
 
 <span id="state-and-attributes"></span>
 
-`calendar.f1_season_calendar` - Native Home Assistant calendar showing every session of the current Formula 1 season.
-
-The calendar appears in the Home Assistant calendar panel and shows each session as a separate event: Practice 1, Practice 2, Practice 3, Qualifying, Sprint Qualifying, Sprint, and Race. On sprint weekends, Practice 3 is replaced by Sprint Qualifying and Sprint.
+The calendar appears in the Home Assistant calendar panel and shows each session as a separate event: Practice 1, Practice 2, Practice 3, Qualifying, Sprint Qualifying, Sprint, and Race. The sessions shown depend on the weekend format.
 
 Sessions appear once their start time is published. If only a date is known, the integration creates neither a midnight event nor an all-day event in this calendar. You can still see the date in the card's schedule with **Start time not published**. This keeps calendar automations from starting at an invented time. An explicitly published midnight is supported.
 
@@ -24,7 +23,9 @@ When a time is published or rescheduled, the normal calendar refresh updates the
 
 - `on` when a session is currently in progress; otherwise `off`.
 
-**Event fields**
+## Attributes
+
+Each calendar event provides these fields.
 
 | Field | Description |
 | --- | --- |
@@ -51,11 +52,11 @@ Session end times are estimated based on standard session lengths. Actual sessio
 
 **Automation example**
 
-Trigger an automation 30 minutes before any F1 session starts:
+In the automation editor, switch to YAML and use this example to send a reminder 30 minutes before each session.
 
 ```yaml
 alias: F1 - Session Starting Soon
-description: Notify before any F1 session begins
+description: "Show sessions with published start times in the Home Assistant calendar."
 trigger:
   - platform: calendar
     event: start

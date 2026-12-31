@@ -1,12 +1,13 @@
 ---
 id: session-time-remaining
 title: "Session Time Remaining"
-description: "Time remaining in the current session \u2014 state, attributes, and examples for F1 Sensor."
+description: "Check how much time is left on the session clock."
+keywords: ["sensor.f1_session_time_remaining"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Time remaining in the current session.
+Check how much time is left on the session clock.
 
 <EntityMeta id="session-time-remaining" />
 
@@ -16,7 +17,7 @@ Time remaining in the current session.
 During red flags, suspensions and qualifying breaks, check the clock phase and running status before relying on the displayed time.
 :::
 
-`sensor.f1_session_time_remaining` - How much scheduled session time is left, based on the F1 ExtrapolatedClock feed. Like the elapsed sensor, this value follows the available clock data and its running flag. Check `clock_running` and `clock_phase` rather than assuming every interruption pauses the clock.
+How much scheduled session time is left, based on the F1 ExtrapolatedClock feed. Like the elapsed sensor, this value follows the available clock data and its running flag. Check `clock_running` and `clock_phase` rather than assuming every interruption pauses the clock.
 
 ## State
 
@@ -31,19 +32,19 @@ During red flags, suspensions and qualifying breaks, check the clock phase and r
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| session_type | string | Session type (e.g., "Practice", "Qualifying", "Race") |
-| session_name | string | Session name (e.g., "Practice 1", "Race") |
-| session_part | number | Session part, for example the qualifying segment (Q1/Q2/Q3) |
-| session_status | string | Current session status from the feed |
-| clock_phase | string | Clock state: `idle`, `running`, `paused`, `overtime`, or `finished` |
-| clock_running | boolean | Whether the clock is actively counting |
-| source_quality | string | Data source reliability; see [source quality](/entities/session-time-elapsed#source-quality) |
-| session_start_utc | string | ISO‑8601 timestamp of the session start |
-| reference_utc | string | ISO‑8601 timestamp used as the clock reference point |
-| last_server_utc | string | ISO‑8601 timestamp of the last server heartbeat |
-| value_seconds | number | Remaining time in whole seconds |
-| formatted_hms | string | Remaining time formatted as `H:MM:SS` |
-| clock_total_s | number | Total scheduled session duration in seconds, when known |
+| `session_type` | string | Session type (e.g., "Practice", "Qualifying", "Race") |
+| `session_name` | string | Session name (e.g., "Practice 1", "Race") |
+| `session_part` | number | Session part, for example the qualifying segment (Q1/Q2/Q3) |
+| `session_status` | string | Current session status from the feed |
+| `clock_phase` | string | Clock state: `idle`, `running`, `paused`, `overtime`, or `finished` |
+| `clock_running` | boolean | Whether the clock is actively counting |
+| `source_quality` | string | Data source reliability; see [source quality](/entities/session-time-elapsed#source-quality) |
+| `session_start_utc` | string | ISO‑8601 timestamp of the session start |
+| `reference_utc` | string | ISO‑8601 timestamp used as the clock reference point |
+| `last_server_utc` | string | ISO‑8601 timestamp of the last server heartbeat |
+| `value_seconds` | number | Remaining time in whole seconds |
+| `formatted_hms` | string | Remaining time formatted as `H:MM:SS` |
+| `clock_total_s` | number | Total scheduled session duration in seconds, when known |
 :::info[Session clock behavior]
 The session clock counts down the scheduled duration of the session. It does not account for race laps — in a race, the session ends when the leader completes the required number of laps, which may happen before or (rarely) after the scheduled time expires. Use `sensor.f1_race_lap_count` for lap-based progress.
 :::

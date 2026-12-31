@@ -1,18 +1,19 @@
 ---
 id: lap-position-progression
 title: "Lap Position Progression"
-description: "Post-race lap position progression \u2014 state, attributes, and examples for F1 Sensor."
+description: "Find completed sessions and check whether lap-by-lap position data can be loaded."
+keywords: ["sensor.f1_lap_position_progression"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Post-race lap position progression.
+Find completed sessions and check whether lap-by-lap position data can be loaded.
 
 <EntityMeta id="lap-position-progression" />
 
 <span id="state-and-attributes"></span>
 
-`sensor.f1_lap_position_progression` - Lightweight post-race session metadata for the bundled lap position chart.
+Lightweight post-race session metadata for the bundled lap position chart.
 
 ## State
 
@@ -27,29 +28,29 @@ Post-race lap position progression.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| season | string | Season year |
-| source | string | Data source, currently `jolpica` |
-| updated_at | string | Last coordinator update time as an ISO-8601 timestamp |
-| data_mode | string | `metadata`; chart data is loaded on demand instead of stored in state attributes |
-| session_data_api | string | `websocket` |
-| session_data_type | string | WebSocket command type used by the bundled card: `f1_sensor/lap_position/session` |
-| sessions | list | Race and sprint session metadata for the current season |
+| `season` | string | Season year |
+| `source` | string | Data source, currently `jolpica` |
+| `updated_at` | string | Last coordinator update time as an ISO-8601 timestamp |
+| `data_mode` | string | `metadata`; chart data is loaded on demand instead of stored in state attributes |
+| `session_data_api` | string | `websocket` |
+| `session_data_type` | string | WebSocket command type used by the bundled card: `f1_sensor/lap_position/session` |
+| `sessions` | list | Race and sprint session metadata for the current season |
 
 ### `sessions` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| key | string | Stable session key such as `race:2026:1` or `sprint:2026:5` |
-| type | string | `race` or `sprint` |
-| status | string | Metadata status. Main races with classification data use `available`; sprint sessions without lap data use `unsupported` |
-| source | string | Source detail such as `jolpica_laps` or `jolpica_sprint_results` |
-| reason | string | Explanation for `unsupported` sessions |
-| season | string | Season year |
-| round | string | Round number |
-| race_name | string | Grand Prix name |
-| date | string | Session date (YYYY-MM-DD) |
-| total_laps | number | `null` in metadata; populated only in the on-demand chart payload |
-| driver_count | number | Number of classified drivers when available from results metadata |
+| `key` | string | Stable session key such as `race:2026:1` or `sprint:2026:5` |
+| `type` | string | `race` or `sprint` |
+| `status` | string | Metadata status. Main races with classification data use `available`; sprint sessions without lap data use `unsupported` |
+| `source` | string | Source detail such as `jolpica_laps` or `jolpica_sprint_results` |
+| `reason` | string | Explanation for `unsupported` sessions |
+| `season` | string | Season year |
+| `round` | string | Round number |
+| `race_name` | string | Grand Prix name |
+| `date` | string | Session date (YYYY-MM-DD) |
+| `total_laps` | number | `null` in metadata; populated only in the on-demand chart payload |
+| `driver_count` | number | Number of classified drivers when available from results metadata |
 
 Main race lap positions come from Jolpica race lap timing data, but they are not stored in this sensor's attributes. The bundled card asks the integration backend for one selected race at a time through Home Assistant's WebSocket API, so Home Assistant does not have to broadcast an entire season of lap-by-lap positions in `hass.states`.
 

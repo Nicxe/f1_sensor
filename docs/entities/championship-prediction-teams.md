@@ -1,12 +1,13 @@
 ---
 id: championship-prediction-teams
 title: "Championship Prediction (Teams)"
-description: "Constructors championship prediction (P1 and list) (Replay Mode or F1TV Auth live timing) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Compare projected constructor points with the published standings during a race."
+keywords: ["sensor.f1_championship_prediction_teams"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Constructors championship prediction (P1 and list) (Replay Mode or F1TV Auth live timing).
+Compare projected constructor points with the published standings during a race.
 
 <EntityMeta id="championship-prediction-teams" />
 
@@ -33,21 +34,21 @@ Red Bull Racing
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| predicted_team_p1 | object | The team currently predicted to lead the constructors' championship |
-| teams | object | Map of all teams keyed by team key |
-| last_update | string | ISO-8601 timestamp of the last prediction update |
-| session_key | string or null | Session identity supplied by timing metadata |
-| session_type | string or null | `race`, `sprint`, `other`, or null when unknown |
-| prediction_status | string | `waiting_for_session`, `waiting_for_prediction`, `not_applicable`, or `ready`; separate from authentication and source availability |
+| `predicted_team_p1` | object | The team currently predicted to lead the constructors' championship |
+| `teams` | object | Map of all teams keyed by team key |
+| `last_update` | string | ISO-8601 timestamp of the last prediction update |
+| `session_key` | string or null | Session identity supplied by timing metadata |
+| `session_type` | string or null | `race`, `sprint`, `other`, or null when unknown |
+| `prediction_status` | string | `waiting_for_session`, `waiting_for_prediction`, `not_applicable`, or `ready`; separate from authentication and source availability |
 
 ### `predicted_team_p1` object
 
 | Field | Type | Description |
 | --- | --- | --- |
-| team_key | string | Team identifier |
-| team_name | string | Team display name |
-| points | number | Predicted final points |
-| entry | object | Full entry data from the feed |
+| `team_key` | string | Team identifier |
+| `team_name` | string | Team display name |
+| `points` | number | Predicted final points |
+| `entry` | object | Full entry data from the feed |
 
 ### `teams` entries (keyed by team key)
 

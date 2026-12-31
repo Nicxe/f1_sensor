@@ -1,71 +1,48 @@
 ---
 id: team-radio
 title: Listen to Team Radio
+sidebar_label: Team Radio
 description: Configure the experimental Team Radio module, playback, filters and manual transcripts.
 toc_max_heading_level: 3
 ---
 
-Add **Team Radio (experimental)** to the [F1 Sensor card](/cards/modular) to listen to published clips and optionally request a transcript.
+import {Figure} from '@site/src/components/Docs';
+
+Listen to selected radio clips from a live session or replay. Formula 1 publishes individual clips, so a quiet list can be normal.
 
 ## Set up the module
 
 :::warning[Experimental feature]
-
-The Team Radio module, audio playback and AI-generated transcript display are
-experimental. Their behavior and saved options may change in future releases. AI transcripts can contain errors, and speaker separation only
-distinguishes different voices, not the driver or race engineer.
-
+Playback, transcript display and saved options can change. Audio and transcription start only when you request them.
 :::
 
-The module shows the latest Team Radio clip published by Formula 1, or a recent
-list of up to ten clips. Each message can include the racing number, driver,
-team, team accent, team logo, message time, audio controls and transcript. The
-card never starts audio or AI transcription automatically.
-
-To set it up:
-
-1. Enable [F1TV access](/features/f1tv-auth) for live Team Radio, or load a replay
+1. Turn on [live timing](/features/live-timing) and [connect F1TV access](/features/f1tv-auth#connect-an-account) for live Team Radio, or load a replay
    that contains radio clips.
-2. Check that a clip is available. On a backend with [automatic card data](/features/card-data-and-sensors), the module can read clips without exposing the Team Radio sensor. Keep `sensor.f1_team_radio` enabled for the **Transcribe** action: that command still needs the Team Radio sensor entity, the latest clip and an AI Task entity. Showing clips through automatic card data does not require exposing the sensor.
-3. Edit an **F1 Sensor** card and choose **Add module** >
-   **Team Radio (experimental)**.
-4. Select **Latest matching message** or **Recent messages**, then choose the
-   fields and module options you want.
-5. To show transcripts, follow [Team Radio transcription setup](/features/team-radio-transcription), then select that **AI Task entity for
-   transcription** under the module options.
+2. Edit an **F1 Sensor** card and choose **Add module → Team Radio (experimental)**.
+3. Select **Latest matching message** or **Recent messages** and save.
+4. When a matching clip arrives, select **Play**. Clear any driver or team filter if you expected more clips.
 
-For the latest untranscribed clip, the module shows a small **Transcribe** button
-beside **Play**. Pressing it manually runs `f1_sensor.transcribe_team_radio` with
-the selected AI Task entity and never requests a forced retranscription. The
-button is disabled in previews and frozen views. It is not shown for older
-history items because the action accepts only the latest published clip. You can
-hide the button in the module options.
+<Figure src="/img/cards/examples/replay-team-radio.png" width={576} height={606} alt="Two recent messages, eight seconds for PIA and twelve for NOR, each with a Play button." caption="In this replay the New Team Radio badge marks PIA’s clip. Select Play on either message to listen without requesting a transcript." />
 
-The audio button uses F1 Sensor's signed local media URL. The Formula 1 access
-token is not exposed to the browser. A signed URL can expire; reload the
-dashboard after the integration refreshes the clip if playback no longer works.
+## Find and play a clip
 
-Choose a driver or team in the card focus controls to show only matching clips.
-You can also give the module its own driver or team selection under **Module
-options**. **Recent messages** uses the Team Radio rolling history, so it can only
-show clips that remain in that history.
+**Latest matching message** shows one clip. **Recent messages** shows up to ten clips still in the rolling history. Use the card’s driver or team focus to narrow the list, or set a separate driver or team under **Module options**.
 
-When a genuinely new clip arrives, **Mark new messages** adds a **New Team
-Radio** indicator. Adding or correcting a transcript for the same clip does not
-mark it as new. The indicator belongs to the current card instance and clears
-when the clip is played; reloading the dashboard starts with the latest clip as
-the baseline.
+Each item can show the racing number, driver, team colors and logo, time, playback controls and transcript. If a clip only identifies the car number, the card can look up the driver and team in Driver List.
 
-Transcribed turns alternate between the left and right sides of the card to
-separate the two anonymous voices without adding visible speaker labels. If the
-provider returns a full transcript without usable speaker turns, the card shows
-the text as one full-width passage. Driver and team details are taken from the
-radio message and can fall back to Driver List data when the clip only
-contains a racing number. The module only displays transcript data already
-stored with the Team Radio data; it never calls the AI provider by itself. You
-supply the Gemini API key and are responsible for provider usage and charges.
-See [Team Radio](/entities/team-radio) for the complete setup, action YAML,
-status attributes and troubleshooting.
+With **Mark new messages** on, a new clip shows **New Team Radio** until you play it. Transcript changes leave the indicator unchanged. Each card tracks its own indicator. Reloading starts with the latest clip as the baseline.
+
+If playback stops working, reload the dashboard once the integration refreshes the clip. The card uses a signed local media URL that can expire. The Formula 1 token stays out of the browser.
+
+## Optional transcription
+
+Playback works without a Team Radio sensor. For a transcript, keep `sensor.f1_team_radio` enabled, [set up Google Gemini AI Task](/features/team-radio-transcription) and select **AI Task entity for transcription** in the module options. You supply the API key. Sending audio to the provider may incur charges.
+
+Select **Transcribe** beside **Play** on the latest untranscribed clip. The button runs `f1_sensor.transcribe_team_radio` without forcing a repeat request. You can hide the button in module options. It is disabled in previews and frozen views and absent on older clips.
+
+The card displays the saved transcript. Speaker turns alternate between the two sides of the card. If turns are unavailable, the text spans the full width. Transcripts may contain errors. Voice separation cannot identify the driver or engineer.
+
+See [transcription status and errors](/features/team-radio-transcription#troubleshooting) if the request fails.
 
 ## Continue
 

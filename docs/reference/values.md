@@ -4,7 +4,7 @@ title: "State values and terminology"
 description: "Look up F1 Sensor track flags, session phases, tyre compounds, and timing modes."
 ---
 
-Use this section to understand the possible values for enum-type states and attributes across all live data sensors.
+Use these exact values in conditions and templates. Home Assistant can translate the labels you see in the interface.
 
 ## Tyre Compounds
 

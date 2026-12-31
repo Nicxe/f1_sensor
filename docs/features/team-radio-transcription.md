@@ -1,18 +1,19 @@
 ---
 id: team-radio-transcription
 title: Transcribe a team radio clip
+sidebar_label: Radio transcription
 description: Manually transcribe the latest Team Radio clip with a Google Gemini AI Task entity, including setup, cost, privacy, and troubleshooting.
 ---
 
-Turn the latest published Team Radio clip into an English transcript with anonymous speaker labels. This experimental action is manual and sends audio to your selected AI provider only when you run it.
+Transcribe the latest published Team Radio clip in English. Speaker labels `A` and `B` separate voices without identifying the driver or engineer.
 
-:::warning[Experimental transcription]
-Team radio transcription is experimental. It is tested with a Google Gemini AI Task entity, may change without notice, and sends audio to the AI provider only when you manually run the action. You are responsible for the provider API key, its terms, and any charges.
+:::warning[Cost and privacy]
+Running this action sends the clip to your AI provider. You are responsible for the API key, provider terms and any charges.
 :::
 
 ## Experimental transcription
 
-The experimental `f1_sensor.transcribe_team_radio` action sends the latest published clip to an AI Task entity. It keeps the original English language and separates distinct voices into anonymous speakers `A` and `B`. It does not identify the driver or engineer.
+F1 Sensor uses the `f1_sensor.transcribe_team_radio` action. It runs only when requested. The experimental interface may change.
 
 ### Before you start
 

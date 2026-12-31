@@ -1,6 +1,7 @@
 ---
 id: shared-options
 title: Configure the F1 Sensor card
+sidebar_label: Shared settings
 description: Understand installation selection, layout, focus, sessions, appearance and saved card behavior.
 ---
 

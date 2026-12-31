@@ -1,6 +1,7 @@
 ---
 id: incident-detection
 title: Understand incident alerts
+sidebar_label: Incident alerts
 description: Use conservative stopped-car alerts, understand confidence and phases, and choose notification filters.
 ---
 
@@ -123,7 +124,7 @@ Avoid wording that claims a crash unless Race Control explicitly uses that term.
 ## Related pages
 
 - [Incident events](/entities/events#on-track-incident)
-- [Live Data entities](/entities/live-data#on-track-incident)
+- [Live Data entities](/entities/on-track-incident)
 - [Incident Notifications blueprint](/blueprints/incident-notifications)
 - [Automation examples](/automation#possible-on-track-incident-notification)
 - [F1TV Auth](/features/f1tv-auth)

@@ -53,6 +53,6 @@ The display configuration includes scheduled refreshes and a refresh button. Che
 
 ## Related
 
-- [Next Race sensor](/entities/static-data#next-race) — the primary data source for the display
-- [Season Calendar](/entities/static-data#season-calendar) — for full session schedule data
+- [Next Race sensor](/entities/next-race) — the primary data source for the display
+- [Season Calendar](/entities/season-calendar) — for full session schedule data
 - [F1 Sensor card](/cards/cards-overview) — for live in-session dashboards

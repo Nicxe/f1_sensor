@@ -1,15 +1,24 @@
 ---
 id: pit-stops
 title: Show pit visits and stop times
+sidebar_label: Pit Stops
 description: Configure the Pit stops module and distinguish reported visits, stationary time and pit-lane time.
 toc_max_heading_level: 3
 ---
 
-Add **Pit stops** to the [F1 Sensor card](/cards/modular) when you want reported visits and the available timing records for the selected session.
+import {Figure} from '@site/src/components/Docs';
+
+Check how often a driver visited the pits and how long each recorded stop took. Live detail depends on [account access and coverage](/features/f1tv-auth). A replay needs archived stop records.
+
+1. Edit an **F1 Sensor** card and select **Add module → Pit stops**.
+2. Choose **All stops** or **Latest stop** and select the time fields you want.
+3. Save the card. If only a count is available, look under **Reported pit visits**.
+
+<Figure src="/img/cards/examples/replay-pit-stops.png" width={710} height={615} alt="BOT has one reported pit visit. PIA, RUS and ANT have separate rows with stop laps and durations." caption="In this replay BOT has a count only. On lap 34 PIA spent 2.200 seconds stationary and 21.265 seconds in the pit lane, including the stop." />
 
 ## Read counts and details
 
-These readings answer different questions. Unknown timing fields stay `null` in the underlying data and appear as unavailable in the card.
+Match the driver and stop lap to the [session timeline](/features/weekend-analysis#read-the-session-timeline). Missing times stay `null` in the data and appear as unavailable in the card.
 
 | Reading | What it tells you | Important limit |
 | --- | --- | --- |
@@ -18,15 +27,9 @@ These readings answer different questions. Unknown timing fields stay `null` in 
 | **Pit lane time** (`pit_lane_time`) | Time for the full passage through the pit lane, in seconds | A live duration can arrive with a lap but no stationary time or event timestamp. Missing duration remains `null`. |
 | **Estimated lap loss** (`pit_delta`) | A lap-time estimate of the time lost around a stop, in seconds | It needs usable lap history, can arrive later or remain `null`, and is affected by traffic, tyres and Safety Car conditions. |
 
-Add **Pit stops** to follow reported pit visits and any timed stop records available for the current session. The module distinguishes counts from details: an available count does not establish the lap or duration of an individual stop.
+**All stops** and **Latest stop** filter the detailed rows. Drivers with only a count stay under **Reported pit visits**. **Current status** describes the driver at the point you are watching, even when the stop occurred earlier.
 
-When a driver has a reported count but no detailed stop records, **Reported pit visits** shows the driver, current status and count separately. In a session with mixed coverage, this summary appears alongside genuine detailed stop rows. **All stops** and **Latest stop** apply to the detailed records; summary rows do not become invented stop events.
-
-Select **Stationary time** for the stationary part of a stop, **Pit lane time** for the full passage through the pit lane and **Estimated lap loss** for a lap-time estimate. Unknown times remain unavailable. A driver's **Current status** describes their present state, not their state at an earlier stop. Driver and team selections still filter the module's data.
-
-An observed live pit-lane duration can provide a detail row with a lap and lane time while stationary time and event time remain unknown. The card explains this partial timing coverage. It does not present a lane duration as a stationary service time.
-
-Live counts can arrive while times are missing, and the module explains this partial coverage. The same selected session, live delay and No Spoiler rules apply to counts and details. Connecting access or loading an archive does not guarantee every field. See [Pit Stops](/entities/pit-stops) for field definitions and [F1TV access and data coverage](/features/f1tv-auth) for the tested account differences.
+A live update can supply a lap and pit lane time before a stationary time or timestamp arrives. Driver and team filters, Live Delay and No Spoiler Mode apply to both sections.
 
 ## Continue
 

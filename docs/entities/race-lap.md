@@ -1,18 +1,17 @@
 ---
 id: race-lap
 title: "Race Lap"
-description: "Current race lap number \u2014 state, attributes, and examples for F1 Sensor."
+description: "Show the current lap and race distance on a dashboard."
+keywords: ["sensor.f1_race_lap_count"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Current race lap number.
+Show the current lap and race distance on a dashboard.
 
 <EntityMeta id="race-lap" />
 
 <span id="state-and-attributes"></span>
-
-Current lap and total laps during the race.
 
 ## State
 
@@ -27,7 +26,7 @@ Current lap and total laps during the race.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| total_laps | number | Total laps when known; preserved across updates |
+| `total_laps` | number | Total laps when known; preserved across updates |
 :::info[Info]
 This sensor is active only during sprint and race sessions.
 :::

@@ -1,18 +1,17 @@
 ---
 id: season-results
 title: "Season Results"
-description: "All season race results \u2014 state, attributes, and examples for F1 Sensor."
+description: "Look up race classifications from earlier rounds of the current season."
+keywords: ["sensor.f1_season_results"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-All season race results.
+Look up race classifications from earlier rounds of the current season.
 
 <EntityMeta id="season-results" />
 
 <span id="state-and-attributes"></span>
-
-`sensor.f1_season_results` - All results across the current season.
 
 ## State
 
@@ -27,7 +26,7 @@ All season race results.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| races | list | For each race: `{round, race_name, results:[...]}` where each result has the same shape as in [Last Race Results](/entities/last-race-results), including the `grid` field |
+| `races` | list | For each race: `{round, race_name, results:[...]}` where each result has the same shape as in [Last Race Results](/entities/last-race-results), including the `grid` field |
 
 ## Recorder behavior
 

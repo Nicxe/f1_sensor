@@ -1,22 +1,20 @@
 ---
 id: safety-car
 title: "Safety Car"
-description: "Safety Car (SC) or Virtual Safety Car (VSC) is active \u2014 state, attributes, and examples for F1 Sensor."
+description: "React when either a Safety Car or Virtual Safety Car is active."
+keywords: ["binary_sensor.f1_safety_car"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Safety Car (SC) or Virtual Safety Car (VSC) is active.
+React when either a Safety Car or Virtual Safety Car is active.
 
 <EntityMeta id="safety-car" />
 
 <span id="state-and-attributes"></span>
 
-On while the Safety Car or Virtual Safety Car is in effect.
-
 ## State
 
-State type: on/off.
 - `on` when track status is `SC` or `VSC`.
 - `off` when a current track status confirms that neither is active.
 - `unknown` between scheduled sessions.
@@ -30,7 +28,7 @@ on
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| track_status | string | Normalized track status (`CLEAR`, `YELLOW`, `VSC`, `SC`, `RED`) |
+| `track_status` | string | Normalized track status (`CLEAR`, `YELLOW`, `VSC`, `SC`, `RED`) |
 
 ## Related references
 

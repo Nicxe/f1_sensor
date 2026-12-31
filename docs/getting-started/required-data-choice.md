@@ -1,6 +1,7 @@
 ---
 id: required-data-choice
 title: Upgrading to automatic card data
+sidebar_label: Card data after an update
 description: Existing F1 Sensor installations continue working while card data becomes automatic and sensor choices remain optional.
 ---
 

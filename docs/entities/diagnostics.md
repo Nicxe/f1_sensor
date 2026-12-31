@@ -4,7 +4,7 @@ title: Diagnostics
 description: Check connection, replay, and F1TV token health, and understand the downloaded diagnostic summary.
 ---
 
-Use diagnostics to understand why data is waiting, unavailable, or failing to update. Start with the symptom below, then inspect the relevant entity or download the integration’s diagnostic summary.
+Check the connection, replay status or account health before collecting logs. Start with the symptom you can see.
 
 ## Start with the symptom
 

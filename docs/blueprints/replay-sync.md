@@ -1,6 +1,7 @@
 ---
 id: replay-sync
 title: Follow your TV’s play and pause
+sidebar_label: Replay Sync
 description: Use the Replay Sync blueprint to pause and resume F1 timing with a compatible media player.
 ---
 

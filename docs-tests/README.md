@@ -22,11 +22,22 @@ For a beta build, set `F1_DOCS_CHANNEL=beta` and
 
 ## Coverage and manual checks
 
-The guards cover older routes and anchors, privacy content, local images and
-stylesheet assets, complete community downloads, and module registry coverage.
-Browser journeys cover search, setup navigation, filters, native disclosure
-links, the module list without JavaScript, loaded fonts, keyboard access,
-reflow, contrast, and user-controlled media.
+The route guards combine the original route list, the earlier reorganization
+and the additional content IDs in `fixtures/task-routes.json`. Build checks
+also compare modules with the editor registry and entity IDs with translation
+keys and rendered references. They cover privacy text, images, stylesheets
+and complete community downloads.
+
+Browser tests exercise 14 documentation tasks at 390 and 1366 pixels,
+legacy fragments, search, setup navigation, filters and focus recovery.
+They check the module list without JavaScript, fonts, keyboard use,
+reflow, both themes, axe rules through WCAG 2.2 AA and media controls.
+
+Run `.venv-ci/bin/python docs-tests/check_templates.py` from the repository
+root after editing examples. It renders Jinja in the Home Assistant sandbox.
+Compare changed sample data against the owning model and source tests as
+well. No template test establishes live feed availability or physical
+automation behavior.
 
 Also inspect the rendered desktop and mobile pages, real browser zoom, and
 screen-reader behavior. Automated accessibility checks and a readable

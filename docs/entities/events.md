@@ -4,11 +4,9 @@ title: Events
 description: Use Grand Prix podium, Race Control, incident, and Favorite Driver events in Home Assistant automations.
 ---
 
-:::info[Collection and sensor choices]
-Keep every entity used by templates, older cards and automations selected. Automatic card data does not recreate a removed automation entity. Existing installations keep their sensor choices and continue entity updates and F1 event delivery after upgrading. Automatic Race Control card data does not enable additional public automation events. See [Automatic card data and optional sensors](/features/card-data-and-sensors).
-:::
+Use an event trigger to react to individual updates, even when two messages have the same text. Choose a [device trigger](/reference/device-triggers) if you prefer the visual editor.
 
-Events are useful when an automation must react to each message or change, including updates that may not change a sensor’s state. Choose a stream below, then use its event type in a Home Assistant event trigger.
+Keep the entities used by your automations selected. Adding a Race Control module to the card does not enable public event delivery. [Check how card data and sensors work together](/features/card-data-and-sensors).
 
 ## Home Assistant Events
 
@@ -142,7 +140,7 @@ The `location` object is optional context. Its fields may be `null` when Track M
 
 ### Event vs sensor
 
-Use `f1_sensor_incident` when you want one notification per incident update. Use [`binary_sensor.f1_on_track_incident`](/entities/live-data#on-track-incident) when you want a dashboard indicator or a simple state trigger while any confirmed incident is active.
+Use `f1_sensor_incident` when you want one notification per incident update. Use [`binary_sensor.f1_on_track_incident`](/entities/on-track-incident) when you want a dashboard indicator or a simple state trigger while any confirmed incident is active.
 
 ### Race Control
 
@@ -186,7 +184,7 @@ data:
   received_at: "2025-09-19T12:40:44+00:00"
 ```
 :::info
-Race Control is now exposed both as a [sensor](/entities/live-data#race-control) (for dashboards and history) and as events (for real-time automations and triggers).
+Race Control is now exposed both as a [sensor](/entities/race-control) (for dashboards and history) and as events (for real-time automations and triggers).
 Events remain available as a complementary, low-latency trigger source alongside the sensor.
 
 For example automations using these events, see the [Automation](/automation) page.

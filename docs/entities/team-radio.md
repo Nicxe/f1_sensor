@@ -1,15 +1,16 @@
 ---
 id: team-radio
 title: "Team Radio"
-description: "Latest team radio clip and rolling history (Replay Mode or F1TV Auth live timing) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Find the latest published radio clip and recent messages for the selected session."
+keywords: ["sensor.f1_team_radio", "audio clips recording"]
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Latest team radio clip and rolling history (Replay Mode or F1TV Auth live timing).
+Find the latest published radio clip and recent messages for the selected session.
 
 :::warning[Experimental transcription]
-Team radio transcription is experimental. It is tested with a Google Gemini AI Task entity, may change without notice, and sends audio to the AI provider only when you manually run the action. You are responsible for the provider API key, its terms, and any charges.
+[Transcription](/features/team-radio-transcription) sends audio to your AI provider only when you run the action. It was tested with Google Gemini AI Task and may change. You are responsible for the API key, provider terms and any charges.
 :::
 
 <EntityMeta id="team-radio" />
@@ -35,37 +36,37 @@ Latest curated team radio clip with a rolling history. This is not the full raw 
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| utc | string | ISO-8601 timestamp of the radio clip |
-| received_at | string | ISO-8601 timestamp when Home Assistant received the message |
-| racing_number | string | Car number for the driver |
-| driver_tla | string | Three-letter driver code, such as `NOR` or `HAM` |
-| driver_name | string | Full driver name from the live timing feed |
-| team_name | string | Team name from the live timing feed |
-| team_color | string | Team color as a hexadecimal value beginning with `#` |
-| path | string | Relative path to the audio file |
-| clip_url | string | Full URL to the audio clip when available |
-| sequence | number | Message counter for deduplication |
-| transcription_status | string | `processing`, `completed`, or `failed` after the transcription action is used |
-| transcription_text | string | Complete English transcript when available |
-| transcription_segments | list | Spoken turns labeled anonymously as speaker `A`, `B`, or `unknown` |
-| transcription_ai_task_entity_id | string | AI Task entity that produced the transcript |
-| transcription_generated_at | string | ISO-8601 timestamp when transcription completed or failed |
-| transcription_error | string | Short error message when transcription failed |
-| raw_message | object | Raw team radio capture from the timing feed |
-| history | list | Rolling list of recent radio clips, up to 20 items |
+| `utc` | string | ISO-8601 timestamp of the radio clip |
+| `received_at` | string | ISO-8601 timestamp when Home Assistant received the message |
+| `racing_number` | string | Car number for the driver |
+| `driver_tla` | string | Three-letter driver code, such as `NOR` or `HAM` |
+| `driver_name` | string | Full driver name from the live timing feed |
+| `team_name` | string | Team name from the live timing feed |
+| `team_color` | string | Team color as a hexadecimal value beginning with `#` |
+| `path` | string | Relative path to the audio file |
+| `clip_url` | string | Full URL to the audio clip when available |
+| `sequence` | number | Message counter for deduplication |
+| `transcription_status` | string | `processing`, `completed`, or `failed` after the transcription action is used |
+| `transcription_text` | string | Complete English transcript when available |
+| `transcription_segments` | list | Spoken turns labeled anonymously as speaker `A`, `B`, or `unknown` |
+| `transcription_ai_task_entity_id` | string | AI Task entity that produced the transcript |
+| `transcription_generated_at` | string | ISO-8601 timestamp when transcription completed or failed |
+| `transcription_error` | string | Short error message when transcription failed |
+| `raw_message` | object | Raw team radio capture from the timing feed |
+| `history` | list | Rolling list of recent radio clips, up to 20 items |
 
 ### `history` entries
 
 | Field | Type | Description |
 | --- | --- | --- |
-| utc | string | ISO-8601 timestamp of the radio clip |
-| racing_number | string | Car number for the driver |
-| driver_tla | string | Three-letter driver code |
-| driver_name | string | Full driver name |
-| team_name | string | Team name |
-| team_color | string | Team color as a hexadecimal value beginning with `#` |
-| path | string | Relative path to the audio file |
-| clip_url | string | Full URL to the audio clip when available |
+| `utc` | string | ISO-8601 timestamp of the radio clip |
+| `racing_number` | string | Car number for the driver |
+| `driver_tla` | string | Three-letter driver code |
+| `driver_name` | string | Full driver name |
+| `team_name` | string | Team name |
+| `team_color` | string | Team color as a hexadecimal value beginning with `#` |
+| `path` | string | Relative path to the audio file |
+| `clip_url` | string | Full URL to the audio clip when available |
 
 You can use `racing_number`, `driver_tla`, or `team_name` in templates and automations to select messages from a specific driver or team. The driver code can be read from the audio file name when driver details arrive late. Other identity fields remain `null` when Formula 1 does not provide them.
 

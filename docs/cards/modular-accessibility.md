@@ -1,6 +1,7 @@
 ---
 id: modular-accessibility
 title: Make the F1 Sensor card easier to read and operate
+sidebar_label: Accessibility
 description: Configure readable timing signals, keyboard access, contrast, motion and compact layouts in the F1 Sensor card.
 toc_max_heading_level: 2
 ---

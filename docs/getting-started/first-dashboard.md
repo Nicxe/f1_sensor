@@ -15,40 +15,40 @@ Start with the **Race weekend** preset. It shows the next Grand Prix, circuit, c
 ## Add your first card
 
 1. Open a Home Assistant dashboard you can edit.
-2. Select **Edit dashboard > Add card**.
+2. Select **Edit dashboard → Add card**.
 3. Search for **F1 Sensor** and select the card.
-4. Choose the **Race weekend** preset.
+4. The picker opens on **Build your own**. Choose **Race weekend**.
 5. Select the intended F1 Sensor installation if Home Assistant shows more than one.
 6. Review the preview, save the card and finish editing the dashboard.
 
 You should see the next Grand Prix, circuit, countdown and available weekend times. Weather appears when its supporting data is available.
 
-<Figure src="/img/getting-started/card-template-picker.png" alt="F1 Sensor template chooser in Home Assistant, with Race weekend and five other starting templates" caption="The template chooser in HAdev. Select Race weekend for your first dashboard." />
+<Figure src="/img/getting-started/card-template-picker.png" alt="F1 Sensor template chooser in Home Assistant, with Race weekend and five other starting templates" caption="Choose Race weekend from the Home Assistant template picker." />
 
 <details>
 <summary>See an example of the working preview</summary>
 
-<Figure src="/img/getting-started/race-weekend-preview.png" alt="Excerpt of the Race weekend preview set to Actual data, showing the Grand Prix, circuit and countdown" caption="Actual data in an unsaved HAdev card preview, captured on 3 November 2026. This excerpt shows the overview and the start of the schedule; dates and countdown are examples from that day." />
+<Figure src="/img/getting-started/race-weekend-preview.png" alt="Excerpt of the Race weekend preview set to Actual data, showing the Grand Prix, circuit and countdown" caption="Actual data in a Home Assistant preview on 3 November 2026. The dates and countdown reflect the day of capture." />
 
 </details>
 
 ### YAML alternative
 
-In a Manual card, paste:
+Paste this into a **Manual** card.
 
 ```yaml
 type: custom:f1-sensor-card
 ```
 
-When you paste this minimal YAML, it uses the Race weekend modules by default. Adding a new card through the visual picker instead opens the empty **Build your own** template; choose **Race weekend** there. Continue in the editor to select another preset, add modules or adjust appearance.
+This YAML starts with the Race weekend modules. Reopen the visual editor to choose another preset, add modules or adjust the appearance.
 
 The modular card gets its data automatically. You do not need to enable matching Next race, weather or timing sensors just for its modules; keep those entities when other cards, templates or automations use them.
 
 ## Add live timing
 
-Edit the same card and choose the **Follow the session** preset, or add the Overview, Timing and Race Control modules yourself. Enable **Enable live F1 API** in the integration first. Extra live feeds can also require connected account access.
+[Turn on live timing](/features/live-timing) and add a second card with **Follow the session**. It combines Overview, Timing and Race Control. Use **Preview data → Sample data** in the editor to try it between sessions. Save your changes when the layout looks right.
 
-A card waiting for a session is different from a card with a missing source. Live timing is available around active practice, qualifying, sprint and race sessions. Check [data availability](/features/f1tv-auth#availability-matrix) before expecting live cars, pit stops, telemetry or radio clips.
+[Check account requirements](/features/f1tv-auth#availability-matrix) before adding live cars, pit details, telemetry or radio clips.
 
 ## If the card does not appear
 

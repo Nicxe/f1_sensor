@@ -124,7 +124,7 @@ Avoid wording such as "crash" unless Race Control explicitly uses that term in t
 
 ## Related
 
-- [On-track Incident binary sensor](/entities/live-data#on-track-incident)
+- [On-track Incident binary sensor](/entities/on-track-incident)
 - [Incident Detection](/features/incident-detection)
 - [Incident events](/entities/events#on-track-incident)
 - [Race Control Notifications](/blueprints/race-control-notifications)

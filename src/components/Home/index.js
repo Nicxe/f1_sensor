@@ -15,12 +15,12 @@ import BellIcon from '@site/static/img/home/bell.svg';
 import ReplayIcon from '@site/static/img/home/player-track-next.svg';
 
 const paths = [
-  {title: 'Follow a live session', href: '/entities/live-data'},
+  {title: 'Follow a live session', href: '/features/live-timing'},
   {title: 'Match my TV delay', href: '/features/live-delay'},
   {title: 'Automate my lights', href: '/blueprints/track-status-light'},
   {title: 'Find a sensor or setting', href: '/reference/overview'},
   {title: 'Build and customize my dashboard', href: '/cards/cards-overview'},
-  {title: 'Find help with missing data', href: '/help/faq'},
+  {title: 'Find help with missing data', href: '/help/overview#no-live-updates'},
 ];
 const setupSteps = [
   {title: 'Install', href: '/getting-started/installation', Icon: DownloadIcon},
@@ -50,10 +50,10 @@ export default function Home() {
         <div className={styles.heroCopy}>
           <p className={styles.eyebrow}>Formula 1 meets Home Assistant</p>
           <h1 id="your-home-in-sync-with-formula-1">Formula 1.<br /><em>In your home.</em></h1>
-          <p className={styles.lead}>Live timing, dashboards and automations for Home Assistant.</p>
+          <p className={styles.lead}>Follow the session on your dashboard and let your lights change with the flags.</p>
           <div className={styles.actions}>
             <Link className={styles.primary} to="/getting-started/installation">Get started <ArrowIcon aria-hidden="true" /></Link>
-            <Link className={styles.textAction} to="/reference/overview">Explore the reference</Link>
+            <Link className={styles.textAction} to="/documentation">Browse documentation</Link>
           </div>
           <p className={styles.optional}>Start with public live timing. <Link to="/features/f1tv-auth">F1TV Auth is optional.</Link></p>
         </div>
@@ -102,12 +102,12 @@ export default function Home() {
       </section>
 
       <section className={styles.automation} aria-labelledby="dashboards-and-automations">
-        <div><p className={styles.eyebrow}>More than a screen</p><h2 id="dashboards-and-automations">Let your home join in.</h2><p>Turn track flags into lighting, get session notifications, or build your own ideas with Home Assistant entities, events and device triggers.</p><Link className={styles.textAction} to="/automation">Explore automations <ArrowIcon aria-hidden="true" /></Link></div>
+        <div><p className={styles.eyebrow}>Home Assistant automations</p><h2 id="dashboards-and-automations">React to flags and messages.</h2><p>Turn track flags into lighting, get session notifications, or build your own ideas with Home Assistant entities, events and device triggers.</p><Link className={styles.textAction} to="/automation">Explore automations <ArrowIcon aria-hidden="true" /></Link></div>
         <div className={styles.blueprints}><h3 id="blueprints">Start with a blueprint</h3>{blueprints.map(({title, text, href, Icon}) => <Link to={href} key={href}><Icon className={styles.blueprintIcon} aria-hidden="true" /><span>{title}<small>{text}</small></span><ArrowIcon className={styles.blueprintArrow} aria-hidden="true" /></Link>)}</div>
       </section>
 
       <section className={styles.section} aria-labelledby="timing-modes">
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Understand your data</p><h2 id="timing-modes">The right mode for your moment.</h2></div></div>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Understand your data</p><h2 id="timing-modes">Which data can I use?</h2></div></div>
         <div className={styles.modes}>
           <div><h3>Public live timing</h3><span className={styles.modeTag}>Start here</span><p>Core live timing, weather, Race Control, tyres and confirmed incident alerts work without F1TV Auth during supported sessions.</p><Link to="/entities/live-data">See live entities</Link></div>
           <div><h3>Optional F1TV Auth</h3><span className={styles.modeTag}>Extra live features</span><p>Add access for features such as live Track Map, Pit Stops, Team Radio and Championship Prediction when the source supplies the data.</p><Link to="/features/f1tv-auth">Understand optional access</Link></div>
@@ -117,7 +117,7 @@ export default function Home() {
       </section>
 
       <section className={styles.bottom}>
-        <div><p className={styles.eyebrow}>Keep up to date</p><h2 id="version-54">What’s new?</h2><p>Explore new features and learn how to use them on your dashboard.</p><div className={styles.supportLinks}><Link to="/features/whats-new">See what’s new</Link><Link to="/getting-started/release-channels">Versions and release channels</Link></div></div>
+        <div><p className={styles.eyebrow}>Keep up to date</p><h2 id="version-54">What’s new?</h2><p>Check what changed before you update your dashboard.</p><div className={styles.supportLinks}><Link to="/features/whats-new">See what’s new</Link><Link to="/getting-started/release-channels">Versions and release channels</Link></div></div>
         <div><p className={styles.eyebrow}>Built for the community</p><h2 id="support">Enjoying your setup?</h2><p>Share your ideas, ask a question or help support the project’s continued development.</p><div className={styles.supportLinks}><Link to="/support">Support the project</Link><Link href="https://community.home-assistant.io/t/formula-1-racing-sensor/880842">Join the discussion</Link></div></div>
       </section>
       <p className={styles.disclaimer}>F1 Sensor is an independent community project. It is not affiliated with or endorsed by Home Assistant or the Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.</p>

@@ -1,0 +1,755 @@
+{
+  "source_commit": "15eba9b08f1a069f95cc3d783453290cbfbeb2c7",
+  "description": "Additional routes and content IDs from the build before the task navigation change. Excludes generated React, theme and search form IDs.",
+  "routes": [
+    {
+      "path": "/automation",
+      "anchors": [
+        "grand-prix-podium-notification"
+      ]
+    },
+    {
+      "path": "/blueprints/incident-notifications",
+      "anchors": [
+        "first-working-notification"
+      ]
+    },
+    {
+      "path": "/blueprints/replay-sync",
+      "anchors": [
+        "yaml-alternative"
+      ]
+    },
+    {
+      "path": "/cards/layout",
+      "anchors": [
+        "drag-modules-into-place",
+        "stack-modules-independently",
+        "arrange-modules-in-columns",
+        "give-the-card-enough-space",
+        "continue"
+      ]
+    },
+    {
+      "path": "/cards/minisectors",
+      "anchors": [
+        "choose-a-presentation",
+        "interpret-colors-and-shapes",
+        "continue"
+      ]
+    },
+    {
+      "path": "/cards/modular-migration",
+      "anchors": [
+        "before-upgrading",
+        "after-upgrading",
+        "choose-replacement-modules"
+      ]
+    },
+    {
+      "path": "/cards/modular-styling",
+      "anchors": [
+        "choose-a-compact-presentation",
+        "choose-a-minimal-timing-presentation"
+      ]
+    },
+    {
+      "path": "/cards/modular",
+      "anchors": [
+        "compare-teammates",
+        "hide-session-details-and-explanations",
+        "choose-a-minimal-timing-view",
+        "show-tyre-history",
+        "show-session-rain-risk",
+        "stack-modules-beside-a-taller-module"
+      ]
+    },
+    {
+      "path": "/cards/cards-overview",
+      "anchors": [
+        "find-a-module",
+        "dashboard-card-installation",
+        "module-options-and-data-notes",
+        "teammate-duels-module",
+        "team-statistics-module",
+        "pit-service",
+        "overview-module",
+        "next-race-between-sessions",
+        "calendar-module",
+        "weather-module",
+        "radar-module",
+        "race-control-module",
+        "results-module",
+        "standings-module",
+        "lap-chart-module",
+        "session-timeline-event-focus",
+        "progression-module",
+        "documents-module",
+        "tyres-module",
+        "incidents-module"
+      ]
+    },
+    {
+      "path": "/cards/pit-stops",
+      "anchors": [
+        "read-counts-and-details",
+        "continue"
+      ]
+    },
+    {
+      "path": "/cards/shared-options",
+      "anchors": [
+        "times-and-saved-data",
+        "show-modules-conditionally",
+        "module-specific-presentation",
+        "reuse-your-own-template",
+        "save-and-migrate"
+      ]
+    },
+    {
+      "path": "/cards/team-radio",
+      "anchors": [
+        "set-up-the-module",
+        "continue"
+      ]
+    },
+    {
+      "path": "/cards/timing",
+      "anchors": [
+        "choose-columns",
+        "follow-push-laps",
+        "compare-a-push-lap-with-the-best-qualifying-lap",
+        "compare-practice-lap-times",
+        "compare-driver-details",
+        "recent-lap-columns",
+        "read-timing-colors-and-symbols",
+        "continue"
+      ]
+    },
+    {
+      "path": "/documentation",
+      "anchors": [
+        "get-started",
+        "dashboards",
+        "guides-and-automations",
+        "reference",
+        "help",
+        "community",
+        "advanced-and-sources",
+        "earlier-links"
+      ]
+    },
+    {
+      "path": "/entities/championship-prediction-drivers",
+      "anchors": [
+        "state",
+        "attributes",
+        "predicted_driver_p1-object",
+        "drivers-entries-keyed-by-racing-number",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/championship-prediction-teams",
+      "anchors": [
+        "state",
+        "attributes",
+        "predicted_team_p1-object",
+        "teams-entries-keyed-by-team-key",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/constructor-points-progression",
+      "anchors": [
+        "state",
+        "attributes",
+        "rounds-entries",
+        "constructors-entries-keyed-by-constructor-id",
+        "series-object",
+        "seriesseries-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/constructor-standings",
+      "anchors": [
+        "state",
+        "attributes",
+        "constructor_standings-entries",
+        "constructor-object",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/current-season",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/current-session",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/current-tyres",
+      "anchors": [
+        "state",
+        "attributes",
+        "drivers-entries",
+        "stints-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/driver-list",
+      "anchors": [
+        "state",
+        "attributes",
+        "drivers-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/driver-points-progression",
+      "anchors": [
+        "state",
+        "attributes",
+        "rounds-entries",
+        "drivers-entries-keyed-by-driver-code",
+        "series-object",
+        "seriesseries-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/driver-positions",
+      "anchors": [
+        "state",
+        "attributes",
+        "drivers-entries",
+        "positions-and-lap-history",
+        "track-and-pit-status",
+        "session-fastest-lap",
+        "current-sectors",
+        "personal-best-sectors",
+        "sector-tracking-context",
+        "qualifying-results",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/driver-standings",
+      "anchors": [
+        "state",
+        "attributes",
+        "driver_standings-entries",
+        "driver-object",
+        "constructors-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/events",
+      "anchors": [
+        "grand-prix-podium"
+      ]
+    },
+    {
+      "path": "/entities/favorite-driver",
+      "anchors": [
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/fia-decision-documents",
+      "anchors": [
+        "state",
+        "attributes",
+        "documents-entries",
+        "race-object",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/formation-start",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/investigations",
+      "anchors": [
+        "state",
+        "attributes",
+        "penalties-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/lap-position-progression",
+      "anchors": [
+        "state",
+        "attributes",
+        "sessions-entries",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/last-race-results",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/live-data",
+      "anchors": [
+        "session-rain-risk"
+      ]
+    },
+    {
+      "path": "/entities/next-race-weather",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/next-race",
+      "anchors": [
+        "state",
+        "attributes",
+        "circuit-and-location",
+        "race-and-session-timestamps",
+        "when-the-start-time-is-unknown",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/on-track-incident",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/overtake-mode",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/pit-stops",
+      "anchors": [
+        "state",
+        "attributes",
+        "cars-entries-keyed-by-racing-number",
+        "stops-entries",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/possible-on-track-incident",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/race-control",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/race-lap",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/race-three-hour-limit",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/race-week",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/safety-car",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/season-calendar",
+      "anchors": [
+        "state",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/season-results",
+      "anchors": [
+        "state",
+        "attributes",
+        "recorder-behavior",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/session-rain-risk",
+      "anchors": [
+        "state-and-attributes",
+        "state",
+        "attributes",
+        "availability-and-session-changes",
+        "show-it-on-a-dashboard",
+        "related-references",
+        "next-steps"
+      ]
+    },
+    {
+      "path": "/entities/session-status",
+      "anchors": [
+        "state",
+        "typical-session-flow",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/session-time-elapsed",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/session-time-remaining",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/sprint-results",
+      "anchors": [
+        "state",
+        "attributes",
+        "races-entries",
+        "results-entries",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/starting-grid",
+      "anchors": [
+        "state",
+        "attributes",
+        "grid-entries",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/straight-mode",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/team-radio",
+      "anchors": [
+        "state",
+        "attributes",
+        "history-entries",
+        "transcription-guide",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/teammate-duels",
+      "anchors": [
+        "choose-the-dashboard-or-sensor",
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/top-three",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/track-limits",
+      "anchors": [
+        "state",
+        "attributes",
+        "by_driver-entries-keyed-by-driver-tla",
+        "violations-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/track-status",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/track-time",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/track-weather",
+      "anchors": [
+        "state",
+        "attributes",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/tyre-statistics",
+      "anchors": [
+        "state",
+        "attributes",
+        "compounds-entries-keyed-by-compound-name",
+        "best_times-entries",
+        "start_compounds-entries",
+        "examples",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/entities/weather-summary",
+      "anchors": [
+        "state",
+        "attributes",
+        "current-conditions",
+        "forecast-at-race-start",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/example/custom-card-by",
+      "anchors": [
+        "download-complete-files"
+      ]
+    },
+    {
+      "path": "/example/e-ink",
+      "anchors": [
+        "e-ink-display--f1-pit-wall"
+      ]
+    },
+    {
+      "path": "/features/f1tv-access-evidence",
+      "anchors": [
+        "availability-matrix",
+        "what-the-live-checks-establish",
+        "public-feed-observations",
+        "archive-access-checks",
+        "interpreting-the-result"
+      ]
+    },
+    {
+      "path": "/features/historical-results",
+      "anchors": [
+        "pit-stops-by-team",
+        "practice-and-sprint-qualifying"
+      ]
+    },
+    {
+      "path": "/features/live-delay",
+      "anchors": [
+        "choose-a-control",
+        "live-delay-example-title",
+        "live-delay-example"
+      ]
+    },
+    {
+      "path": "/features/replay-mode",
+      "anchors": [
+        "before-you-start",
+        "archive-checks-and-saved-sessions",
+        "replay-marshal-flags",
+        "example-for-two-wled-segments"
+      ]
+    },
+    {
+      "path": "/features/replay-seeking",
+      "anchors": [
+        "replay-seek-controls",
+        "dragging-the-playbar",
+        "how-the-30-second-buttons-work",
+        "syncing-to-a-lap-or-qualifying-part",
+        "what-to-expect",
+        "best-way-to-use-it",
+        "replay-positions-and-states",
+        "continue"
+      ]
+    },
+    {
+      "path": "/features/team-radio-transcription",
+      "anchors": [
+        "experimental-transcription",
+        "before-you-start",
+        "transcribe-the-latest-clip",
+        "view-the-result",
+        "cost-privacy-and-limitations",
+        "troubleshooting",
+        "related-references"
+      ]
+    },
+    {
+      "path": "/features/track-map-markings",
+      "anchors": [
+        "optional-circuit-markings",
+        "coverage-limits",
+        "continue"
+      ]
+    },
+    {
+      "path": "/features/track-map",
+      "anchors": [
+        "yellow-flags-in-replay"
+      ]
+    },
+    {
+      "path": "/features/weekend-analysis",
+      "anchors": [
+        "compare-matched-teammate-laps",
+        "read-trends-and-stint-change-estimates"
+      ]
+    },
+    {
+      "path": "/features/whats-new",
+      "anchors": [
+        "whats-new-in-70",
+        "plan-the-next-race-weekend",
+        "compare-drivers-and-teams",
+        "explore-past-sessions",
+        "follow-flags-and-automate-podium-updates",
+        "control-when-modules-appear"
+      ]
+    },
+    {
+      "path": "/getting-started/add-integration",
+      "anchors": [
+        "choose-modules-and-sensors-separately",
+        "find-your-entities"
+      ]
+    },
+    {
+      "path": "/getting-started/installation",
+      "anchors": [
+        "recommended-home-assistant-marketplace",
+        "older-home-assistant-versions-hacs"
+      ]
+    },
+    {
+      "path": "/help/debug-logging",
+      "anchors": [
+        "beta-incident-checks"
+      ]
+    },
+    {
+      "path": "/help/faq",
+      "anchors": [
+        "do-i-need-a-sensor-for-every-card-module"
+      ]
+    },
+    {
+      "path": "/help/issues",
+      "anchors": [
+        "report-a-different-problem"
+      ]
+    },
+    {
+      "path": "/reference/card-data-api",
+      "anchors": [
+        "read-one-teammate-pairing",
+        "read-team-statistics",
+        "read-pit-service-for-teams-and-teammates",
+        "lap-history-for-race-trace",
+        "optional-event-markers",
+        "archive-practice-and-sprint-qualifying"
+      ]
+    },
+    {
+      "path": "/reference/overview",
+      "anchors": [
+        "find-an-entity",
+        "controls",
+        "entity-ids",
+        "which-weather-entity",
+        "which-session-clock"
+      ]
+    },
+    {
+      "path": "/reference/values",
+      "anchors": [
+        "tyre-compounds",
+        "track-status",
+        "session-status",
+        "current-session-types",
+        "live-timing-mode",
+        "driver-status-in-driver_positions",
+        "straight-mode-2026-regulation"
+      ]
+    }
+  ]
+}
