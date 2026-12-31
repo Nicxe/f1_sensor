@@ -193,6 +193,8 @@ export class F1SensorCard extends LitElement {
   static async getConfigElement() { await load('./editor.js'); return document.createElement('f1-sensor-card-editor'); }
   async getCardSize() {
     await this.updateComplete;
+    // Initial modules render in separate tasks; HA needs their final height.
+    await Promise.all([...this.moduleNodes.values()].filter(node => node.isConnected).map(node => node.updateComplete));
     const height = this.renderRoot?.querySelector('ha-card')?.getBoundingClientRect().height ?? 0;
     return height > 0 ? Math.max(1, Math.ceil(height / 50))
       : 2 + (this.config?.modules?.filter(module => module.enabled && (!this.sourceHass || this.moduleVisible(module))).length ?? 1) * 4;
@@ -226,8 +228,8 @@ export class F1SensorCard extends LitElement {
       this.sizeObserver ??= new ResizeObserver(() => this.updateCardSize());
       this.sizeObserver.observe(card, { box: 'border-box' });
       this.sizeObserver.observe(this.sizeProbe);
-    }
-    this.updateCardSize();
+      // Initial observation measures after layout, outside Lit's DOM update.
+    } else this.updateCardSize();
   }
   updateCardSize() {
     if (!this.isConnected || !this.sizeTarget) return;

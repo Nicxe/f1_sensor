@@ -471,6 +471,12 @@ export class F1ModuleView extends LitElement {
   static properties = { module: { attribute: false }, model: { attribute: false }, settings: { attribute: false }, expanded: { state: true }, timingExpanded: { state: true }, stintTable: { state: true }, seekDraft: { state: true }, syncDraft: { state: true }, clearConfirm: { state: true }, timingGapMode: { state: true } };
   static styles = sharedStyles;
   constructor() { super(); this.expanded = ''; this.timingExpanded = []; this.clearConfirm = false; this.raceQueue = []; }
+  async scheduleUpdate() {
+    // Keep cold module rendering out of the parent card's first update task.
+    // Later updates, including protection changes, retain Lit's immediate path.
+    if (!this.hasUpdated) await new Promise(resolve => setTimeout(resolve, 0));
+    return super.scheduleUpdate();
+  }
   disconnectedCallback() {
     super.disconnectedCallback(); clearTimeout(this.raceTimer); clearTimeout(this.clearTimer);
     // Hidden/disabled nodes are reused by the card. They must not retain a
