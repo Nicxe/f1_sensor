@@ -3,6 +3,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Docusaurus resolves this alias during its build. Unit checks use its documented
+// default-message behavior; browser tests verify the actual localized catalogs.
+async function loadEnglishCatalog(filename) {
+  const source = fs.readFileSync(path.resolve(__dirname, '../src/data', filename), 'utf8')
+    .replace("import {translate} from '@docusaurus/Translate';", 'const translate = ({message}) => message;');
+  return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+}
+
 const build = path.resolve(__dirname, '..', process.env.F1_DOCS_TEST_BUILD_DIR || 'build');
 const docsPath = process.env.F1_DOCS_BASE_URL || '/f1_sensor/';
 const files = fs.readdirSync(build, {recursive: true});
@@ -16,7 +24,7 @@ test('production documentation contains a usable local search index', () => {
 
 test('the module finder covers every current card module exactly once', async () => {
   const {pathToFileURL} = require('node:url');
-  const {cardsCatalog} = await import(pathToFileURL(path.resolve(__dirname, '../src/data/cardsCatalog.js')));
+  const {cardsCatalog} = await loadEnglishCatalog('cardsCatalog.js');
   const {MODULES, label} = await import(pathToFileURL(path.resolve(__dirname, '../custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/catalog.js')));
   const html = fs.readFileSync(path.join(build, 'cards/cards-overview.html'), 'utf8');
   const start = html.indexOf('aria-label="Dashboard module catalogue"');
@@ -32,7 +40,7 @@ test('the module finder covers every current card module exactly once', async ()
 });
 
 test('entity references use registered translation keys and show the standard IDs', async () => {
-  const {entityCatalog} = await import('../src/data/docsCatalog.js');
+  const {entityCatalog} = await loadEnglishCatalog('docsCatalog.js');
   const {entity} = require('../custom_components/f1_sensor/translations/en.json');
   const seen = new Set();
   for (const entry of entityCatalog) {

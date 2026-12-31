@@ -8,8 +8,7 @@ const pages = [
 ];
 
 async function fillSearch(page, query) {
-  // The server-rendered textbox is visible before hydration. Focusing starts
-  // the index load; autocomplete exposes a combobox only once it is ready.
+  await page.getByRole('button', {name: 'Open search', exact: true}).click();
   await page.getByLabel('Search', {exact: true}).click();
   const input = page.getByRole('combobox', {name: 'Search', exact: true});
   await expect(input).toHaveAttribute('aria-autocomplete', 'list', {timeout: 15000});
@@ -50,16 +49,9 @@ test('production search waits for hydration on a cold load', async ({page, conte
   try {
     // Expose the real server-rendered page while its JavaScript is still held.
     await page.goto('', {waitUntil: 'commit'});
-    const input = page.getByLabel('Search', {exact: true});
-    await Promise.all([
-      fillSearch(page, 'team radio'),
-      (async () => {
-        await expect(input).toBeFocused();
-        await expect(input).not.toHaveAttribute('role', 'combobox');
-        await expect(input).toHaveValue('');
-        releaseScripts();
-      })(),
-    ]);
+    await expect(page.getByRole('button', {name: 'Open search'})).toBeDisabled();
+    releaseScripts();
+    await fillSearch(page, 'team radio');
     const suggestion = page.locator('[class*="suggestion_"]').filter({hasText: /Team Radio/i}).first();
     await expect(suggestion).toBeVisible({timeout: 15000});
     await suggestion.click();
@@ -174,8 +166,9 @@ for (const platform of ['Linux', 'macOS']) {
       await page.emulateMedia({colorScheme: theme});
       await page.goto('./');
       await page.evaluate(() => document.fonts.ready);
-      await expect(page.locator('.navbar kbd').first()).toHaveText(platform === 'Linux' ? 'ctrl' : '⌘');
-      const {violations} = await new AxeBuilder({page}).include('.navbar').withRules(['color-contrast']).analyze();
+      await page.keyboard.press(platform === 'Linux' ? 'Control+k' : 'Meta+k');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      const {violations} = await new AxeBuilder({page}).include('.f1-search-dialog').withRules(['color-contrast']).analyze();
       expect(violations).toEqual([]);
       // Axe does not evaluate placeholder text, so measure the visible prompt too.
       const contrast = await page.getByLabel('Search', {exact: true}).evaluate(input => {
@@ -209,10 +202,10 @@ test('desktop navigation stays on one line without overlapping channel or search
     const nav = page.locator('nav.navbar');
     const help = await nav.getByRole('link', {name: 'Help', exact: true}).boundingBox();
     const channel = await nav.locator('.navbar-channel-menu').boundingBox();
-    const search = await nav.getByLabel('Search', {exact: true}).boundingBox();
+    const search = await nav.getByRole('button', {name: 'Open search', exact: true}).boundingBox();
     expect(help.x + help.width, `Help and channel overlap at ${width}px`).toBeLessThanOrEqual(channel.x);
     expect(channel.x + channel.width, `Channel and search overlap at ${width}px`).toBeLessThanOrEqual(search.x);
-    const start = await nav.getByRole('link', {name: 'Get started', exact: true}).boundingBox();
+    const start = await nav.getByRole('link', {name: 'Install', exact: true}).boundingBox();
     expect(start.height, `Get started wraps at ${width}px`).toBeLessThan(50);
   }
 });

@@ -52,6 +52,7 @@ const versionUrl = (isPreview && !isBeta) || version === 'development' || (isBet
 const config = {
   title: 'F1 Sensor',
   tagline: 'Home Assistant F1 Sensor Integration',
+  customFields: {copyrightYear: new Date().getFullYear()},
   favicon: 'img/favicon.ico',
 
   future: { v4: true },
@@ -66,7 +67,7 @@ const config = {
   onBrokenAnchors: 'throw',
   markdown: { hooks: { onBrokenMarkdownLinks: 'throw' } },
 
-  i18n: { defaultLocale: 'en', locales: ['en'] },
+  i18n: { defaultLocale: 'en', locales: ['en', 'sv'], localeConfigs: {en: {label: 'EN'}, sv: {label: 'SV'}} },
 
   presets: [
     [
@@ -78,19 +79,24 @@ const config = {
           editUrl: ({docPath}) =>
             `${GITHUB_REPO_URL}/edit/${editBranch}/${DOCS_FOLDER}/${docPath}`,
         },
-        blog: false,
+        blog: {blogTitle: 'F1 Sensor Blog', blogDescription: 'News and ideas for your F1 Sensor setup', feedOptions: {type: ['rss', 'atom'], copyright: 'F1 Sensor'}},
         theme: { customCss: ['./src/css/fonts.css', './src/css/custom.css'] },
       }),
     ],
   ],
+
+  plugins: ['./scripts/docs/github-stars.cjs'],
 
   themes: [
     [
       '@easyops-cn/docusaurus-search-local',
       {
         hashed: true,
+        language: ['en', 'sv'],
         docsRouteBasePath: '/',
-        indexBlog: false,
+        indexBlog: true,
+        searchBarShortcut: false,
+        searchBarShortcutHint: false,
         highlightSearchTermsOnTargetPage: true,
         explicitSearchResultPath: true,
         // Preserve the old URL while search opens the complete current guide.
@@ -114,9 +120,10 @@ const config = {
       logo: { alt: '', src: 'img/logo.svg' },
       items: [
         {to: '/documentation', label: 'Docs', position: 'left'},
-        {to: '/getting-started/installation', label: 'Get started', position: 'left'},
+
         {to: '/cards/cards-overview', label: 'Dashboards', position: 'left'},
-        {to: '/automation', label: 'Automations', position: 'left'},
+        {to: '/blog', label: 'Blog', position: 'left'},
+
         {to: '/reference/overview', label: 'Reference', position: 'left'},
         {to: '/help/overview', label: 'Help', position: 'left'},
         {
@@ -129,7 +136,10 @@ const config = {
             {label: 'Release notes', href: versionUrl},
           ],
         },
+        {type: 'localeDropdown', position: 'right', className: 'f1-language', 'aria-label': 'Language / Språk'},
+        {type: 'custom-githubStars', position: 'right'},
         { type: 'search', position: 'right' },
+        {to: '/getting-started/installation', label: 'Install', position: 'right', className: 'f1-install'},
       ],
     },
     footer: {
@@ -154,7 +164,7 @@ const config = {
           {label: 'Token Helper privacy', to: '/help/f1tv-token-helper-privacy'},
         ]},
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} F1 Sensor. Built with Docusaurus.`,
+      copyright: 'Copyright © {year} F1 Sensor. Built with Docusaurus.',
     },
     colorMode: { defaultMode: 'light', disableSwitch: false, respectPrefersColorScheme: true },
     prism: { theme: prismThemes.github, darkTheme: prismThemes.dracula },

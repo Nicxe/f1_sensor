@@ -1,0 +1,46 @@
+{
+  "title": {
+    "message": "F1 Sensor",
+    "description": "The title in the navbar"
+  },
+  "item.label.Docs": {
+    "message": "Dokumentation",
+    "description": "Navbar item with label Docs"
+  },
+  "item.label.Dashboards": {
+    "message": "Dashboards",
+    "description": "Navbar item with label Dashboards"
+  },
+  "item.label.Blog": {
+    "message": "Blogg",
+    "description": "Navbar item with label Blog"
+  },
+  "item.label.Reference": {
+    "message": "Referens",
+    "description": "Navbar item with label Reference"
+  },
+  "item.label.Help": {
+    "message": "Hjälp",
+    "description": "Navbar item with label Help"
+  },
+  "item.label.Dev preview": {
+    "message": "Utvecklingsversion",
+    "description": "Navbar item with label Dev preview"
+  },
+  "item.label.Stable documentation": {
+    "message": "Stabil dokumentation",
+    "description": "Navbar item with label Stable documentation"
+  },
+  "item.label.Beta documentation": {
+    "message": "Betadokumentation",
+    "description": "Navbar item with label Beta documentation"
+  },
+  "item.label.Release notes": {
+    "message": "Versionsnyheter",
+    "description": "Navbar item with label Release notes"
+  },
+  "item.label.Install": {
+    "message": "Installera",
+    "description": "Navbar item with label Install"
+  }
+}

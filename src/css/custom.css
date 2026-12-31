@@ -181,3 +181,50 @@ body:has(.f1-home) main > .container > .row > .col { max-width: 100% !important;
 /* With scripting disabled, only show a continuation link for the requested bookmark. */
 .module-bookmarks a:not(:target) { display: none; }
 .module-bookmarks a:target { display: block; margin-block: 0.8rem; font-weight: 600; }
+
+/* Keep language and community controls usable on compact desktop widths. */
+@media (min-width: 997px) and (max-width: 1199px) {
+  .navbar__logo { display: none; }
+  .navbar__title { font-size: 1rem; }
+  .navbar { --ifm-navbar-item-padding-horizontal: 0.22rem; padding-inline: 0.6rem; }
+  .navbar .navbar__search-input { width: 6rem; }
+}
+
+/* Quiet community tools, with the same rhythm as the native theme toggle. */
+.f1-github-stars { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; font-size: 0.8rem; font-weight: 500; font-variant-numeric: tabular-nums; min-height: 36px; }
+.f1-github-stars > svg { margin-right: 0.2rem; flex-shrink: 0; }
+.f1-github-star { color: var(--ifm-color-primary); font-size: 0.9rem; }
+.f1-language { font-size: 0.78rem; font-weight: 500; letter-spacing: 0.025em; white-space: nowrap; }
+.f1-language-flag { border-radius: 50%; vertical-align: middle; margin-right: 0.4rem; box-shadow: 0 0 0 1px var(--f1-border); }
+.f1-language::after { display: none; }
+.navbar__items--right { gap: 0.3rem; }
+.f1-github-stars:focus-visible, .f1-language:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 3px; border-radius: 4px; }
+
+.f1-language-option { display: flex; align-items: center; gap: 0.4rem; min-width: 140px; min-height: 28px; }
+.f1-language-check { margin-left: auto; }
+.f1-install { background: var(--ifm-color-primary); color: var(--ifm-background-color) !important; border-radius: 7px; padding: 0.4rem 0.75rem; margin-inline: 0.4rem; font-size: 0.78rem; }
+.f1-install::before { content: ''; display: inline-block; width: 13px; height: 13px; vertical-align: -1px; margin-right: 0.4rem; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' d='M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.f1-install:hover { filter: brightness(0.9); }
+.f1-search-trigger, .f1-search-close { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--f1-ink); cursor: pointer; }
+.f1-search-trigger:hover, .f1-search-close:hover { background: var(--f1-panel-muted); }
+.f1-search-trigger:focus-visible, .f1-search-close:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 2px; }
+.f1-search-dialog { position: fixed; inset: 14vh auto auto 50%; transform: translateX(-50%); margin: 0; padding: 0; width: min(720px, calc(100vw - 32px)); max-width: none; max-height: 78vh; overflow: auto; color: var(--f1-ink); background: var(--ifm-background-surface-color); border: 1px solid var(--f1-border); border-radius: 14px; box-shadow: 0 20px 70px #0003; }
+.f1-search-dialog::backdrop { background: #18212966; backdrop-filter: blur(3px); }
+.f1-search-panel { padding: 12px; }
+.f1-search-top { position: relative; padding-right: 40px; }
+.f1-search-close { position: absolute; top: 3px; right: 0; font-size: 1.5rem; }
+.f1-search-dialog .navbar__search-input { width: 100% !important; height: 44px; background-color: var(--f1-panel-muted); color: var(--f1-ink); border-radius: 7px; }
+.f1-search-dialog .navbar__search-input::placeholder { color: var(--f1-ink); opacity: 1; }
+.f1-search-dialog [class*='searchBar_'], .f1-search-dialog .algolia-autocomplete { display: block !important; width: 100%; }
+.f1-search-dialog [class*='dropdownMenu_'] { position: relative !important; width: 100% !important; max-width: none !important; box-shadow: none !important; padding: 4px 0 !important; background: transparent !important; }
+.f1-search-dialog kbd { display: none; }
+.f1-search-shortcuts { display: grid; padding: 16px 0; }
+.f1-search-shortcuts p { color: var(--f1-muted); font-size: 0.75rem; margin: 0 10px 6px; }
+.f1-search-shortcuts a { color: var(--f1-ink); padding: 10px; border-radius: 6px; font-size: 0.94rem; }
+.f1-search-shortcuts a:hover { background: var(--f1-panel-muted); text-decoration: none; }
+.f1-search-footer { border-top: 1px solid var(--f1-border); padding: 12px 10px 2px; font-size: 0.75rem; color: var(--f1-muted); }
+@media (max-width: 996px) { .f1-search-dialog { top: 8vh; max-height: 84vh; } .navbar-sidebar .f1-install { margin: 0.5rem 0; } }
+/* Keep the icon in the header flow beside the star count on narrow screens. */
+@media (max-width: 996px) {
+  .navbar [class*='navbarSearchContainer_'] { position: static; }
+}

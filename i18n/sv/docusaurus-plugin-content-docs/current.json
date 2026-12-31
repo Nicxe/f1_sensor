@@ -1,0 +1,66 @@
+{
+  "version.label": {
+    "message": "Aktuell",
+    "description": "The label for version current"
+  },
+  "sidebar.docs.category.Get started": {
+    "message": "Kom igång",
+    "description": "The label for category 'Get started' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Live and replay": {
+    "message": "Live och replay",
+    "description": "The label for category 'Live and replay' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Dashboards": {
+    "message": "Dashboards",
+    "description": "The label for category 'Dashboards' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Modules": {
+    "message": "Moduler",
+    "description": "The label for category 'Modules' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Automations": {
+    "message": "Automationer",
+    "description": "The label for category 'Automations' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Reference": {
+    "message": "Referens",
+    "description": "The label for category 'Reference' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Schedule and weather": {
+    "message": "Schema och väder",
+    "description": "The label for category 'Schedule and weather' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Session and track": {
+    "message": "Pass och bana",
+    "description": "The label for category 'Session and track' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Drivers and timing": {
+    "message": "Förare och tidtagning",
+    "description": "The label for category 'Drivers and timing' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Results and championship": {
+    "message": "Resultat och mästerskap",
+    "description": "The label for category 'Results and championship' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Officials and incidents": {
+    "message": "Tävlingsledning och incidenter",
+    "description": "The label for category 'Officials and incidents' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Help and troubleshooting": {
+    "message": "Hjälp och felsökning",
+    "description": "The label for category 'Help and troubleshooting' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Community": {
+    "message": "Gemenskap",
+    "description": "The label for category 'Community' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Advanced and sources": {
+    "message": "Avancerat och datakällor",
+    "description": "The label for category 'Advanced and sources' in sidebar 'docs'"
+  },
+  "sidebar.docs.doc.Documentation": {
+    "message": "Dokumentation",
+    "description": "The label for the doc item 'Documentation' in sidebar 'docs', linking to the doc documentation"
+  }
+}

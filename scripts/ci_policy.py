@@ -214,6 +214,9 @@ def should_deploy(files: list[str] | None, event_name: str, branch: str) -> bool
         path.startswith(
             (
                 "docs/",
+                "i18n/",
+                "blog/",
+                "scripts/docs/",
                 "blueprints/",
                 "src/",
                 "static/",
@@ -232,7 +235,18 @@ def should_deploy(files: list[str] | None, event_name: str, branch: str) -> bool
 def content_only(files: list[str]) -> bool:
     """Return whether a change is limited to published documentation content."""
     return bool(files) and all(
-        p.startswith(("docs/", "blueprints/", "src/", "static/", "docs-tests/"))
+        p.startswith(
+            (
+                "docs/",
+                "i18n/",
+                "blog/",
+                "scripts/docs/",
+                "blueprints/",
+                "src/",
+                "static/",
+                "docs-tests/",
+            )
+        )
         or p
         in (
             "docusaurus.config.js",
@@ -661,7 +675,17 @@ def select_jobs(
         elif path.startswith("blueprints/"):
             selected.update(("blueprints", "documentation"))
         elif (
-            path.startswith(("docs/", "src/", "static/", "docs-tests/"))
+            path.startswith(
+                (
+                    "docs/",
+                    "i18n/",
+                    "blog/",
+                    "scripts/docs/",
+                    "src/",
+                    "static/",
+                    "docs-tests/",
+                )
+            )
             or path.startswith(("docusaurus.config.", "sidebars.", "playwright.docs."))
             or path.endswith(".md")
         ):

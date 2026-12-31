@@ -1,0 +1,66 @@
+{
+  "link.title.Build your setup": {
+    "message": "Bygg din installation",
+    "description": "The title of the footer links column with title=Build your setup in the footer"
+  },
+  "link.title.Find answers": {
+    "message": "Hitta svar",
+    "description": "The title of the footer links column with title=Find answers in the footer"
+  },
+  "link.title.Project": {
+    "message": "Projekt",
+    "description": "The title of the footer links column with title=Project in the footer"
+  },
+  "link.item.label.Get started": {
+    "message": "Kom igång",
+    "description": "The label of footer link with label=Get started linking to /getting-started/installation"
+  },
+  "link.item.label.Dashboard card": {
+    "message": "Dashboardkort",
+    "description": "The label of footer link with label=Dashboard card linking to /cards/cards-overview"
+  },
+  "link.item.label.Automations": {
+    "message": "Automationer",
+    "description": "The label of footer link with label=Automations linking to /automation"
+  },
+  "link.item.label.Browse all documentation": {
+    "message": "All dokumentation",
+    "description": "The label of footer link with label=Browse all documentation linking to /documentation"
+  },
+  "link.item.label.Troubleshooting": {
+    "message": "Felsökning",
+    "description": "The label of footer link with label=Troubleshooting linking to /help/overview"
+  },
+  "link.item.label.Community": {
+    "message": "Gemenskap",
+    "description": "The label of footer link with label=Community linking to /example/overview"
+  },
+  "link.item.label.Support the project": {
+    "message": "Stöd projektet",
+    "description": "The label of footer link with label=Support the project linking to /support"
+  },
+  "link.item.label.GitHub": {
+    "message": "GitHub",
+    "description": "The label of footer link with label=GitHub linking to https://github.com/Nicxe/f1_sensor"
+  },
+  "link.item.label.Videos by Niklas": {
+    "message": "Videor av Niklas",
+    "description": "The label of footer link with label=Videos by Niklas linking to https://www.youtube.com/@niklasvilnersson"
+  },
+  "link.item.label.Contribute": {
+    "message": "Bidra",
+    "description": "The label of footer link with label=Contribute linking to https://github.com/Nicxe/f1_sensor/blob/dev/CONTRIBUTING.md"
+  },
+  "link.item.label.Security": {
+    "message": "Säkerhet",
+    "description": "The label of footer link with label=Security linking to https://github.com/Nicxe/f1_sensor/security/policy"
+  },
+  "link.item.label.Token Helper privacy": {
+    "message": "Token Helper: integritet",
+    "description": "The label of footer link with label=Token Helper privacy linking to /help/f1tv-token-helper-privacy"
+  },
+  "copyright": {
+    "message": "Copyright © {year} F1 Sensor. Byggd med Docusaurus.",
+    "description": "The footer copyright"
+  }
+}

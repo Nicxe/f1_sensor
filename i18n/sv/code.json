@@ -1,0 +1,1789 @@
+{
+  "theme.ErrorPageContent.title": {
+    "message": "Denna sida har kraschat.",
+    "description": "The title of the fallback page when the page crashed"
+  },
+  "theme.BackToTopButton.buttonAriaLabel": {
+    "message": "Till sidans början",
+    "description": "The ARIA label for the back to top button"
+  },
+  "theme.blog.archive.title": {
+    "message": "Arkiv",
+    "description": "The page & hero title of the blog archive page"
+  },
+  "theme.blog.archive.description": {
+    "message": "Arkiv",
+    "description": "The page & hero description of the blog archive page"
+  },
+  "theme.blog.paginator.navAriaLabel": {
+    "message": "Bläddra bland blogginlägg",
+    "description": "The ARIA label for the blog pagination"
+  },
+  "theme.blog.paginator.newerEntries": {
+    "message": "Nyare inlägg",
+    "description": "The label used to navigate to the newer blog posts page (previous page)"
+  },
+  "theme.blog.paginator.olderEntries": {
+    "message": "Äldre inlägg",
+    "description": "The label used to navigate to the older blog posts page (next page)"
+  },
+  "theme.blog.post.paginator.navAriaLabel": {
+    "message": "Navigering mellan blogginlägg",
+    "description": "The ARIA label for the blog posts pagination"
+  },
+  "theme.blog.post.paginator.newerPost": {
+    "message": "Nyare inlägg",
+    "description": "The blog post button label to navigate to the newer/previous post"
+  },
+  "theme.blog.post.paginator.olderPost": {
+    "message": "Äldre inlägg",
+    "description": "The blog post button label to navigate to the older/next post"
+  },
+  "theme.tags.tagsPageLink": {
+    "message": "Visa alla taggar",
+    "description": "The label of the link targeting the tag list page"
+  },
+  "theme.colorToggle.ariaLabel.mode.system": {
+    "message": "systemets inställning",
+    "description": "The name for the system color mode"
+  },
+  "theme.colorToggle.ariaLabel.mode.light": {
+    "message": "ljust utseende",
+    "description": "The name for the light color mode"
+  },
+  "theme.colorToggle.ariaLabel.mode.dark": {
+    "message": "mörkt utseende",
+    "description": "The name for the dark color mode"
+  },
+  "theme.colorToggle.ariaLabel": {
+    "message": "Växla mellan mörkt och ljust läge (nu: {mode})",
+    "description": "The ARIA label for the color mode toggle"
+  },
+  "theme.docs.breadcrumbs.navAriaLabel": {
+    "message": "Sökväg",
+    "description": "The ARIA label for the breadcrumbs"
+  },
+  "theme.docs.paginator.navAriaLabel": {
+    "message": "Dokumentsidor",
+    "description": "The ARIA label for the docs pagination"
+  },
+  "theme.docs.paginator.previous": {
+    "message": "Föregående",
+    "description": "The label used to navigate to the previous doc"
+  },
+  "theme.docs.paginator.next": {
+    "message": "Nästa",
+    "description": "The label used to navigate to the next doc"
+  },
+  "theme.docs.tagDocListPageTitle.nDocsTagged": {
+    "message": "Ett dokument taggat|{count} dokument taggade",
+    "description": "Pluralized label for \"{count} docs tagged\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.docs.tagDocListPageTitle": {
+    "message": "{nDocsTagged} med \"{tagName}\"",
+    "description": "The title of the page for a docs tag"
+  },
+  "theme.docs.versionBadge.label": {
+    "message": "Version: {versionLabel}"
+  },
+  "theme.docs.versions.unreleasedVersionLabel": {
+    "message": "Det här är dokumentation för den ännu inte släppta versionen {versionLabel} av {siteTitle}.",
+    "description": "The label used to tell the user that he's browsing an unreleased doc version"
+  },
+  "theme.docs.versions.unmaintainedVersionLabel": {
+    "message": "Detta är dokumentationen för {siteTitle} {versionLabel}, som inte längre aktivt underhålls.",
+    "description": "The label used to tell the user that he's browsing an unmaintained doc version"
+  },
+  "theme.docs.versions.latestVersionSuggestionLabel": {
+    "message": "Den senaste dokumentationen finns under {latestVersionLink} ({versionLabel}).",
+    "description": "The label used to tell the user to check the latest version"
+  },
+  "theme.docs.versions.latestVersionLinkLabel": {
+    "message": "senaste versionen",
+    "description": "The label used for the latest version suggestion link label"
+  },
+  "theme.common.editThisPage": {
+    "message": "Redigera det engelska originalet",
+    "description": "The link label to edit the current page"
+  },
+  "theme.common.headingLinkTitle": {
+    "message": "Direktlänk till {heading}",
+    "description": "Title for link to heading"
+  },
+  "theme.lastUpdated.atDate": {
+    "message": " den {date}",
+    "description": "The words used to describe on which date a page has been last updated"
+  },
+  "theme.lastUpdated.byUser": {
+    "message": " av {user}",
+    "description": "The words used to describe by who the page has been last updated"
+  },
+  "theme.lastUpdated.lastUpdatedAtBy": {
+    "message": "Senast uppdaterad{atDate}{byUser}",
+    "description": "The sentence used to display when a page has been last updated, and by who"
+  },
+  "theme.NotFound.title": {
+    "message": "Sidan hittades inte",
+    "description": "The title of the 404 page"
+  },
+  "theme.navbar.mobileVersionsDropdown.label": {
+    "message": "Versioner",
+    "description": "The label for the navbar versions dropdown on mobile view"
+  },
+  "theme.tags.tagsListLabel": {
+    "message": "Taggar:",
+    "description": "The label alongside a tag list"
+  },
+  "theme.AnnouncementBar.closeButtonAriaLabel": {
+    "message": "Stäng",
+    "description": "The ARIA label for close button of announcement bar"
+  },
+  "theme.admonition.caution": {
+    "message": "varning",
+    "description": "The default label used for the Caution admonition (:::caution)"
+  },
+  "theme.admonition.danger": {
+    "message": "risk",
+    "description": "The default label used for the Danger admonition (:::danger)"
+  },
+  "theme.admonition.info": {
+    "message": "info",
+    "description": "The default label used for the Info admonition (:::info)"
+  },
+  "theme.admonition.note": {
+    "message": "anteckning",
+    "description": "The default label used for the Note admonition (:::note)"
+  },
+  "theme.admonition.tip": {
+    "message": "tips",
+    "description": "The default label used for the Tip admonition (:::tip)"
+  },
+  "theme.admonition.warning": {
+    "message": "varning",
+    "description": "The default label used for the Warning admonition (:::warning)"
+  },
+  "theme.blog.sidebar.navAriaLabel": {
+    "message": "Navigation av senaste blogginläggen",
+    "description": "The ARIA label for recent posts in the blog sidebar"
+  },
+  "theme.DocSidebarItem.expandCategoryAriaLabel": {
+    "message": "Expandera kategorin '{label}'",
+    "description": "The ARIA label to expand the sidebar category"
+  },
+  "theme.DocSidebarItem.collapseCategoryAriaLabel": {
+    "message": "Fäll ihop kategorin '{label}'",
+    "description": "The ARIA label to collapse the sidebar category"
+  },
+  "theme.IconExternalLink.ariaLabel": {
+    "message": "(öppnas i en ny flik)",
+    "description": "The ARIA label for the external link icon"
+  },
+  "theme.NavBar.navAriaLabel": {
+    "message": "Huvudmeny",
+    "description": "The ARIA label for the main navigation"
+  },
+  "theme.NotFound.p1": {
+    "message": "Vi kunde inte hitta det du letade efter.",
+    "description": "The first paragraph of the 404 page"
+  },
+  "theme.NotFound.p2": {
+    "message": "Vänligen kontakta ägaren av webbplatsen som länkade dig till den ursprungliga webbadressen och låt dem veta att denna länk är trasig.",
+    "description": "The 2nd paragraph of the 404 page"
+  },
+  "theme.TOCCollapsible.toggleButtonLabel": {
+    "message": "På den här sidan",
+    "description": "The label used by the button on the collapsible TOC component"
+  },
+  "theme.navbar.mobileLanguageDropdown.label": {
+    "message": "Språk",
+    "description": "The label for the mobile language switcher dropdown"
+  },
+  "theme.blog.post.readMore": {
+    "message": "Läs mer",
+    "description": "The label used in blog post item excerpts to link to full blog posts"
+  },
+  "theme.blog.post.readMoreLabel": {
+    "message": "Läs mer om {title}",
+    "description": "The ARIA label for the link to full blog posts from excerpts"
+  },
+  "theme.blog.post.readingTime.plurals": {
+    "message": "En minut att läsa|{readingTime} min att läsa",
+    "description": "Pluralized label for \"{readingTime} min read\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.CodeBlock.copy": {
+    "message": "Kopiera",
+    "description": "The copy button label on code blocks"
+  },
+  "theme.CodeBlock.copied": {
+    "message": "Kopierad",
+    "description": "The copied button label on code blocks"
+  },
+  "theme.CodeBlock.copyButtonAriaLabel": {
+    "message": "Kopiera kod till urklipp",
+    "description": "The ARIA label for copy code blocks button"
+  },
+  "theme.CodeBlock.wordWrapToggle": {
+    "message": "Växla radbrytning",
+    "description": "The title attribute for toggle word wrapping button of code block lines"
+  },
+  "theme.docs.breadcrumbs.home": {
+    "message": "Startsida",
+    "description": "The ARIA label for the home page in the breadcrumbs"
+  },
+  "theme.docs.sidebar.collapseButtonTitle": {
+    "message": "Stäng sidofältet",
+    "description": "The title attribute for collapse button of doc sidebar"
+  },
+  "theme.docs.sidebar.collapseButtonAriaLabel": {
+    "message": "Stäng sidofältet",
+    "description": "The title attribute for collapse button of doc sidebar"
+  },
+  "theme.docs.sidebar.navAriaLabel": {
+    "message": "Dokumentationens sidomeny",
+    "description": "The ARIA label for the sidebar navigation"
+  },
+  "theme.docs.sidebar.closeSidebarButtonAriaLabel": {
+    "message": "Stäng navigeringen",
+    "description": "The ARIA label for close button of mobile sidebar"
+  },
+  "theme.navbar.mobileSidebarSecondaryMenu.backButtonLabel": {
+    "message": "← Tillbaka till huvudmenyn",
+    "description": "The label of the back button to return to main menu, inside the mobile navbar sidebar secondary menu (notably used to display the docs sidebar)"
+  },
+  "theme.docs.sidebar.toggleSidebarButtonAriaLabel": {
+    "message": "Visa eller dölj navigeringen",
+    "description": "The ARIA label for hamburger menu button of mobile navigation"
+  },
+  "theme.navbar.mobileDropdown.collapseButton.expandAriaLabel": {
+    "message": "Öppna menyn",
+    "description": "The ARIA label of the button to expand the mobile dropdown navbar item"
+  },
+  "theme.navbar.mobileDropdown.collapseButton.collapseAriaLabel": {
+    "message": "Stäng menyn",
+    "description": "The ARIA label of the button to collapse the mobile dropdown navbar item"
+  },
+  "theme.docs.sidebar.expandButtonTitle": {
+    "message": "Expandera sidofältet",
+    "description": "The ARIA label and title attribute for expand button of doc sidebar"
+  },
+  "theme.docs.sidebar.expandButtonAriaLabel": {
+    "message": "Expandera sidofältet",
+    "description": "The ARIA label and title attribute for expand button of doc sidebar"
+  },
+  "theme.SearchBar.noResultsText": {
+    "message": "Inga träffar"
+  },
+  "theme.SearchBar.seeAllOutsideContext": {
+    "message": "Visa alla träffar utanför \"{context}\""
+  },
+  "theme.SearchBar.searchInContext": {
+    "message": "Visa alla träffar inom \"{context}\""
+  },
+  "theme.SearchBar.seeAll": {
+    "message": "Visa alla träffar"
+  },
+  "theme.SearchBar.label": {
+    "message": "Sök",
+    "description": "The ARIA label and placeholder for search button"
+  },
+  "theme.SearchPage.existingResultsTitle": {
+    "message": "Sökresultat för \"{query}\"",
+    "description": "The search page title for non-empty query"
+  },
+  "theme.SearchPage.emptyResultsTitle": {
+    "message": "Sök i dokumentationen",
+    "description": "The search page title for empty query"
+  },
+  "theme.SearchPage.searchContext.everywhere": {
+    "message": "Överallt"
+  },
+  "theme.SearchPage.documentsFound.plurals": {
+    "message": "1 dokument hittat|{count} dokument hittade",
+    "description": "Pluralized label for \"{count} documents found\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.SearchPage.noResultsText": {
+    "message": "Inga dokument hittades",
+    "description": "The paragraph for empty search result"
+  },
+  "theme.blog.post.plurals": {
+    "message": "Ett inlägg|{count} inlägg",
+    "description": "Pluralized label for \"{count} posts\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.blog.tagTitle": {
+    "message": "{nPosts} taggade med \"{tagName}\"",
+    "description": "The title of the page for a blog tag"
+  },
+  "theme.blog.author.pageTitle": {
+    "message": "{authorName} - {nPosts}",
+    "description": "The title of the page for a blog author"
+  },
+  "theme.blog.authorsList.pageTitle": {
+    "message": "Författare",
+    "description": "The title of the authors page"
+  },
+  "theme.blog.authorsList.viewAll": {
+    "message": "Visa alla författare",
+    "description": "The label of the link targeting the blog authors page"
+  },
+  "theme.blog.author.noPosts": {
+    "message": "Den här författaren har inte skrivit några inlägg än.",
+    "description": "The text for authors with 0 blog post"
+  },
+  "theme.contentVisibility.unlistedBanner.title": {
+    "message": "Olistad sida",
+    "description": "The unlisted content banner title"
+  },
+  "theme.contentVisibility.unlistedBanner.message": {
+    "message": "Den här sidan är olistad. Sökmotorer indexerar den inte och bara besökare med en direktlänk kan nå den.",
+    "description": "The unlisted content banner message"
+  },
+  "theme.contentVisibility.draftBanner.title": {
+    "message": "Utkast",
+    "description": "The draft content banner title"
+  },
+  "theme.contentVisibility.draftBanner.message": {
+    "message": "Den här sidan är ett utkast. Den visas bara under utveckling och tas inte med i produktionsbygget.",
+    "description": "The draft content banner message"
+  },
+  "theme.docs.DocCard.categoryDescription.plurals": {
+    "message": "1 artikel|{count} artiklar",
+    "description": "The default description for a category card in the generated index about how many items this category includes"
+  },
+  "theme.ErrorPageContent.tryAgain": {
+    "message": "Försök igen",
+    "description": "The label of the button to try again rendering when the React error boundary captures an error"
+  },
+  "theme.common.skipToMainContent": {
+    "message": "Hoppa till huvudinnehåll",
+    "description": "The skip to content label used for accessibility, allowing to rapidly navigate to main content with keyboard tab/enter navigation"
+  },
+  "theme.tags.tagsPageTitle": {
+    "message": "Taggar",
+    "description": "The title of the tag list page"
+  },
+  "website.3c03a6b38ab3a005": {
+    "message": "Följ en livesession"
+  },
+  "website.f5f7d55d228f7b09": {
+    "message": "Synka med min TV-sändning"
+  },
+  "website.d3a452acce83e3ec": {
+    "message": "Automatisera min belysning"
+  },
+  "website.726b7a50e132cb0a": {
+    "message": "Hitta en sensor eller inställning"
+  },
+  "website.6dea8665461080f4": {
+    "message": "Bygg och anpassa min dashboard"
+  },
+  "website.00ad085d1fcaaf52": {
+    "message": "Få hjälp med saknade data"
+  },
+  "website.569ca49f4aaf7846": {
+    "message": "Installera"
+  },
+  "website.c9d7e0bdb3727911": {
+    "message": "Lägg till F1 Sensor"
+  },
+  "website.2c3961ce15267ded": {
+    "message": "Bygg din första dashboard"
+  },
+  "website.d5789ce50b0d2093": {
+    "message": "Belysning efter banstatus"
+  },
+  "website.438ef25b23cb9983": {
+    "message": "Låt flaggorna lysa hemma hos dig"
+  },
+  "website.247b2abc6b6e296b": {
+    "message": "Notiser från tävlingsledningen"
+  },
+  "website.f57cc56dc08e0708": {
+    "message": "Välj vilka meddelanden du får"
+  },
+  "website.670158ab60cd7190": {
+    "message": "Incidentnotiser"
+  },
+  "website.434c4b577388f450": {
+    "message": "Ställ in neutrala varningar om händelser på banan"
+  },
+  "website.18d77cf08a3de7a9": {
+    "message": "Replay Sync"
+  },
+  "website.2b58c0d4602c3ecf": {
+    "message": "Samordna dina replaykontroller"
+  },
+  "website.66af5839317cd743": {
+    "message": "Communityutvecklad integration"
+  },
+  "website.1b593e58d067e1cf": {
+    "message": "Formel 1 möter Home Assistant"
+  },
+  "website.a3404a4409e591ea": {
+    "message": "Formel 1."
+  },
+  "website.dd37e2e3c01fa624": {
+    "message": "Hemma hos dig."
+  },
+  "website.d7d0e825de4c39ea": {
+    "message": "Följ sessionen på din dashboard och låt belysningen ändras med flaggorna."
+  },
+  "website.61e8d44ad423a4a0": {
+    "message": "Kom igång"
+  },
+  "website.5a1d4d7fb569b23a": {
+    "message": "Bläddra i dokumentationen"
+  },
+  "website.36a8bf09786144a4": {
+    "message": "Börja med publik livetiming."
+  },
+  "website.2900a19cf6a9b92b": {
+    "message": "F1TV Auth är valfritt."
+  },
+  "website.0714f7e1c42414cd": {
+    "message": "Se Meet F1 Sensor: Formula 1 in Home Assistant på YouTube"
+  },
+  "website.3fb1f20d466b9272": {
+    "message": "F1 hemma: Niklas Vilnersson bredvid en bankarta för Formel 1"
+  },
+  "website.6c020e9261f42fd1": {
+    "message": "Se introduktionen på YouTube"
+  },
+  "website.77a2c17416661bd5": {
+    "message": "Fler videor av Niklas Vilnersson"
+  },
+  "website.c3dd9fa677eb91ce": {
+    "message": "Kom igång i tre steg"
+  },
+  "website.fb0d95c2d7d534e6": {
+    "message": "Vad vill du göra?"
+  },
+  "website.f5a322ee31a6b96a": {
+    "message": "De flesta användare bör välja den stabila versionen."
+  },
+  "website.de86ca7d5e5f0e52": {
+    "message": "Jämför releasekanaler"
+  },
+  "website.2aa9a71f04fe35af": {
+    "message": "innan du provar en beta- eller utvecklingsversion."
+  },
+  "website.616eb476dcfbc9a2": {
+    "message": "Före. Under. Efter."
+  },
+  "website.1deac5908edcf94a": {
+    "message": "Följ hela helgen."
+  },
+  "website.7bddc48d8ee616ee": {
+    "message": "Användbart mellan loppen."
+  },
+  "website.e73b1bed4c503d21": {
+    "message": "Redo när startljusen slocknar."
+  },
+  "website.ed01aeb5a748dd6f": {
+    "message": "01 / PLANERA"
+  },
+  "website.543950fff9bfa437": {
+    "message": "Ha koll på vad som väntar."
+  },
+  "website.e51a9afb3a4060c9": {
+    "message": "Samla tävlingskalender, sessionstider, mästerskapsställning och banväder på en överskådlig dashboard."
+  },
+  "website.e48f55ca8f85d391": {
+    "message": "Utforska scheman och mästerskapsställning"
+  },
+  "website.0ed86b8815e8c539": {
+    "message": "02 / FÖLJ"
+  },
+  "website.a643f40595410392": {
+    "message": "Häng med i händelserna."
+  },
+  "website.ebf9de6df3de3287": {
+    "message": "Följ timing, däck, banstatus och meddelanden från tävlingsledningen. Använd Live Delay för att synka med TV-bilden och låta reaktionerna komma samtidigt."
+  },
+  "website.47746fc5fb8142c9": {
+    "message": "Synka med din sändning"
+  },
+  "website.1a8946552fd2324e": {
+    "message": "03 / ÅTERUPPLEV"
+  },
+  "website.44dcfaf80cc443ea": {
+    "message": "Titta när det passar dig."
+  },
+  "website.ed0113e253dcafc9": {
+    "message": "Använd No Spoiler Mode för att hålla tillbaka de uppdateringar som stöds. Följ sedan en avslutad session med Replay när arkivdata finns tillgängliga."
+  },
+  "website.5c893cac4c860871": {
+    "message": "Utforska Replay Mode"
+  },
+  "website.a6e7cf29940fc5ce": {
+    "message": "Upptäck mer"
+  },
+  "website.266537eb866a7066": {
+    "message": "Bankarta"
+  },
+  "website.29149b6be006ce93": {
+    "message": "No Spoiler Mode"
+  },
+  "website.71db7a95cc95a1be": {
+    "message": "Incidentdetektering"
+  },
+  "website.6c898dc607561ba2": {
+    "message": "Automationer i Home Assistant"
+  },
+  "website.4a9ca1d4b9063c1c": {
+    "message": "Reagera på flaggor och meddelanden."
+  },
+  "website.0154ff307db0f11d": {
+    "message": "Låt banflaggorna styra belysningen, få sessionsnotiser eller bygg egna lösningar med entiteter, händelser och enhetsutlösare i Home Assistant."
+  },
+  "website.47360fe9ab4c38ad": {
+    "message": "Utforska automationer"
+  },
+  "website.96cf35f07fe71824": {
+    "message": "Börja med en blueprint"
+  },
+  "website.f6125e342663d0a3": {
+    "message": "Förstå dina data"
+  },
+  "website.fef8930761a000de": {
+    "message": "Vilka data kan jag använda?"
+  },
+  "website.fad1b6d8c486f9e1": {
+    "message": "Publik livetiming"
+  },
+  "website.2adc964c084749b1": {
+    "message": "Börja här"
+  },
+  "website.746e98110c0839c5": {
+    "message": "Grundläggande livetiming, väder, meddelanden från tävlingsledningen, däck och bekräftade incidentvarningar fungerar utan F1TV Auth under sessioner som stöds."
+  },
+  "website.f864979d5d51e247": {
+    "message": "Se liveentiteter"
+  },
+  "website.609a12a866b070f8": {
+    "message": "Valfri F1TV Auth"
+  },
+  "website.cf86ee4283be9e06": {
+    "message": "Extra livefunktioner"
+  },
+  "website.f17f45c017f60d3c": {
+    "message": "Lägg till åtkomst till funktioner som livebankarta, depåstopp, teamradio och mästerskapsprognos när datakällan tillhandahåller uppgifterna."
+  },
+  "website.ec7bf63f4d3b2037": {
+    "message": "Läs om valfri åtkomst"
+  },
+  "website.84e919d1a1eeae8c": {
+    "message": "Replay Mode"
+  },
+  "website.d70b7fdb72b20911": {
+    "message": "Avslutade sessioner"
+  },
+  "website.27a68e2b63482e22": {
+    "message": "Följ tidigare sessioner från arkivet. Vilken timing, kartinformation och andra data som finns tillgängliga beror på vad sessionen innehåller."
+  },
+  "website.60c1443bd3fa4c2d": {
+    "message": "Ställ in en replay"
+  },
+  "website.59a9ff198e05516b": {
+    "message": "Utvecklar eller testar du integrationen?"
+  },
+  "website.6f7c506d045e506d": {
+    "message": "Developer Mode"
+  },
+  "website.1f26d59c848c877c": {
+    "message": "använder lokala replaydumpar för reproducerbara tester. Det är ett separat arbetsflöde från att se en TV-repris."
+  },
+  "website.57a5a75f0b2d9e0a": {
+    "message": "Håll dig uppdaterad"
+  },
+  "website.e2e3aa0ef8a0f924": {
+    "message": "Vad är nytt?"
+  },
+  "website.678feda8145c062b": {
+    "message": "Se vad som har ändrats innan du uppdaterar din dashboard."
+  },
+  "website.4b718ee8b5f0b131": {
+    "message": "Se vad som är nytt"
+  },
+  "website.f3e014b0788256ab": {
+    "message": "Versioner och releasekanaler"
+  },
+  "website.880ce3651c9f6f35": {
+    "message": "Byggt för gemenskapen"
+  },
+  "website.3075f6afe9dba1b3": {
+    "message": "Trivs du med din installation?"
+  },
+  "website.7d337b98d1360487": {
+    "message": "Dela dina idéer, ställ en fråga eller stöd projektets fortsatta utveckling."
+  },
+  "website.d67c05cd35c4d9ce": {
+    "message": "Stöd projektet"
+  },
+  "website.6eccaf2d65beb056": {
+    "message": "Delta i diskussionen"
+  },
+  "website.53c835c0d78fb33b": {
+    "message": "F1 Sensor är ett oberoende communityprojekt. Det är inte anslutet till eller godkänt av Home Assistant eller Formel 1-företagen. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX och relaterade kännetecken är varumärken som tillhör Formula One Licensing B.V."
+  },
+  "website.bc5384976f6da5b6": {
+    "message": "Från banan till ditt rum"
+  },
+  "website.c32608000081dd5e": {
+    "message": "Gul flagga."
+  },
+  "website.831b322120bcd877": {
+    "message": "Gult ljus."
+  },
+  "website.74591372bbd0813f": {
+    "message": "När flaggorna ändras följer ditt rum med. Låt banstatusen styra belysningen med Home Assistant och använd Live Delay för att synka med det som händer på TV:n."
+  },
+  "website.d30a482e84237907": {
+    "message": "Ställ in flaggbelysning"
+  },
+  "website.2430718bf4799eac": {
+    "message": "Demonstration av flaggbelysning"
+  },
+  "website.bd7d7b25db3344e8": {
+    "message": "Gul flagga på TV med en lampa som lyser gult"
+  },
+  "website.e998eb7a69472f46": {
+    "message": "Pausa demonstrationen"
+  },
+  "website.903105dd66c2d747": {
+    "message": "Spela demonstrationen"
+  },
+  "website.b077b59f5242c666": {
+    "message": "3 sekunder · utan ljud"
+  },
+  "website.3a8af7ec20fdbc95": {
+    "message": "En gul flagga på TV, ett gult ljus hemma. Demonstrationen startar först när du spelar upp den."
+  },
+  "website.fc19ee544d63f5dd": {
+    "message": "Uppspelningen är inte tillgänglig."
+  },
+  "website.66c0cf153cde95f8": {
+    "message": "Öppna den ursprungliga animerade demonstrationen"
+  },
+  "website.7a5c4ab755d257be": {
+    "message": "Installera F1 Sensor"
+  },
+  "website.778dc3d86a74869c": {
+    "message": "Välj dina inställningar"
+  },
+  "website.68be45f197abd02e": {
+    "message": "Följ live"
+  },
+  "website.93844848d8d03238": {
+    "message": "Aktivera livetiming"
+  },
+  "website.269e99392cdbba9d": {
+    "message": "Synka med din TV med Live Delay"
+  },
+  "website.0c95431eb5ad576b": {
+    "message": "Följ bilarna på bankartan"
+  },
+  "website.87d42c412f55785f": {
+    "message": "Lyssna på teamradio"
+  },
+  "website.54b25b260517979b": {
+    "message": "Se vilka funktioner som kräver F1TV"
+  },
+  "website.22e75bd847e0228b": {
+    "message": "Titta senare"
+  },
+  "website.6c835d24e8fd63d6": {
+    "message": "Aktivera No Spoiler Mode"
+  },
+  "website.ea22b93f126af77b": {
+    "message": "Ladda en session i Replay Mode"
+  },
+  "website.81fb71b660a48dbe": {
+    "message": "Synka en replay till ett varv"
+  },
+  "website.41d047cb5fd9b878": {
+    "message": "Jämför varv och strategi"
+  },
+  "website.80eeb6d5af4c9c56": {
+    "message": "Hitta tidigare resultat"
+  },
+  "website.2e0cd7e01420ba6a": {
+    "message": "Bygg en dashboard"
+  },
+  "website.36f3a6809445ac78": {
+    "message": "Hitta en modul"
+  },
+  "website.2f311e68c3112f27": {
+    "message": "Välj en förinställning"
+  },
+  "website.bfd82f4b729c326b": {
+    "message": "Ändra timingkolumner"
+  },
+  "website.fd91c9601b0b0550": {
+    "message": "Ordna moduler"
+  },
+  "website.2b66d08ab729960f": {
+    "message": "Ersätt äldre kort"
+  },
+  "website.be837367bbd2e8ab": {
+    "message": "Automatisera ditt hem"
+  },
+  "website.b6e2296915a0e662": {
+    "message": "Ändra belysningen med banflaggorna"
+  },
+  "website.e3c3e8f19cb85945": {
+    "message": "Få notiser från tävlingsledningen"
+  },
+  "website.462e7e55b1f0cd7c": {
+    "message": "Ställ in incidentvarningar"
+  },
+  "website.a89c050d433ea266": {
+    "message": "Pausa en replay med din TV"
+  },
+  "website.cc91ecb512420dff": {
+    "message": "Bygg din egen automation"
+  },
+  "website.ab78edb3e5a542dc": {
+    "message": "Slå upp ett värde"
+  },
+  "website.3e22dadb51d0979d": {
+    "message": "Hitta ett entitets-ID eller attribut"
+  },
+  "website.d4623bb0dad2509a": {
+    "message": "Se flagg- och sessionstillstånd"
+  },
+  "website.bbda24a9a7a17fc4": {
+    "message": "Bläddra bland enhetsutlösare"
+  },
+  "website.1ce9e66d3725b9e2": {
+    "message": "Läs händelsedata"
+  },
+  "website.694c5cef485b6087": {
+    "message": "Jämför kortdata och sensorer"
+  },
+  "website.7a0dcd5a607fedbc": {
+    "message": "Lös ett problem"
+  },
+  "website.eab319ad79f14977": {
+    "message": "Inga livedata"
+  },
+  "website.3cad4c2cfe4ce0a3": {
+    "message": "Kortet saknas efter en uppdatering"
+  },
+  "website.35fa9063eabb0186": {
+    "message": "F1TV-parkopplingen misslyckades"
+  },
+  "website.6c662147b1195723": {
+    "message": "Replaysessionen saknas"
+  },
+  "website.fd64e81bf74ddf97": {
+    "message": "Få hjälp"
+  },
+  "website.bf484b2b543c80e4": {
+    "message": "Dokumentation efter uppgift"
+  },
+  "website.077fb963921c6138": {
+    "message": "Ställ in F1 Sensor i Home Assistant"
+  },
+  "website.b17ff3d64104a6c0": {
+    "message": "Redan installerat?"
+  },
+  "website.5694aaccf1d916a7": {
+    "message": "Uppdatera F1 Sensor"
+  },
+  "website.7175517a370b5cd2": {
+    "message": "eller"
+  },
+  "website.e885396deb540857": {
+    "message": "se vad som är nytt"
+  },
+  "website.ef6691545d2c5523": {
+    "message": "Standard"
+  },
+  "website.ca5f7f1d08c4e72c": {
+    "message": "entitets-ID"
+  },
+  "website.bbf9d611e52d2c87": {
+    "message": "entitets-ID:n"
+  },
+  "website.ab403389d4230e90": {
+    "message": "Dina ID:n kan skilja sig"
+  },
+  "website.29366ff59789ad75": {
+    "message": "Alla ämnen"
+  },
+  "website.55a4d4564b77df91": {
+    "message": "Alla datakällor"
+  },
+  "website.15ce9f64e1e01b23": {
+    "message": "Schema och väder"
+  },
+  "website.81c5150c385ea40e": {
+    "message": "Session och bana"
+  },
+  "website.bf6ceb83a5bc999d": {
+    "message": "Förare och timing"
+  },
+  "website.76070922e65f97a9": {
+    "message": "Resultat och mästerskap"
+  },
+  "website.d18f8cce2035ca45": {
+    "message": "Tävlingsledning och incidenter"
+  },
+  "website.35d1f692cbc1ba5d": {
+    "message": "Referenskatalog för entiteter"
+  },
+  "website.71bc478833f1d9af": {
+    "message": "Hitta en entitet eller ett attribut"
+  },
+  "website.50ec0ada854b761f": {
+    "message": "Prova gul, väder, f1_pitstops…"
+  },
+  "website.7e61847d61d65d9e": {
+    "message": "Ämne"
+  },
+  "website.548c5b4d99727c76": {
+    "message": "Datakälla"
+  },
+  "website.28391d3bc64ec15c": {
+    "message": "av"
+  },
+  "website.7f427eee80d717de": {
+    "message": "entitetsreferenser"
+  },
+  "website.7179ea0035fca783": {
+    "message": "Rensa filter"
+  },
+  "website.8fe063797f0000e3": {
+    "message": "Inga matchande entiteter. Prova ett kortare sökord eller rensa filtren."
+  },
+  "website.ab578d0ac13a7a09": {
+    "message": "Datakällornas etiketter är en utgångspunkt. Varje referens beskriver de exakta sessionskraven, otillgängliga tillstånden och undantagen."
+  },
+  "website.5f01a6b6386c2fcc": {
+    "message": "Välj bilden för att öppna den i full storlek."
+  },
+  "website.4937a9b2f203ef56": {
+    "message": "Katalog över dashboardmoduler"
+  },
+  "website.ee91b502b65d71a4": {
+    "message": "Prova radio, resultatlista, strategi…"
+  },
+  "website.dd57d9274ded468e": {
+    "message": "Modulämne"
+  },
+  "website.ae390de39ea17829": {
+    "message": "Alla moduler"
+  },
+  "website.fbc6c1d4c3b6db8f": {
+    "message": "moduler"
+  },
+  "website.072baafe66664875": {
+    "message": "Inga matchande moduler. Prova ett kortare sökord eller rensa filtren."
+  },
+  "website.2530c04512b78dcc": {
+    "message": "Prova ett exempel"
+  },
+  "website.3b738f991e149173": {
+    "message": "Samma ögonblick. Samma reaktion."
+  },
+  "website.ddf9a7bee6a3528e": {
+    "message": "En flagga ändras på banan. Din sändning visar det senare. Live Delay håller tillbaka uppdateringen i Home Assistant med det antal sekunder du väljer."
+  },
+  "website.416613ca24ba832d": {
+    "message": "Exempel på sändningsfördröjning"
+  },
+  "website.59f006d63bd009b7": {
+    "message": "sekunder"
+  },
+  "website.dc89f2dafd27b0de": {
+    "message": "På banan"
+  },
+  "website.57bd2108337e50be": {
+    "message": "På din TV"
+  },
+  "website.e20650443c26cb34": {
+    "message": "Hemma hos dig"
+  },
+  "website.640651f7a94f9d3b": {
+    "message": "Endast en illustration. Den mäter inte din sändning och ändrar inte Home Assistant. Replay använder sina egna uppspelningskontroller."
+  },
+  "website.d318a38e8d10caad": {
+    "message": "Stegen i korthet"
+  },
+  "website.a4a24091f5de97ba": {
+    "message": "Banan är fri"
+  },
+  "website.5d3b4a7d3d3fd948": {
+    "message": "Normala tävlingsförhållanden"
+  },
+  "website.008dadf18b9551b0": {
+    "message": "Gul flagga"
+  },
+  "website.6d66365c4887e8b0": {
+    "message": "Varning eller fara på banan"
+  },
+  "website.98943f0922abeb98": {
+    "message": "Röd flagga"
+  },
+  "website.ca2fc686e1e0fecc": {
+    "message": "Sessionen stoppad"
+  },
+  "website.cc558f51d4c27ede": {
+    "message": "Virtuell säkerhetsbil"
+  },
+  "website.537bb4b42e723fef": {
+    "message": "Virtuell säkerhetsbil aktiverad"
+  },
+  "website.8c5ab4afd440ec9a": {
+    "message": "Säkerhetsbil"
+  },
+  "website.174173f3ce2645ed": {
+    "message": "Säkerhetsbilen är ute"
+  },
+  "website.350efd2a56d344a2": {
+    "message": "Banstatus → blueprintens standardfärg för belysningen"
+  },
+  "website.cfec72df70a5888c": {
+    "message": "Standardbelysning:"
+  },
+  "website.81ef7a91d3722a65": {
+    "message": "Detta är blueprintens standardfärger för belysningen. Du kan ändra dem och välja fast ljus, tidsstyrd blinkning eller hur ljuset återställs i automationsinställningarna."
+  },
+  "website.177acf38cd45100a": {
+    "message": "Nästa lopp mellan sessionerna"
+  },
+  "website.dfd0a12e33bf2f30": {
+    "message": "Depåservice"
+  },
+  "website.751d1e3bd858cfe1": {
+    "message": "Händelsefokus i sessionens tidslinje"
+  },
+  "website.2ea91f67fdfac23a": {
+    "message": "Öppna den nya guiden för"
+  },
+  "website.fullSizeImage": {
+    "message": "Öppna bilden i full storlek: {alt} (ny flik)"
+  },
+  "website.delayResult": {
+    "message": "Med {delay} sekunders fördröjning kommer både TV-bilden och uppdateringen i Home Assistant {when}."
+  },
+  "website.delayZero": {
+    "message": "när händelsen inträffar på banan"
+  },
+  "website.delayAfter": {
+    "message": "{delay} sekunder efter händelsen på banan"
+  },
+  "website.color.green": {
+    "message": "grön"
+  },
+  "website.color.yellow": {
+    "message": "gul"
+  },
+  "website.color.red": {
+    "message": "röd"
+  },
+  "website.e1bb42dd8af0d303": {
+    "message": "Mästerskapsprognos (förare)"
+  },
+  "website.c6a834fe5323f73c": {
+    "message": "Se hur förarnas mästerskapsställning kan ändras om den aktuella ordningen består."
+  },
+  "website.4accd2cef147c53d": {
+    "message": "F1TV Auth / replay"
+  },
+  "website.5769a2206deca8c8": {
+    "message": "Mästerskapsprognos för konstruktörer"
+  },
+  "website.90afca99954f6e65": {
+    "message": "Aktuell förarställning"
+  },
+  "website.da4fcbcdb7730c19": {
+    "message": "Tillgång till konto och livedataflöden"
+  },
+  "website.385c99cc3595de8b": {
+    "message": "Mästerskapsprognos (team)"
+  },
+  "website.7092a1a2ced762ad": {
+    "message": "Jämför prognostiserade konstruktörspoäng med den publicerade ställningen under ett lopp."
+  },
+  "website.0c32b6cb94eaf5cf": {
+    "message": "Mästerskapsprognos för förare"
+  },
+  "website.23d791d4328288f2": {
+    "message": "Aktuell konstruktörsställning"
+  },
+  "website.f40203e0511e33c0": {
+    "message": "Konstruktörernas poängutveckling"
+  },
+  "website.9ae888733d3073f7": {
+    "message": "Visa varje konstruktörs poäng och segrar över omgångarna, inklusive sprintpoäng."
+  },
+  "website.627fcf80617331a0": {
+    "message": "Säsongsdata"
+  },
+  "website.e630d3e6782a425b": {
+    "message": "Förarpoäng per omgång"
+  },
+  "website.63c0e7490479acb5": {
+    "message": "Dashboard för säsongsutveckling"
+  },
+  "website.8ec67960b564fa62": {
+    "message": "Konstruktörsställning"
+  },
+  "website.a02fde8228113c08": {
+    "message": "Hitta den ledande konstruktören och jämför poäng och segrar i den publicerade ställningen."
+  },
+  "website.37e65b426670414b": {
+    "message": "Förarställning"
+  },
+  "website.f0122057f7229c52": {
+    "message": "Konstruktörspoäng per omgång"
+  },
+  "website.9fe71af9cde59b04": {
+    "message": "Aktuell säsong"
+  },
+  "website.9a0aea44556d5653": {
+    "message": "Slå upp säsongens schema med omgångsnummer, banor och sessionsdatum."
+  },
+  "website.2ed1c48fd76aadfa": {
+    "message": "Inbyggd kalender och kalenderautomationer"
+  },
+  "website.57542078b446c3f4": {
+    "message": "Nästa lopp och sessionstider"
+  },
+  "website.386c79325aa5aa22": {
+    "message": "Aktuell session"
+  },
+  "website.45807db23498fcfd": {
+    "message": "Identifiera det tränings-, kval-, sprint- eller tävlingspass som F1 Sensor följer."
+  },
+  "website.18bf15dcdcfbc405": {
+    "message": "Publika livedata / replay"
+  },
+  "website.1cc4af359f0c285b": {
+    "message": "Sessionens livscykel"
+  },
+  "website.a0bcaeafcb6a85cb": {
+    "message": "Sessionsklocka"
+  },
+  "website.26ec59dc0446ed55": {
+    "message": "Aktuella däck"
+  },
+  "website.d2cbc416e0d64cfb": {
+    "message": "Se varje förares däckblandning, däckålder och tillgängliga stinthistorik."
+  },
+  "website.847ed54bb2593b3d": {
+    "message": "Statistik över däckprestanda"
+  },
+  "website.413a9b514a0b93dd": {
+    "message": "Helganalys och strategi"
+  },
+  "website.8b37c57ea2a232b0": {
+    "message": "Förarlista"
+  },
+  "website.ff875e828a1afa40": {
+    "message": "Koppla ett startnummer till en förare, ett team, en färg eller en porträttbild."
+  },
+  "website.d510c51700bb6a75": {
+    "message": "Följ din favoritförare"
+  },
+  "website.34f4d577c3f332f8": {
+    "message": "Aktuell förartiming"
+  },
+  "website.a6385c8a34d16dc2": {
+    "message": "Förarnas poängutveckling"
+  },
+  "website.cb98520be38bb1f1": {
+    "message": "Visa en förares poäng och segrar över omgångarna, inklusive sprintpoäng."
+  },
+  "website.23064da6f3000f60": {
+    "message": "Förarpositioner"
+  },
+  "website.192ecb239ce4f011": {
+    "message": "Jämför positioner, avstånd, varvtider och sektortider i hela fältet."
+  },
+  "website.ffa17c6690e3495b": {
+    "message": "Favoritförarsensor"
+  },
+  "website.ea5b9113c1b62c6d": {
+    "message": "Aktuella däck"
+  },
+  "website.780dd10eb6ef5e90": {
+    "message": "Startuppställning"
+  },
+  "website.897a3662eabbb5f9": {
+    "message": "Förarställning"
+  },
+  "website.450d151ea017ee49": {
+    "message": "Se mästerskapsledaren och varje förares publicerade poäng och segrar."
+  },
+  "website.704744f9ca804f97": {
+    "message": "Konstruktörsställning"
+  },
+  "website.bbd5497a8b384e1f": {
+    "message": "Automatiska kortdata och valfria sensorer"
+  },
+  "website.127b8331d5d7657d": {
+    "message": "Favoritförare"
+  },
+  "website.7607708436859ae1": {
+    "message": "Välj en förare och följ förarens timing, position och status i Home Assistant."
+  },
+  "website.5ac1e49cb72b35ef": {
+    "message": "Välj och använd din favoritförare"
+  },
+  "website.73a6bef61ecdca37": {
+    "message": "Enhetsutlösare för förare"
+  },
+  "website.78da3e4a4888df15": {
+    "message": "Händelsedata för favoritföraren"
+  },
+  "website.161c50b242fc6830": {
+    "message": "FIA:s beslutsdokument"
+  },
+  "website.fd37dbd436ad0fc5": {
+    "message": "Hitta det senaste FIA-beslutet och öppna publicerade dokument för helgen."
+  },
+  "website.c481a2c9fa717570": {
+    "message": "FIA-dokument"
+  },
+  "website.c8561e4fbecb5563": {
+    "message": "Utredningar och väntande bestraffningar"
+  },
+  "website.b00a7abf6ebadb0e": {
+    "message": "Enhetsutlösare för tävlingsledning"
+  },
+  "website.012e0fa7dd7454c9": {
+    "message": "Start av formationsvarv"
+  },
+  "website.412d66daf5b3a8a7": {
+    "message": "Starta en automation när signalen för formationsstart blir tillgänglig i livetiming eller replay."
+  },
+  "website.68e7fc9d68c4cc22": {
+    "message": "Enhetsutlösare för sessioner"
+  },
+  "website.21476f00fdcfab75": {
+    "message": "Utredningar"
+  },
+  "website.7e5b8bfcf5e90cc5": {
+    "message": "Se vilka incidenter domarna utreder och vilka bestraffningar som väntar."
+  },
+  "website.6c1ee6138160773f": {
+    "message": "Överträdelser av banbegränsningar"
+  },
+  "website.f28fdfb5ada65514": {
+    "message": "Officiella FIA-dokument"
+  },
+  "website.3e8b3c270d68353d": {
+    "message": "Officiella meddelanden från tävlingsledningen"
+  },
+  "website.05e0a2efc21a0eab": {
+    "message": "Positionsutveckling per varv"
+  },
+  "website.cc5b659438115588": {
+    "message": "Hitta avslutade sessioner och kontrollera om positionsdata varv för varv kan laddas."
+  },
+  "website.52510705b1cb7dd4": {
+    "message": "Historiskt arkiv och positionsdiagram per varv"
+  },
+  "website.ac1b43db5009abe1": {
+    "message": "Loppklassificering"
+  },
+  "website.6566deef20cd871e": {
+    "message": "Senaste loppets resultat"
+  },
+  "website.efa895d223cf1c0d": {
+    "message": "Se vinnaren och klassificeringen för det senast publicerade Grand Prix-loppet."
+  },
+  "website.b0cb3f814c829455": {
+    "message": "Alla säsongsresultat"
+  },
+  "website.565eba9e989254f9": {
+    "message": "Sprintklassificering"
+  },
+  "website.6534914d7fbfe6ed": {
+    "message": "Bläddra bland historiska resultat"
+  },
+  "website.0a16c112d82c2c3f": {
+    "message": "Funktionärsflaggor i replay"
+  },
+  "website.27b8ae07b8daeea8": {
+    "message": "Följ lokala gula och dubbla gula flaggor per sektor i inspelningar som stöds."
+  },
+  "website.984340f859ebd64b": {
+    "message": "Endast replay"
+  },
+  "website.c26cc7332e00740a": {
+    "message": "Replaykontroller"
+  },
+  "website.f4d4ca7d36ff9259": {
+    "message": "Bankartans datatäckning"
+  },
+  "website.a2b6ec783b9b65e2": {
+    "message": "Väder för nästa lopp"
+  },
+  "website.e732b58825a2f75a": {
+    "message": "Använd Home Assistants väderkort för att se väderförhållanden och prognoser för nästa bana."
+  },
+  "website.075c7457cf4778c7": {
+    "message": "Prognoser"
+  },
+  "website.cf22cb05f445883a": {
+    "message": "Kompakt prognossensor"
+  },
+  "website.7f972f0c0bddb2f3": {
+    "message": "Livemätningar vid banan"
+  },
+  "website.26f1fbcdcf453db4": {
+    "message": "Dashboardmoduler"
+  },
+  "website.9601cfc7fa9f64ce": {
+    "message": "Nästa lopp"
+  },
+  "website.e9777cb476d53a74": {
+    "message": "Räkna ned till nästa Grand Prix och se tider för träning, kval och sprint."
+  },
+  "website.7c6f7df09a8c6e63": {
+    "message": "Välj rätt schemaentitet"
+  },
+  "website.3805fa21ce474c99": {
+    "message": "Nedräkning till tävlingsveckan"
+  },
+  "website.edf6877596feaa1a": {
+    "message": "Din första dashboard"
+  },
+  "website.fd0e24fd343c32d7": {
+    "message": "Incident på banan"
+  },
+  "website.ec78d2d455a1c14c": {
+    "message": "Se om timingdata tyder på en troligen stillastående bil eller en incident med bekräftat underlag."
+  },
+  "website.ac5141117a06d4bc": {
+    "message": "Möjliga incidenter och kandidater"
+  },
+  "website.5b8c9d107ae2f688": {
+    "message": "Så fungerar incidentdetekteringen"
+  },
+  "website.c5508759e0169a71": {
+    "message": "Blueprint för incidentnotiser"
+  },
+  "website.df0668d19c2a64c9": {
+    "message": "Overtake Mode"
+  },
+  "website.5229da989f784f66": {
+    "message": "Se om Overtake Mode är tillåtet över hela banan under en livesession eller replay."
+  },
+  "website.f18963c4561c9432": {
+    "message": "Tillstånd för Straight Mode"
+  },
+  "website.3c0aedb17a46a63d": {
+    "message": "Depåstopp"
+  },
+  "website.eceeafe256d4034c": {
+    "message": "Jämför rapporterade depåbesök med tillgängliga tider för stillastående och depåpassage."
+  },
+  "website.0f5fe79fadabdb47": {
+    "message": "Däck som används just nu"
+  },
+  "website.e0cac5c7206ca276": {
+    "message": "Tillgång till konto och dataflöden"
+  },
+  "website.600589472d272f9b": {
+    "message": "Möjlig incident på banan"
+  },
+  "website.bd62a74ff5422137": {
+    "message": "Visa både tidiga kandidater och bekräftade incidentsignaler i en dashboardindikator."
+  },
+  "website.06bb601bad3abefe": {
+    "message": "Indikator för bekräftade incidenter"
+  },
+  "website.042c8ec7f90aa4ce": {
+    "message": "Incidenthändelsernas faser och tillförlitlighet"
+  },
+  "website.16e7815d6dc36336": {
+    "message": "Försiktiga standardinställningar för notiser"
+  },
+  "website.97363a92e63cb551": {
+    "message": "Tävlingsledning"
+  },
+  "website.ff4f02da9663f0c2": {
+    "message": "Läs det senaste officiella meddelandet om flaggor, incidenter eller sessionsändringar."
+  },
+  "website.64e55ab4eca6e175": {
+    "message": "Reagera på varje meddelande från tävlingsledningen"
+  },
+  "website.b1cb3f73d9ff9762": {
+    "message": "Blueprint för notiser från tävlingsledningen"
+  },
+  "website.789581df42da4745": {
+    "message": "Utredningar och bestraffningar"
+  },
+  "website.b63c29452cf70c16": {
+    "message": "Tävlingsvarv"
+  },
+  "website.214525ba1813853a": {
+    "message": "Visa aktuellt varv och loppdistans på en dashboard."
+  },
+  "website.ccfc70ad81a1f56d": {
+    "message": "Förartiming och slutförda varv"
+  },
+  "website.14b06b414a50e389": {
+    "message": "Sessionsklocka och loppförlopp"
+  },
+  "website.48ac016b81b2433b": {
+    "message": "Loppets tretimmarsgräns"
+  },
+  "website.cef181f3038c057e": {
+    "message": "Följ tiden som återstår till tre timmar efter den registrerade loppstarten."
+  },
+  "website.27cf13034b93e26c": {
+    "message": "Förfluten sessionstid"
+  },
+  "website.e492e68d58a57b68": {
+    "message": "Återstående sessionstid"
+  },
+  "website.4f3db33e47b33388": {
+    "message": "Loppets varvförlopp"
+  },
+  "website.d201f94078746387": {
+    "message": "Tävlingsvecka"
+  },
+  "website.870d77446653d744": {
+    "message": "Visa tävlingsveckans kontroller endast när nästa Grand Prix infaller under den konfigurerade veckan."
+  },
+  "website.a5e6a2f2d9a8787e": {
+    "message": "Nästa lopp och uppskattade starttider"
+  },
+  "website.34c8d77a1bb5b294": {
+    "message": "Enhetsutlösare för tävlingsveckan"
+  },
+  "website.b39d01a6b30f8f9a": {
+    "message": "Reagera när säkerhetsbil eller virtuell säkerhetsbil är aktiv."
+  },
+  "website.2001fae056a0f623": {
+    "message": "Banstatus och flaggor"
+  },
+  "website.e2b97b30944d47b0": {
+    "message": "Låt belysningen följa banflaggorna"
+  },
+  "website.edff397aedde5b94": {
+    "message": "Säsongskalender"
+  },
+  "website.02ad6c40826697c0": {
+    "message": "Visa sessioner med publicerade starttider i Home Assistants kalender."
+  },
+  "website.2aa9c9b7376cf718": {
+    "message": "Säsongsdata för mallar"
+  },
+  "website.938f76b33b8740f5": {
+    "message": "Tidsstämplar för nästa lopp"
+  },
+  "website.550ae405c6d8ab12": {
+    "message": "Automationsexempel"
+  },
+  "website.5734ac47a3d518d2": {
+    "message": "Säsongsresultat"
+  },
+  "website.37bf2e5a55ae23b5": {
+    "message": "Slå upp loppklassificeringar från tidigare omgångar under den aktuella säsongen."
+  },
+  "website.1ee90bd6f4dd1039": {
+    "message": "Senaste loppet"
+  },
+  "website.b00891eca9ee22c4": {
+    "message": "Historiskt arkiv"
+  },
+  "website.04eba28ec1d55ea0": {
+    "message": "Sessionens regnrisk"
+  },
+  "website.50463e4cb0b513b8": {
+    "message": "Se regnrisken som tävlingsledningen har publicerat för den aktuella sessionen."
+  },
+  "website.7e32b57bb8900ae4": {
+    "message": "Ursprungliga meddelanden från tävlingsledningen"
+  },
+  "website.f317a532db18d22a": {
+    "message": "Väderobservationer vid banan"
+  },
+  "website.12e7047b168a4a57": {
+    "message": "Väderleverantörens prognos"
+  },
+  "website.30e08bdeea992a84": {
+    "message": "Sessionsstatus"
+  },
+  "website.1f00cdb4415517e9": {
+    "message": "Utlös en automation när en session startar, pausas eller avslutas."
+  },
+  "website.40e1871d4ffb2afd": {
+    "message": "Benämning på aktuell session"
+  },
+  "website.e85457207684849a": {
+    "message": "Förklaring av sessionens faser"
+  },
+  "website.ffb9d2a901fc8cfc": {
+    "message": "Förfluten sessionstid"
+  },
+  "website.d122f83b49e2da58": {
+    "message": "Visa tiden som har gått på sessionsklockan."
+  },
+  "website.864927fe11e01252": {
+    "message": "Återstående tid"
+  },
+  "website.c31858e9de1bd1cf": {
+    "message": "Loppets tretimmarsgräns"
+  },
+  "website.44a69dfee3a61ab0": {
+    "message": "Återstående sessionstid"
+  },
+  "website.8512f32d8eb1200f": {
+    "message": "Se hur mycket tid som återstår på sessionsklockan."
+  },
+  "website.1ba05dfcd8a26a8c": {
+    "message": "Förfluten tid och källkvalitet"
+  },
+  "website.60ca331520388040": {
+    "message": "Sprintresultat"
+  },
+  "website.f90b0f3f482ddba8": {
+    "message": "Hitta publicerade sprintklassificeringar för den aktuella säsongen."
+  },
+  "website.67e638991b6a9c03": {
+    "message": "Loppresultat"
+  },
+  "website.eb033978bd9c7354": {
+    "message": "Kontrollera om startordningen för nästa sprint eller Grand Prix är preliminär eller bekräftad."
+  },
+  "website.971af755e6bcd01a": {
+    "message": "Helgens startuppställning"
+  },
+  "website.73aea66e558fa41b": {
+    "message": "Straight Mode"
+  },
+  "website.1ab4999f7e349fd4": {
+    "message": "Kontrollera om aktiv aerodynamik är tillåten i de angivna Straight Mode-zonerna."
+  },
+  "website.d981a43170ad3687": {
+    "message": "Overtake Mode aktiverat"
+  },
+  "website.9e40e80aa358fdb7": {
+    "message": "Definitioner av tillståndsvärden"
+  },
+  "website.e814a6fa9d9a9168": {
+    "message": "Teamradio"
+  },
+  "website.bbd824293e25f1c8": {
+    "message": "Hitta det senast publicerade radioklippet och de senaste meddelandena för vald session."
+  },
+  "website.1dcc2bcd3b9961bf": {
+    "message": "Ställ in teamradiomodulen"
+  },
+  "website.a92ac2de08a6e557": {
+    "message": "Transkribera ett teamradioklipp"
+  },
+  "website.630ea6d8470812ce": {
+    "message": "Teamkamratdueller"
+  },
+  "website.56a7352cd1ea483f": {
+    "message": "Se vilken teamkamrat som kom före i varje Grand Prix och vilka omgångar som räknades."
+  },
+  "website.a6f86d99af240fa2": {
+    "message": "Publicerade Grand Prix-resultat"
+  },
+  "website.33e03bbf26f03f28": {
+    "message": "Dashboardmodul för teamkamratdueller"
+  },
+  "website.1fa20729c60b0ce8": {
+    "message": "Säsongsresultat"
+  },
+  "website.2f3762be2a552262": {
+    "message": "De tre främsta"
+  },
+  "website.467b943f11909b31": {
+    "message": "Följ förarna på första, andra och tredje plats med tre separata sensorer."
+  },
+  "website.f75bd7c5147fe137": {
+    "message": "Timing för varje förare"
+  },
+  "website.a32789d2b53dc704": {
+    "message": "Aktuell session"
+  },
+  "website.dcce18898f20c4bc": {
+    "message": "Banbegränsningar"
+  },
+  "website.cac96b5b5afde5f9": {
+    "message": "Se strukna varv, varningar och bestraffningar för varje förare."
+  },
+  "website.c3743cb43b944590": {
+    "message": "Banstatus"
+  },
+  "website.60f0e9002e69d001": {
+    "message": "Använd banflaggor och säkerhetsbilstillstånd för att styra belysningen eller utlösa en automation."
+  },
+  "website.f90f31a69b22ef3f": {
+    "message": "Värden för banflaggor"
+  },
+  "website.e44e40fc3237af83": {
+    "message": "Säkerhetsbilsindikator"
+  },
+  "website.25ae51bb195a970e": {
+    "message": "Lokal tid vid banan"
+  },
+  "website.9dba9624ec17f1b6": {
+    "message": "Visa den lokala tiden vid nästa Grand Prix-bana."
+  },
+  "website.e2b89b9c415bb3be": {
+    "message": "Säsongskalender"
+  },
+  "website.a5c2799d1cd8ef39": {
+    "message": "Banväder"
+  },
+  "website.7f926e8156af8d0d": {
+    "message": "Se uppmätt ban- och lufttemperatur, nederbörd och vind under en session."
+  },
+  "website.5865045873ba6eed": {
+    "message": "Banprognoser"
+  },
+  "website.381eb2cfd66011ad": {
+    "message": "Kompakta prognosattribut"
+  },
+  "website.328b3a2d24411374": {
+    "message": "Däckstatistik"
+  },
+  "website.bb7398b75940fcb2": {
+    "message": "Jämför däckblandningar efter användning och registrerad prestanda."
+  },
+  "website.151724e1dcd8b3f5": {
+    "message": "Vädersammanfattning"
+  },
+  "website.301d9a2c9ba578fd": {
+    "message": "Läs aktuella väderförhållanden och prognosen för loppstart i en mall eller ett standardkort."
+  },
+  "website.6e42e66a0d395a15": {
+    "message": "Inbyggd väderentitet och prognoser"
+  },
+  "website.d4b1ea5708dd5329": {
+    "message": "Översikt"
+  },
+  "website.21cc305095786cd3": {
+    "message": "Planering"
+  },
+  "website.a551492c35db6b69": {
+    "message": "Visa tävlingshelg, bana och nedräkning, med valfri sessionsstatus, varvförlopp och regnrisk för sessionen."
+  },
+  "website.546decd75199c1f4": {
+    "message": "Schema och sessionssammanhang"
+  },
+  "website.f4830a1dae298044": {
+    "message": "Schema"
+  },
+  "website.17c81b7e6ac86083": {
+    "message": "Visa sessionstider för helgen eller säsongen och välj Home Assistant-tid, bantid eller UTC."
+  },
+  "website.34e9dde3134ccb8c": {
+    "message": "Publicerat schema"
+  },
+  "website.a0bba63812466406": {
+    "message": "Väder"
+  },
+  "website.5e4baa9ea20153e2": {
+    "message": "Jämför aktuellt väder, prognoser för loppstart, banmätningar och sessionens publicerade regnrisk."
+  },
+  "website.9089a2b4487597cc": {
+    "message": "Prognoser och sessionsmätningar skiljer sig åt"
+  },
+  "website.bfc88c901d26cb35": {
+    "message": "Nederbördsradar (beta)"
+  },
+  "website.3699b2794ae3d0c3": {
+    "message": "Spela upp aktuella nederbördskartor och korttidsprognoser runt en bana med radar från LibreWXR, satellituppskattningar och vädermodeller."
+  },
+  "website.1a351fa0fec69cd5": {
+    "message": "Aktuellt väder; markradarns täckning varierar"
+  },
+  "website.fc4e84255a41a3a2": {
+    "message": "Timing"
+  },
+  "website.6959b4159575d8dd": {
+    "message": "Session"
+  },
+  "website.8e963b3f2a610405": {
+    "message": "Jämför positioner, varv och sektorer och öppna sedan förardetaljer eller följ snabba försök."
+  },
+  "website.e7924729faca8c6d": {
+    "message": "Sessionstiming"
+  },
+  "website.18c4ad5951df1257": {
+    "message": "Minisektorer"
+  },
+  "website.fe5bddf4ecbfd8f6": {
+    "message": "Följ leverantörens statusblock inom S1, S2 och S3; de är inte enskilda minisektortider."
+  },
+  "website.e5478ece1cbb5d15": {
+    "message": "Leverantörsstatus, inte segmenttider"
+  },
+  "website.e102e09d74379699": {
+    "message": "Läs officiella meddelanden och filtrera efter text, kategori eller förarfokus."
+  },
+  "website.0f92b5462f7ffb6a": {
+    "message": "Publicerade meddelanden från tävlingsledningen"
+  },
+  "website.db68db4799e12c2d": {
+    "message": "Teamradio (experimentell)"
+  },
+  "website.096a88114ec4b33d": {
+    "message": "Spela publicerade radioklipp och transkribera vid behov det senaste klippet manuellt."
+  },
+  "website.2afc08cf26f434fc": {
+    "message": "Experimentella utvalda klipp"
+  },
+  "website.a693cdab364e9c19": {
+    "message": "Däck"
+  },
+  "website.362c54840d567418": {
+    "message": "Välj aktuella däck per förare eller statistik per däckblandning, användning och bästa registrerade körningar."
+  },
+  "website.f2c6ddf4dc99ba62": {
+    "message": "Sessionens däckdata"
+  },
+  "website.bbb1da6738a995c0": {
+    "message": "Depåstopp"
+  },
+  "website.b08aed75f708276c": {
+    "message": "Följ rapporterade depåbesök och tillgängliga stopptider, med antal och tidtagna poster åtskilda."
+  },
+  "website.08e49d428cdf0ec3": {
+    "message": "Antal och detaljerade tider skiljer sig åt"
+  },
+  "website.bfe868931580fb3b": {
+    "message": "Incidenter"
+  },
+  "website.da9b138bb452ecb2": {
+    "message": "Visa domarutredningar, bestraffningar eller överträdelser av banbegränsningar och sammanfattningar."
+  },
+  "website.567d2e322d79e4f4": {
+    "message": "Utredningar och banbegränsningar"
+  },
+  "website.219c4a6c86a716e9": {
+    "message": "Resultat"
+  },
+  "website.9325fdc53d5f1008": {
+    "message": "Välj senaste loppet, lopp- eller sprintklassificeringar eller den aktuella helgens startuppställning."
+  },
+  "website.7a02bf1fcda05b69": {
+    "message": "Källorna för klassificering och startuppställning skiljer sig åt"
+  },
+  "website.7fd8eddf2f3446ac": {
+    "message": "Välj GP-statistik, kval, sprintlopp och brutna lopp för varje teamkamratpar."
+  },
+  "website.0ae4c4038e9f2f7c": {
+    "message": "Publicerade Grand Prix-, kval- eller sprintresultat"
+  },
+  "website.d8ff2e9ff32f6aaf": {
+    "message": "Teamstatistik"
+  },
+  "website.1e4bed735f35ba67": {
+    "message": "Följ ett team, jämför valda konstruktörer eller sortera hela fältet efter poäng, pallplatser, brutna lopp med mera."
+  },
+  "website.b4f9ab8482770571": {
+    "message": "Publicerade resultat för den aktuella säsongen"
+  },
+  "website.074cf451142b4ec4": {
+    "message": "Mästerskap"
+  },
+  "website.9335ec4e48be1f32": {
+    "message": "Följ förar- eller teamställning, med prognosfält när datakällan tillhandahåller dem."
+  },
+  "website.3fcd89142d847707": {
+    "message": "Prognoser har separat datatäckning"
+  },
+  "website.cc4bf4f6621970e7": {
+    "message": "Välj år och tävling för publicerade klassificeringar, varvtider eller positionsdiagram per varv."
+  },
+  "website.8611de04e962f09f": {
+    "message": "Arkivets datatäckning varierar"
+  },
+  "website.423567a3380edb7a": {
+    "message": "Säsongsutveckling"
+  },
+  "website.d81d3ec24667f4b6": {
+    "message": "Visa ackumulerade poäng, poäng per omgång eller segrar för valda förare eller team."
+  },
+  "website.ee2b8c956538bfa2": {
+    "message": "Säsongspoäng och segrar"
+  },
+  "website.af9409b8fa9a1ceb": {
+    "message": "Diagram över varvhistorik"
+  },
+  "website.e70d8eb9050021ad": {
+    "message": "Analys"
+  },
+  "website.ac1a2591eeb4e124": {
+    "message": "Jämför observerade varvtider eller förändringar mellan varv för valda förare och varvintervall."
+  },
+  "website.3479ce845999037e": {
+    "message": "Observerade sessionsvarv"
+  },
+  "website.388b5b874026eaa3": {
+    "message": "Sessionens tidslinje"
+  },
+  "website.47fd5dd740fa6119": {
+    "message": "Bläddra bland observerade sessionshändelser, filtrera kategorier och sök i texterna."
+  },
+  "website.9d021b7b7b213916": {
+    "message": "Observerade händelser och tolkningar"
+  },
+  "website.9cdde9e2158a3872": {
+    "message": "Strategianalys"
+  },
+  "website.bc8164a84569e22b": {
+    "message": "Jämför stinter, däckblandningar och teamkamraters tempo med filter för rena mätvärden och bedömning av underlaget."
+  },
+  "website.e6b93c68dbd06175": {
+    "message": "Rena mätvärden och uppskattningar"
+  },
+  "website.b942b5896c1d2df8": {
+    "message": "Dueller och positionsbyten"
+  },
+  "website.089ccea0d04e6fe9": {
+    "message": "Granska aktiva dueller, deras historik eller upptäckta positionsbyten och tillhörande underlag."
+  },
+  "website.da6115abbda1141a": {
+    "message": "Ett positionsbyte bevisar inte en omkörning"
+  },
+  "website.2c365bb4427d8dcf": {
+    "message": "Bankarta"
+  },
+  "website.f3263022579872d4": {
+    "message": "Visa tillgängliga bilpositioner på en bankarta med etiketter och valfria banmarkeringar."
+  },
+  "website.682dd70ffc564d72": {
+    "message": "Användbara positionsdata krävs"
+  },
+  "website.c8dae6371b33b8d6": {
+    "message": "Replay"
+  },
+  "website.107023654fe47e48": {
+    "message": "Välj och ladda en avslutad session och styr sedan uppspelning, position och synkronisering."
+  },
+  "website.f89e68929c4e159e": {
+    "message": "Publicerat sessionsarkiv"
+  },
+  "website.46032ede59d99982": {
+    "message": "Replaytelemetri"
+  },
+  "website.8ecc74c7f5b20ba4": {
+    "message": "Jämför registrerad telemetri för valda kombinationer av förare och varv från en laddad replay."
+  },
+  "website.2a4fed39ba5e9e73": {
+    "message": "Användbara mätvärden i en laddad replay"
+  },
+  "website.97d54911a8a3d47f": {
+    "message": "Tävlingsledning"
+  },
+  "website.b62ea20a2a7ee639": {
+    "message": "Lista publicerade FIA-dokument, sök i titlar eller visa det senaste dokumentet."
+  },
+  "website.9e93c0f579b80b57": {
+    "message": "Publicerade dokument"
+  }
+}

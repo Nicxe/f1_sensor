@@ -1,0 +1,91 @@
+const {test, expect} = require('@playwright/test');
+
+test('Swedish documentation, blog and GitHub remain reachable', async ({page}) => {
+  await page.goto('sv/');
+  await expect(page.getByRole('heading', {name: /Formel 1\.\s*Hemma hos dig\./})).toBeVisible();
+  await page.getByRole('main').getByRole('link', {name: /1\. Installera/}).click();
+  await expect(page).toHaveURL(/\/sv\/getting-started\/installation$/);
+  await expect(page.locator('h1')).toHaveText('Installera F1 Sensor');
+  await page.goto('sv/features/live-delay');
+  await expect(page.locator('main h1')).toContainText('Live Delay');
+  await expect(page.locator('nav.navbar a[href="https://github.com/Nicxe/f1_sensor"]')).toBeVisible();
+  await page.goto('blog');
+  await expect(page.getByRole('link', {name: 'Find your way around F1 Sensor', exact: true}).first()).toBeVisible();
+});
+
+test('stars are rendered even when the browser cannot reach GitHub', async ({page}) => {
+  await page.route('https://api.github.com/**', route => route.abort());
+  await page.goto('');
+  await expect(page.locator('nav .f1-github-stars')).toContainText(/★[0-9]/);
+  await expect(page.locator('nav .f1-github-stars')).toHaveAttribute('href', 'https://github.com/Nicxe/f1_sensor');
+});
+
+test('language menu, installation and modal search preserve navigation and focus', async ({page}) => {
+  await page.goto('getting-started/installation?from=language#done');
+  await page.getByRole('button', {name: 'Language / Språk'}).click();
+  const swedish = page.getByRole('link', {name: 'Svenska', exact: true});
+  await expect(swedish.locator('svg')).toHaveCount(1);
+  await swedish.click();
+  await expect(page).toHaveURL(/sv\/getting-started\/installation\?from=language#done$/);
+  await expect(page.locator('nav .f1-install')).toHaveText('Installera');
+  const trigger = page.getByRole('button', {name: 'Öppna sökning'});
+  await trigger.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
+test('search closes when a shortcut leads to the current page', async ({page}) => {
+  await page.goto('getting-started/installation');
+  const trigger = page.getByRole('button', {name: 'Open search'});
+  await trigger.click();
+  await page.getByRole('dialog').getByRole('link', {name: '↓ Install F1 Sensor'}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
+test('Swedish home retains English layout, media and interactive controls', async ({page}) => {
+  await page.goto('');
+  const media = await page.locator('main img, main video source').evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
+  const sections = await page.locator('main section').count();
+  await page.goto('sv/');
+  expect(await page.locator('main section').count()).toBe(sections);
+  const swedishMedia = await page.locator('main img, main video source').evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
+  expect(swedishMedia.map(src => src.replace('/sv/', '/'))).toEqual(media);
+  await expect(page.getByRole('heading', {name: /Gul flagga/})).toBeVisible();
+  const video = page.locator('main video');
+  await expect(video).toHaveJSProperty('paused', true);
+  await page.getByRole('button', {name: 'Spela demonstrationen', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Pausa demonstrationen', exact: true})).toBeVisible();
+  await page.getByRole('button', {name: 'Pausa demonstrationen', exact: true}).click();
+  await expect(video).toHaveJSProperty('paused', true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('Swedish module and entity catalogs filter translated content', async ({page}) => {
+  await page.goto('sv/cards/cards-overview');
+  await page.getByRole('searchbox', {name: 'Hitta en modul'}).fill('Bankarta');
+  await expect(page.getByRole('heading', {name: 'Bankarta', exact: true})).toBeVisible();
+  await page.goto('sv/entities/live-data');
+  await page.getByRole('searchbox').fill('säkerhetsbil');
+  await expect(page.getByRole('heading', {name: 'Säkerhetsbil', exact: true})).toBeVisible();
+});
+
+test('Swedish full text search returns translated pages', async ({page}) => {
+  await page.goto('sv/');
+  await page.getByRole('button', {name: 'Öppna sökning'}).click();
+  await page.getByRole('dialog').getByRole('combobox').fill('säkerhetsbil');
+  await expect(page.getByRole('dialog').getByRole('option').first()).toContainText(/säkerhetsbil/i);
+});
+
+test('Swedish mobile header keeps search separate from the star count', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('sv/');
+  const stars = await page.locator('nav.navbar .navbar__items--right .f1-github-stars').boundingBox();
+  const search = await page.getByRole('button', {name: 'Öppna sökning'}).boundingBox();
+  expect(stars.x + stars.width).toBeLessThanOrEqual(search.x);
+  await page.getByRole('button', {name: 'Öppna sökning'}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

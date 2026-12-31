@@ -36,7 +36,10 @@
     "test:field-catalog": "node scripts/build_modular_field_catalog.mjs",
     "build:field-catalog": "node scripts/build_modular_field_catalog.mjs --write",
     "test:frontend:unit": "node --import=./custom_components/f1_sensor/www/f1-sensor-live-data-card/modular/data.js --experimental-vm-modules --test frontend-tests/unit/*.test.mjs",
-    "test:translations": "python3 scripts/check_localization.py && node --experimental-vm-modules --test frontend-tests/unit/localization.test.mjs && playwright test frontend-tests/translations.spec.js"
+    "test:translations": "python3 scripts/check_localization.py && node --experimental-vm-modules --test frontend-tests/unit/localization.test.mjs && playwright test frontend-tests/translations.spec.js",
+    "docs:translations:check": "python3 scripts/docs/translations.py check",
+    "docs:translations:pending": "python3 scripts/docs/translations.py pending",
+    "prebuild": "npm run docs:translations:check"
   },
   "dependencies": {
     "@docusaurus/core": "^3.10.2",
