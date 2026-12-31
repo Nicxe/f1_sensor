@@ -11,8 +11,8 @@ import ast
 import hashlib
 import json
 import math
-import re
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[3]
 TEXT_EXTENSIONS = {".md", ".mdx"}

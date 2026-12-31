@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
+import re
 
 from scripts.docs.translation_pipeline.extract import ROOT
-
 
 MARKER = re.compile(r"⟦P(\d+)⟧")
 
