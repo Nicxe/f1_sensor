@@ -2,11 +2,14 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'url';
 import path from 'path';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const localeConfigs = JSON.parse(readFileSync(path.join(__dirname, 'i18n/locales.json'), 'utf8'));
+const localeCatalogPath = path.join(__dirname, 'i18n/locales.json');
+const localeConfigs = existsSync(localeCatalogPath)
+  ? JSON.parse(readFileSync(localeCatalogPath, 'utf8'))
+  : {en: {label: 'EN'}};
 const locales = Object.keys(localeConfigs);
 
 // Match the documentation to the release lineage, not the npm tooling package.

@@ -6,8 +6,18 @@ import argparse
 import json
 from pathlib import Path
 
-from scripts.docs.translation_pipeline.extract import ROOT, extract, report, source_paths
-from scripts.docs.translation_pipeline.provider import DEFAULT_MODEL, OpenAIProvider, ProviderError, estimate_cost
+from scripts.docs.translation_pipeline.extract import (
+    ROOT,
+    extract,
+    report,
+    source_paths,
+)
+from scripts.docs.translation_pipeline.provider import (
+    DEFAULT_MODEL,
+    OpenAIProvider,
+    ProviderError,
+    estimate_cost,
+)
 
 
 def load_glossary(root: Path, locale: str) -> dict:

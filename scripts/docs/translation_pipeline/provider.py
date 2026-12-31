@@ -7,14 +7,13 @@ to the Docusaurus site.  No key is ever included in reports or error messages.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import os
 import re
+from typing import Any
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
-from typing import Any
-
 
 DEFAULT_MODEL = "gpt-5.4-mini"
 DEFAULT_ENDPOINT = "https://api.openai.com/v1/responses"
