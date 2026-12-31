@@ -154,7 +154,7 @@ jobs:
 
       - name: Upload translation-only result
         if: ${{ inputs.mode == 'translate_only' }}
-        uses: actions/upload-artifact@cf430f030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: documentation-translation-${{ inputs.locale }}-${{ github.run_id }}
           path: /tmp/translation-result.json
