@@ -799,7 +799,7 @@ def main() -> int:
         return int(bool(errors))
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     name = os.environ["GITHUB_EVENT_NAME"]
-    dispatched_pr = event.get("inputs", {}).get("pull_request", "")
+    dispatched_pr = (event.get("inputs") or {}).get("pull_request", "")
     if dispatched_pr:
         if not str(dispatched_pr).isdigit():
             raise ValueError("invalid pull request number")
