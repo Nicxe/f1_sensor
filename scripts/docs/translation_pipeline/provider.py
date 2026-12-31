@@ -16,10 +16,10 @@ from dataclasses import dataclass
 from typing import Any
 
 
-DEFAULT_MODEL = "gpt-5-mini"
+DEFAULT_MODEL = "gpt-5.4-mini"
 DEFAULT_ENDPOINT = "https://api.openai.com/v1/responses"
-INPUT_USD_PER_MILLION = 0.25
-OUTPUT_USD_PER_MILLION = 2.00
+INPUT_USD_PER_MILLION = 0.75
+OUTPUT_USD_PER_MILLION = 4.50
 
 
 class ProviderError(RuntimeError):
@@ -70,7 +70,7 @@ def _schema() -> dict[str, Any]:
     }
 
 
-def build_request(units: list[dict[str, Any]], locale: str, glossary: dict[str, Any], model: str) -> dict[str, Any]:
+def build_request(units: list[dict[str, Any]], locale: str, glossary: dict[str, Any], model: str, language: str | None = None) -> dict[str, Any]:
     payload_units = [
         {"id": item["id"], "kind": item["kind"], "context": item["context"], "source": item["source"]}
         for item in units
@@ -80,7 +80,7 @@ def build_request(units: list[dict[str, Any]], locale: str, glossary: dict[str, 
         "Return one result for every id, preserving ids exactly. Translate only visible prose. "
         "Copy every masked token such as ⟦P0⟧ byte-for-byte and in the same quantity. "
         "Do not add Markdown, explanations, or fields outside the requested JSON schema. "
-        f"Locale: {locale}. Glossary: {json.dumps(glossary, ensure_ascii=False)}"
+        f"Locale: {locale} ({language or locale}). Glossary: {json.dumps(glossary, ensure_ascii=False)}"
     )
     return {
         "model": model,
@@ -137,10 +137,10 @@ class OpenAIProvider:
         self.timeout = timeout
         self.api_key = resolve_api_key(environ)
 
-    def translate_batch(self, units: list[dict[str, Any]], locale: str, glossary: dict[str, Any]) -> ProviderResult:
+    def translate_batch(self, units: list[dict[str, Any]], locale: str, glossary: dict[str, Any], language: str | None = None) -> ProviderResult:
         if not self.api_key:
             raise ProviderError("No OpenAI key found; set OPENAI_KEY or OPENAI_API_KEY")
-        body = json.dumps(build_request(units, locale, glossary, self.model), ensure_ascii=False).encode("utf-8")
+        body = json.dumps(build_request(units, locale, glossary, self.model, language), ensure_ascii=False).encode("utf-8")
         request = urllib.request.Request(
             self.endpoint,
             data=body,

@@ -870,21 +870,21 @@
   {
     "target": "i18n/sv/docusaurus-theme-classic/navbar.json",
     "sources": {
-      "docusaurus.config.js": "2993cef21bc84f19869cdacd119b35cdcaaeab36181e25900e3707248dcb36fa"
+      "docusaurus.config.js": "24fcbd220a1704944195016ed395a00021a8fa546ed38072ee0920239a12604b"
     },
     "translation": "b3daa00fcae5e7b659d6d6db927d76a2c3ef7bef3ec3b25502eaa7c98db834b7"
   },
   {
     "target": "i18n/sv/docusaurus-theme-classic/footer.json",
     "sources": {
-      "docusaurus.config.js": "2993cef21bc84f19869cdacd119b35cdcaaeab36181e25900e3707248dcb36fa"
+      "docusaurus.config.js": "24fcbd220a1704944195016ed395a00021a8fa546ed38072ee0920239a12604b"
     },
     "translation": "632609f6b8d2156fc6969d67a0a056c8f880de6d5d92de30fdda21b50409a8d6"
   },
   {
     "target": "i18n/sv/docusaurus-plugin-content-blog/options.json",
     "sources": {
-      "docusaurus.config.js": "2993cef21bc84f19869cdacd119b35cdcaaeab36181e25900e3707248dcb36fa"
+      "docusaurus.config.js": "24fcbd220a1704944195016ed395a00021a8fa546ed38072ee0920239a12604b"
     },
     "translation": "3d69cc6a2e7c73bab7670a485dd4b80927efeaa7cf7b59a638af3b608f634d1f"
   },

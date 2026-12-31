@@ -20,13 +20,13 @@ class ProviderTests(unittest.TestCase):
         self.assertIsNone(resolve_api_key({}))
 
     def test_request_uses_structured_json_schema_and_masked_units(self):
-        request = build_request(self.units, "sv", {"preferred": {"read": "läs"}}, "gpt-5-mini")
+        request = build_request(self.units, "sv", {"preferred": {"read": "läs"}}, "gpt-5.4-mini")
         self.assertEqual(request["text"]["format"]["type"], "json_schema")
         self.assertIn("⟦P0⟧", json.dumps(request, ensure_ascii=False))
-        self.assertEqual(request["model"], "gpt-5-mini")
+        self.assertEqual(request["model"], "gpt-5.4-mini")
 
     def test_cost_is_an_estimate(self):
-        self.assertAlmostEqual(estimate_cost(1_000_000, 1_000_000), 2.25)
+        self.assertAlmostEqual(estimate_cost(1_000_000, 1_000_000), 5.25)
 
     def test_provider_does_not_require_a_key_for_plan_construction(self):
         provider = OpenAIProvider(environ={})
@@ -35,7 +35,7 @@ class ProviderTests(unittest.TestCase):
     def test_response_is_parsed_and_usage_is_recorded(self):
         response = {
             "id": "resp_test",
-            "model": "gpt-5-mini",
+            "model": "gpt-5.4-mini",
             "usage": {"input_tokens": 10, "output_tokens": 8},
             "output_text": json.dumps({"translations": [{"id": "u1", "target": "Läs ⟦P0⟧."}]}),
         }

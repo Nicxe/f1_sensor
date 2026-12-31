@@ -36,6 +36,17 @@ class WriterTests(unittest.TestCase):
             self.assertEqual(report["written"], 1)
             self.assertEqual(output.read_text(encoding="utf-8"), "# Livefördröjning\n\nLäs `sensor.f1_status` idag.\n")
 
+    def test_writer_updates_existing_ui_catalog(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = {
+                "units": [{"id": "ui", "source_path": "src/components/Home.js", "line": 1, "kind": "ui_message", "message_id": "website.test", "source": "Hello", "protected": []}],
+                "translations": [{"id": "ui", "target": "Hej"}],
+            }
+            write_result(root, "nl", result)
+            output = root / "i18n/nl/code.json"
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["website.test"]["message"], "Hej")
+
 
 if __name__ == "__main__":
     unittest.main()

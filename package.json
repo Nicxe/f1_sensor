@@ -43,9 +43,13 @@
     "docs:translations:translate:plan": "python3 -m scripts.docs.translation_pipeline.translate --locale sv --plan",
     "docs:translations:translate": "python3 -m scripts.docs.translation_pipeline.translate --locale sv",
     "docs:translations:write": "python3 -m scripts.docs.translation_pipeline.write",
+    "docs:translations:locale": "python3 -m scripts.docs.translation_pipeline.locale",
+    "docs:translations:manifest": "python3 -m scripts.docs.translation_pipeline.manifest",
     "test:docs:translation-extractor": "python3 -m unittest scripts/docs/translation_pipeline/test_extract.py",
     "test:docs:translation-provider": "python3 -m unittest scripts/docs/translation_pipeline/test_provider.py",
     "test:docs:translation-writer": "python3 -m unittest scripts/docs/translation_pipeline/test_write.py",
+    "test:docs:translation-locale": "python3 -m unittest scripts/docs/translation_pipeline/test_locale.py",
+    "test:docs:translation-manifest": "python3 -m unittest scripts/docs/translation_pipeline/test_manifest.py",
     "prebuild": "npm run docs:translations:check"
   },
   "dependencies": {

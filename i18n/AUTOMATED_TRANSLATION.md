@@ -112,7 +112,7 @@ The initial cost is a **soft estimate**, not a hard budget and not a default
 stop condition. The run reports estimated and provider-reported usage and can
 continue when the estimate is higher than expected. A future workflow may add
 an explicit `--max-cost-usd` guardrail, but it is not enabled by default. The
-current planning rates for `gpt-5-mini` are kept in the provider adapter and
+current planning rates for `gpt-5.4-mini` are kept in the provider adapter and
 must be treated as estimates until the provider usage is recorded.
 
 The initial workflow creates a pull request and never merges or publishes by
@@ -214,10 +214,37 @@ Actions workflow will be manual and sample-scoped until the generated Swedish
 pages have passed human review.
 
 The manual workflow is `.github/workflows/docs-translation.yml`. It requires
-the existing `OPENAI_KEY` Actions secret, accepts a space-separated list of
-`docs/` or `blog/` files, writes only the existing Swedish locale tree, and
-opens a review PR on the selected source branch. It does not run on pushes and
-does not merge or publish a PR.
+the existing `OPENAI_KEY` Actions secret and accepts a space-separated list of
+`docs/` or `blog/` files. Its default `translate_only` mode is safe for testing:
+it uploads the structured result as an artifact and does not modify any locale.
+The `write_pr` mode writes the existing locale tree and opens a review PR on the
+selected source branch. It does not run on pushes and does not merge or publish
+a PR.
+
+### Branch and locale operations
+
+The workflow always checks out an explicit `source_branch` and opens its PR
+back to that same branch. This supports both documentation paths:
+
+- `dev` for documentation coupled to unreleased code
+- `content` for standalone documentation and blueprint changes
+
+The workflow keeps its scripts from the default-branch workflow revision in a
+separate tooling checkout and processes the selected source branch in a second
+checkout. Therefore `content` does not need to contain the newest translation
+scripts before it can be selected as the source branch.
+
+`update_locale` uses the per-locale translation manifest to request only units
+whose English source hash is new or changed. `new_locale` registers the locale,
+creates its glossary, and translates the complete Markdown/MDX docs, blog
+content and website UI messages from scratch. Docusaurus theme messages that
+are not part of website source components continue to use Docusaurus fallback
+text until the locale's generated theme catalog is reviewed.
+
+Manifests are stored under `i18n/translation-manifests/<locale>.json` and keep
+source hashes, target hashes, source branch and review state. A generated PR is
+not considered reviewed until its manifest entries are accepted in a later
+review step.
 
 ## Phase 1 acceptance criteria
 

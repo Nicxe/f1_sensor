@@ -38,6 +38,19 @@ def target_path(root: Path, source_path: str, locale: str) -> Path:
     raise ValueError(f"unsupported target source: {source_path}")
 
 
+def write_code_catalog(root: Path, locale: str, units: list[dict]) -> dict:
+    output = root / "i18n" / locale / "code.json"
+    catalog = json.loads(output.read_text(encoding="utf-8")) if output.exists() else {}
+    for item in units:
+        message_id = item.get("message_id")
+        if not message_id or message_id == "unknown":
+            raise ValueError(f"ui message {item['id']} has no stable message id")
+        catalog.setdefault(message_id, {})["message"] = restore(item["target"], item.get("protected", []))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"source": "website UI messages", "target": output.relative_to(root).as_posix(), "status": "written", "units": len(units)}
+
+
 def _replacement_span(text: str, start: int, source: str) -> tuple[int, int] | None:
     exact = text.find(source, start)
     if exact >= 0:
@@ -86,9 +99,12 @@ def write_result(root: Path, locale: str, result: dict, allow_unsupported: bool 
         groups.setdefault(item["source_path"], []).append(merged)
     outputs = []
     for source_path, units in sorted(groups.items()):
-        if not (source_path.startswith("docs/") or source_path.startswith("blog/")) and not allow_unsupported:
+        if source_path.startswith(("docs/", "blog/")):
+            outputs.append(write_file(root, locale, source_path, units))
+        elif all(item["kind"] == "ui_message" for item in units):
+            outputs.append(write_code_catalog(root, locale, units))
+        elif not allow_unsupported:
             raise ValueError(f"result contains unsupported non-document units: {source_path}")
-        outputs.append(write_file(root, locale, source_path, units))
     return {"locale": locale, "files": outputs, "written": sum(item["status"] == "written" for item in outputs)}
 
 
