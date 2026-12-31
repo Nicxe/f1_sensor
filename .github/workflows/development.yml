@@ -1,6 +1,8 @@
 name: Development checks
 run-name: Development · ${{ github.ref_name }} · ${{ github.sha }}
 on:
+  # GITHUB_TOKEN merges need an explicit dispatch to run post-merge checks.
+  workflow_dispatch:
   push:
     branches: [dev, content]
 permissions:

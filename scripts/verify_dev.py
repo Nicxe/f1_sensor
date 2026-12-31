@@ -160,7 +160,7 @@ def main() -> int:
             return 3
         event = {"before": base_sha}
         event_name = "push" if args.mode == "changed" else "workflow_dispatch"
-        selected = select_jobs(files, event, event_name, args.target)
+        selected = select_jobs(files, event, event_name, args.target, worktree=True)
         audit_mode, audit_base = audit_context(event, event_name, args.target, files)
         plan = command_plan(selected, audit_mode=audit_mode, audit_base=audit_base)
         print(
