@@ -1,19 +1,19 @@
 ---
 id: session-time-elapsed
 title: "Session Time Elapsed"
-description: "Time elapsed in the current session (beta) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Time elapsed in the current session \u2014 state, attributes, and examples for F1 Sensor."
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Time elapsed in the current session (beta).
+Time elapsed in the current session.
 
 <EntityMeta id="session-time-elapsed" />
 
 <span id="state-and-attributes"></span>
 
-:::warning[Beta]
-This sensor is currently in beta. The behavior has not been verified across all session types, edge cases (red flags, suspensions, qualifying segments), and timing scenarios. Treat the values as indicative rather than definitive until further testing is complete.
+:::warning[Session clock]
+During red flags, suspensions and qualifying breaks, check the clock phase and running status before relying on the displayed time.
 :::
 
 `sensor.f1_session_time_elapsed` - How much of the scheduled session time has passed, based on the F1 ExtrapolatedClock feed. The value follows the available session clock and its running flag. A Safety Car alone does not imply that this clock pauses; check `clock_running` and `clock_phase`.

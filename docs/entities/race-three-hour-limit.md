@@ -1,19 +1,19 @@
 ---
 id: race-three-hour-limit
 title: "Race Three Hour Limit"
-description: "Time remaining until the FIA 3-hour race duration cap (beta) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Time remaining until the FIA 3-hour race duration cap \u2014 state, attributes, and examples for F1 Sensor."
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Time remaining until the FIA 3-hour race duration cap (beta).
+Time remaining until the FIA 3-hour race duration cap.
 
 <EntityMeta id="race-three-hour-limit" />
 
 <span id="state-and-attributes"></span>
 
-:::warning[Beta]
-This sensor is currently in beta. The behavior has not been verified across all edge cases and timing scenarios. Treat the values as indicative rather than definitive until further testing is complete.
+:::warning[Race start time]
+Check the recorded start time before relying on the countdown. A correction to the start time changes the three-hour limit.
 :::
 
 `sensor.f1_race_time_to_three_hour_limit` - Time remaining until the FIA three-hour race duration cap is reached. This sensor is only available during the main race session (not sprint races).

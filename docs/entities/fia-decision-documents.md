@@ -12,8 +12,8 @@ FIA decisions and documents for the current weekend.
 
 <span id="state-and-attributes"></span>
 
-:::warning[BETA]
-This sensor is in BETA. Data structure and availability may change as the upstream feed and parsing are refined.
+:::info[Document availability]
+The available documents and their fields depend on what the FIA publishes for each weekend.
 :::
 
 Collects FIA decisions and official documents for the current race weekend.

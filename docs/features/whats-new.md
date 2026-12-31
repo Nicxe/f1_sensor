@@ -1,14 +1,41 @@
 ---
 id: whats-new
 title: What's new
-description: Discover the unified F1 Sensor dashboard card, its presets, modules and migration workflow.
+description: Explore the F1 Sensor 7.0, including Next race, teammate comparisons, historical results, replay flags and podium automations.
 ---
 
-F1 Sensor now provides one configurable dashboard card for the complete Formula 1 experience. The **F1 Sensor** card combines weekend planning, live timing, officials' messages, results, replay and analysis in a visual editor.
+In F1 Sensor 7.0, you can count down to the next session, compare teammates and explore past races from one dashboard card. You can also follow local yellow flags in replays and trigger an automation when the Grand Prix podium is published.
 
-Check your installed version and the documentation channel before following a new feature: [stable and beta documentation](/getting-started/release-channels#documentation-previews) can describe different release content.
+Check your installed version and [documentation channel](/getting-started/release-channels#documentation-previews) before trying these features.
 
 After updating F1 Sensor, restart Home Assistant and reload the dashboard to load the matching card files. See [card installation and updates](/cards/installation) if the card or an option is missing.
+
+## What's new in 7.0
+
+### Plan the next race weekend
+
+In **Overview**, open **Module options** and set **Overview mode** to **Next race**. Between sessions, you can see the countdown, weekend format, schedule and lap counts. Explore recent winners and fastest laps, plus the race lap records for Sakhir and Monza in 2027.
+
+Sign in to Formula 1 in the integration to see the provisional or confirmed front row when a sprint or Grand Prix grid is available. Your saved layout returns when the session starts. See [Next race between sessions](/cards/cards-overview#next-race-between-sessions).
+
+### Compare drivers and teams
+
+- [Teammate duels](/cards/cards-overview#teammate-duels-module) lets you compare two drivers in **Comparison** or **Table** view. See Grand Prix and sprint results, retirements and qualifying gaps in seconds and percent.
+- [Team statistics](/cards/cards-overview#team-statistics-module) tracks a constructor's season across driver changes.
+- [Pit service](/cards/cards-overview#pit-service) lets you compare stationary stop times in both modules. See which teammate had the lower median stop time at each Grand Prix.
+
+### Explore past sessions
+
+In **Historical archive**, add the [Best lap column](/features/historical-results#add-the-archive-module) to a Grand Prix classification to see each driver's quickest lap. You can also browse [practice and sprint qualifying results](/features/historical-results#practice-and-sprint-qualifying) or compare [pit stops by team](/features/historical-results#pit-stops-by-team) across a season.
+
+### Follow flags and automate podium updates
+
+- Enable [Replay marshal flags](/features/replay-mode#replay-marshal-flags) before loading a recording to see which sectors have local yellow or double yellow flags.
+- Enable **Last Race Results** and use the [Grand Prix podium event](/entities/events#grand-prix-podium) to trigger an automation once all three podium places are published.
+
+### Control when modules appear
+
+New **NOT** groups show a module only when none of the conditions match. Saved groups keep their original behavior. See [Visibility conditions](/cards/shared-options#show-modules-conditionally) to choose how the group works.
 
 ## Start with one card
 
@@ -27,7 +54,7 @@ Presets are editable starting points. All use `custom:f1-sensor-card` and the sa
 
 ## Combine modules {/* #combine-20-modules */}
 
-The card includes modules for Overview, Schedule, Timing, Race Control, Team Radio (experimental), Minisectors, Results, Championship, Historical archive, Replay, Replay telemetry, Lap history chart, Season progression, FIA documents, Track map, Battles and position changes, Strategy analysis, Session timeline, Tyres, Pit stops, Incidents and Weather.
+The card includes modules for Overview, Schedule, Timing, Race Control, Team Radio (experimental), Minisectors, Results, Teammate duels, Team statistics, Championship, Historical archive, Replay, Replay telemetry, Lap history chart, Season progression, FIA documents, Track map, Battles and position changes, Strategy analysis, Session timeline, Tyres, Pit stops, Incidents and Weather.
 
 Modules can be reordered, duplicated, disabled or limited to selected session phases. They can inherit the card's driver, team and session focus or keep independent choices.
 

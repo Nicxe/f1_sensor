@@ -12,8 +12,7 @@ Add **Team Radio (experimental)** to the [F1 Sensor card](/cards/modular) to lis
 :::warning[Experimental feature]
 
 The Team Radio module, audio playback and AI-generated transcript display are
-experimental. Their behavior and saved options may change while the feature is
-tested in beta. AI transcripts can contain errors, and speaker separation only
+experimental. Their behavior and saved options may change in future releases. AI transcripts can contain errors, and speaker separation only
 distinguishes different voices, not the driver or race engineer.
 
 :::

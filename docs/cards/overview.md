@@ -288,7 +288,7 @@ The optional **Session rain risk** field uses [Race Control's assessment](/entit
 
 Add **Precipitation radar (beta)** to see nearby precipitation in relation to the circuit's geographical outline. The map initially follows the next race from the selected F1 Sensor installation. When the next circuit changes, the map follows it. If the next circuit is unknown, no circuit is selected automatically.
 
-This beta uses a community weather service. It does not guarantee ground-radar coverage at every circuit or predict the exact minute rain reaches the track. Check the image time and data-quality notice when interpreting the map.
+The radar uses a community weather service. Ground-radar coverage varies by circuit, and the map gives an approximate view of approaching rain. Check the image time and data-quality notice when interpreting the map.
 
 Under **Module options**, set **Default map zoom** from 5 to 14; the default is 13. You can also hide the circuit selector with **Show circuit selector**, which is enabled by default. When the selector is visible, you can temporarily view another circuit from the season calendar. Hiding it returns the map to the next race. The zoom buttons adjust the current view, and the scale bar helps you judge the distance between the track and approaching rain.
 

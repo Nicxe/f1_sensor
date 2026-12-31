@@ -1,19 +1,19 @@
 ---
 id: session-time-remaining
 title: "Session Time Remaining"
-description: "Time remaining in the current session (beta) \u2014 state, attributes, and examples for F1 Sensor."
+description: "Time remaining in the current session \u2014 state, attributes, and examples for F1 Sensor."
 ---
 
 import {EntityMeta, RelatedReferences} from '@site/src/components/Docs';
 
-Time remaining in the current session (beta).
+Time remaining in the current session.
 
 <EntityMeta id="session-time-remaining" />
 
 <span id="state-and-attributes"></span>
 
-:::warning[Beta]
-This sensor is currently in beta. The behavior has not been verified across all session types, edge cases (red flags, suspensions, qualifying segments), and timing scenarios. Treat the values as indicative rather than definitive until further testing is complete.
+:::warning[Session clock]
+During red flags, suspensions and qualifying breaks, check the clock phase and running status before relying on the displayed time.
 :::
 
 `sensor.f1_session_time_remaining` - How much scheduled session time is left, based on the F1 ExtrapolatedClock feed. Like the elapsed sensor, this value follows the available clock data and its running flag. Check `clock_running` and `clock_phase` rather than assuming every interruption pauses the clock.

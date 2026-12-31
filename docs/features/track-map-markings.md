@@ -10,7 +10,7 @@ Circuit markings are optional layers in the [Track map module](/features/track-m
 ## Optional circuit markings
 
 :::warning[Experimental circuit markings]
-The optional circuit markings are experimental in both beta and stable releases. Their positions may need corrections as more sessions and layouts are checked. If a marking looks wrong, [report it on GitHub](https://github.com/Nicxe/f1_sensor/issues/new) with the circuit, season, and a screenshot. The circuit outline and car positions are separate from these markings.
+The optional circuit markings are experimental. Their positions may need corrections as more sessions and layouts are checked. If a marking looks wrong, [report it on GitHub](https://github.com/Nicxe/f1_sensor/issues/new) with the circuit, season, and a screenshot. The circuit outline and car positions are separate from these markings.
 :::
 
 In the modular card editor, select the start/finish line, corner numbers, sector boundaries, speed trap, and detection and activation points separately. Markings are available only when the session year, circuit layout, and map geometry match a reviewed source. The map uses a solid start/finish line, smaller dashed sector lines, compact corner numbers, and small ticks for speed and activation points. Markings remain visible when a car passes; the expandable list below the map gives their full descriptions. The card says when a selected marking has no verified position for the session.

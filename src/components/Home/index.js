@@ -117,7 +117,7 @@ export default function Home() {
       </section>
 
       <section className={styles.bottom}>
-        <div><p className={styles.eyebrow}>Keep up to date</p><h2 id="version-54">What’s new?</h2><p>Find release notes, update instructions and the difference between stable, beta and development builds.</p><Link to="/getting-started/release-channels">Versions and release channels</Link></div>
+        <div><p className={styles.eyebrow}>Keep up to date</p><h2 id="version-54">What’s new?</h2><p>Explore new features and learn how to use them on your dashboard.</p><div className={styles.supportLinks}><Link to="/features/whats-new">See what’s new</Link><Link to="/getting-started/release-channels">Versions and release channels</Link></div></div>
         <div><p className={styles.eyebrow}>Built for the community</p><h2 id="support">Enjoying your setup?</h2><p>Share your ideas, ask a question or help support the project’s continued development.</p><div className={styles.supportLinks}><Link to="/support">Support the project</Link><Link href="https://community.home-assistant.io/t/formula-1-racing-sensor/880842">Join the discussion</Link></div></div>
       </section>
       <p className={styles.disclaimer}>F1 Sensor is an independent community project. It is not affiliated with or endorsed by Home Assistant or the Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.</p>

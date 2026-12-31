@@ -644,7 +644,7 @@ export const entityCatalog = [
     "entityIds": [
       "sensor.f1_race_time_to_three_hour_limit"
     ],
-    "description": "Time remaining until the FIA 3-hour race duration cap (beta).",
+    "description": "Time remaining until the FIA 3-hour race duration cap.",
     "availability": "Public live / replay",
     "scope": "live",
     "keywords": "Attribute Description session_type session_name session_part session_status clock_phase clock_running source_quality session_start_utc reference_utc last_server_utc value_seconds formatted_hms race_start_utc race_three_hour_cap_utc sensor.f1_race_time_to_three_hour_limit H:MM:SS 2:14:30 unavailable idle running paused overtime finished",
@@ -829,7 +829,7 @@ export const entityCatalog = [
     "entityIds": [
       "sensor.f1_session_time_elapsed"
     ],
-    "description": "Time elapsed in the current session (beta).",
+    "description": "Time elapsed in the current session.",
     "availability": "Public live / replay",
     "scope": "live",
     "keywords": "Attribute Description session_type session_name session_part session_status clock_phase clock_running source_quality session_start_utc reference_utc last_server_utc value_seconds formatted_hms clock_total_s clock_remaining_s Value official official_no_heartbeat sessiondata_fallback unavailable sensor.f1_session_time_elapsed H:MM:SS 0:23:45 idle running paused overtime finished",
@@ -856,7 +856,7 @@ export const entityCatalog = [
     "entityIds": [
       "sensor.f1_session_time_remaining"
     ],
-    "description": "Time remaining in the current session (beta).",
+    "description": "Time remaining in the current session.",
     "availability": "Public live / replay",
     "scope": "live",
     "keywords": "Attribute Description session_type session_name session_part session_status clock_phase clock_running source_quality session_start_utc reference_utc last_server_utc value_seconds formatted_hms clock_total_s sensor.f1_session_time_remaining H:MM:SS 0:36:15 unavailable idle running paused overtime finished sensor.f1_race_lap_count",
