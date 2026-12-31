@@ -33,10 +33,17 @@ def changed_units(root: Path, locale: str, units: list[dict]) -> list[dict]:
         return units
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     known = manifest.get("units", {})
-    return [item for item in units if known.get(item["id"], {}).get("source_sha256") != item["source_sha256"] or not known.get(item["id"], {}).get("reviewed")]
+    return [
+        item
+        for item in units
+        if known.get(item["id"], {}).get("source_sha256") != item["source_sha256"]
+        or not known.get(item["id"], {}).get("reviewed")
+    ]
 
 
-def plan(units: list[dict], files: list[Path], root: Path, locale: str, model: str) -> dict:
+def plan(
+    units: list[dict], files: list[Path], root: Path, locale: str, model: str
+) -> dict:
     extraction = report(units, files, root, locale)
     input_tokens = extraction["summary"]["estimated_input_tokens"]
     output_tokens = extraction["summary"]["estimated_output_tokens"]
@@ -57,24 +64,57 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--files", nargs="*")
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--language", default=None, help="Human-readable target language name")
+    parser.add_argument(
+        "--language", default=None, help="Human-readable target language name"
+    )
     parser.add_argument("--batch-size", type=int, default=40)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--plan", action="store_true", help="Print a cost plan without network access")
-    parser.add_argument("--allow-network", action="store_true", help="Required before sending units to OpenAI")
-    parser.add_argument("--changed-only", action="store_true", help="Reuse reviewed units from the locale manifest")
-    parser.add_argument("--content-only", action="store_true", help="Translate docs and blog content, excluding component source messages")
+    parser.add_argument(
+        "--plan", action="store_true", help="Print a cost plan without network access"
+    )
+    parser.add_argument(
+        "--allow-network",
+        action="store_true",
+        help="Required before sending units to OpenAI",
+    )
+    parser.add_argument(
+        "--changed-only",
+        action="store_true",
+        help="Reuse reviewed units from the locale manifest",
+    )
+    parser.add_argument(
+        "--content-only",
+        action="store_true",
+        help="Translate docs and blog content, excluding component source messages",
+    )
     args = parser.parse_args()
     files = source_paths(args.root, args.files)
     units = extract(args.root, args.files)
     if args.content_only:
-        files = [path for path in files if path.relative_to(args.root).as_posix().startswith(("docs/", "blog/"))]
-        units = [item for item in units if item["source_path"].startswith(("docs/", "blog/"))]
+        files = [
+            path
+            for path in files
+            if path.relative_to(args.root).as_posix().startswith(("docs/", "blog/"))
+        ]
+        units = [
+            item for item in units if item["source_path"].startswith(("docs/", "blog/"))
+        ]
     if args.changed_only:
         units = changed_units(args.root, args.locale, units)
     result = plan(units, files, args.root, args.locale, args.model)
     if args.plan or not args.allow_network:
-        print(json.dumps({"mode": "plan", "network_calls": 0, "cost": result["cost"], "summary": result["summary"]}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {
+                    "mode": "plan",
+                    "network_calls": 0,
+                    "cost": result["cost"],
+                    "summary": result["summary"],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return 0
     glossary = load_glossary(args.root, args.locale)
     provider = OpenAIProvider(model=args.model)
@@ -83,7 +123,9 @@ def main() -> int:
     try:
         for start in range(0, len(units), args.batch_size):
             batch = units[start : start + args.batch_size]
-            response = provider.translate_batch(batch, args.locale, glossary, args.language)
+            response = provider.translate_batch(
+                batch, args.locale, glossary, args.language
+            )
             translated.extend(response.translations)
             usage["input_tokens"] += response.input_tokens
             usage["output_tokens"] += response.output_tokens
@@ -98,7 +140,13 @@ def main() -> int:
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(encoded, encoding="utf-8")
-    print(json.dumps({"mode": "translated", "network_calls": usage["batches"], "usage": usage}, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {"mode": "translated", "network_calls": usage["batches"], "usage": usage},
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 

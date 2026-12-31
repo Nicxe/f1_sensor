@@ -31,7 +31,9 @@ def resolve_api_key(environ: dict[str, str] | None = None) -> str | None:
 
 
 def estimate_cost(input_tokens: int, output_tokens: int) -> float:
-    return (input_tokens * INPUT_USD_PER_MILLION + output_tokens * OUTPUT_USD_PER_MILLION) / 1_000_000
+    return (
+        input_tokens * INPUT_USD_PER_MILLION + output_tokens * OUTPUT_USD_PER_MILLION
+    ) / 1_000_000
 
 
 @dataclass(frozen=True)
@@ -69,9 +71,20 @@ def _schema() -> dict[str, Any]:
     }
 
 
-def build_request(units: list[dict[str, Any]], locale: str, glossary: dict[str, Any], model: str, language: str | None = None) -> dict[str, Any]:
+def build_request(
+    units: list[dict[str, Any]],
+    locale: str,
+    glossary: dict[str, Any],
+    model: str,
+    language: str | None = None,
+) -> dict[str, Any]:
     payload_units = [
-        {"id": item["id"], "kind": item["kind"], "context": item["context"], "source": item["source"]}
+        {
+            "id": item["id"],
+            "kind": item["kind"],
+            "context": item["context"],
+            "source": item["source"],
+        }
         for item in units
     ]
     instructions = (
@@ -84,8 +97,19 @@ def build_request(units: list[dict[str, Any]], locale: str, glossary: dict[str, 
     return {
         "model": model,
         "input": [
-            {"role": "system", "content": [{"type": "input_text", "text": instructions}]},
-            {"role": "user", "content": [{"type": "input_text", "text": json.dumps(payload_units, ensure_ascii=False)}]},
+            {
+                "role": "system",
+                "content": [{"type": "input_text", "text": instructions}],
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": json.dumps(payload_units, ensure_ascii=False),
+                    }
+                ],
+            },
         ],
         "text": {
             "format": {
@@ -114,7 +138,11 @@ def _validate(units: list[dict[str, Any]], translations: Any) -> list[dict[str, 
     expected = {item["id"]: item for item in units}
     received: dict[str, str] = {}
     for item in translations:
-        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not isinstance(item.get("target"), str):
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("id"), str)
+            or not isinstance(item.get("target"), str)
+        ):
             raise ProviderError("OpenAI returned a malformed translation unit")
         if item["id"] not in expected or item["id"] in received:
             raise ProviderError("OpenAI returned an unexpected or duplicate unit id")
@@ -130,27 +158,48 @@ def _validate(units: list[dict[str, Any]], translations: Any) -> list[dict[str, 
 
 
 class OpenAIProvider:
-    def __init__(self, *, model: str = DEFAULT_MODEL, endpoint: str = DEFAULT_ENDPOINT, timeout: int = 120, environ: dict[str, str] | None = None):
+    def __init__(
+        self,
+        *,
+        model: str = DEFAULT_MODEL,
+        endpoint: str = DEFAULT_ENDPOINT,
+        timeout: int = 120,
+        environ: dict[str, str] | None = None,
+    ):
         self.model = model
         self.endpoint = endpoint
         self.timeout = timeout
         self.api_key = resolve_api_key(environ)
 
-    def translate_batch(self, units: list[dict[str, Any]], locale: str, glossary: dict[str, Any], language: str | None = None) -> ProviderResult:
+    def translate_batch(
+        self,
+        units: list[dict[str, Any]],
+        locale: str,
+        glossary: dict[str, Any],
+        language: str | None = None,
+    ) -> ProviderResult:
         if not self.api_key:
             raise ProviderError("No OpenAI key found; set OPENAI_KEY or OPENAI_API_KEY")
-        body = json.dumps(build_request(units, locale, glossary, self.model, language), ensure_ascii=False).encode("utf-8")
+        body = json.dumps(
+            build_request(units, locale, glossary, self.model, language),
+            ensure_ascii=False,
+        ).encode("utf-8")
         request = urllib.request.Request(
             self.endpoint,
             data=body,
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            },
             method="POST",
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
-            raise ProviderError(f"OpenAI request failed with HTTP {error.code}") from error
+            raise ProviderError(
+                f"OpenAI request failed with HTTP {error.code}"
+            ) from error
         except (urllib.error.URLError, TimeoutError) as error:
             raise ProviderError("OpenAI request could not be completed") from error
         try:
