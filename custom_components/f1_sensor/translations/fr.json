@@ -11,17 +11,22 @@
           "race_week_start_day": "Premier jour de la semaine de course",
           "live_timing_auth_header": "Manual backup: F1TV authorization value",
           "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Installer la carte de tableau de bord F1 Sensor",
           "install_legacy_cards": "Installer les anciennes cartes de tableau de bord",
-          "enable_race_control": "Activer l’API F1 en direct (direction de course/piste/session)"
+          "enable_race_control": "Activer l’API F1 en direct (direction de course/piste/session)",
+          "clear_live_timing_auth_header": "Effacer la valeur d'autorisation F1TV"
         },
         "data_description": {
-          "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste the full Bearer token from the F1TV Token Helper only as an advanced fallback. Leave blank to use public live timing only.",
-          "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optional; public live timing continues without it.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "live_timing_auth_header": "Solution de secours manuelle si l'association avec Token Helper ne fonctionne pas. Collez le jeton Bearer complet fourni par F1TV Token Helper uniquement comme solution de secours avancée. Laissez ce champ vide pour utiliser le chronométrage public en direct sans mode Replay ni médias d'archives.",
+          "start_f1tv_pairing": "Option recommandée. Connectez votre compte Formula 1 pour utiliser le mode Replay et accéder aux données d'archives. Un compte gratuit suffit pour le replay ; les données en direct supplémentaires dépendent des autorisations du compte et de la disponibilité de la session. Le chronométrage public en direct reste disponible sans cette connexion.",
+          "install_dashboard_cards": "Enregistre la carte modulaire F1 Sensor dans Home Assistant. Désactivez-la si vous utilisez uniquement des entités et des automatisations. Après avoir rechargé votre navigateur, les tableaux de bord utilisant la carte modulaire ne l'afficheront plus.",
           "install_legacy_cards": "Enregistre aussi les cartes F1 obsolètes. Désactivé pour les nouvelles installations ; les installations existantes conservent leurs cartes. Nécessite l’installation des cartes de tableau de bord. Rechargez le navigateur après modification. La désactivation empêche les anciennes cartes de fonctionner sans migration vers la carte F1 Sensor. Avec plusieurs installations, elles restent disponibles tant qu’une installation active les demande.",
-          "race_week_start_day": "Choisir si la semaine de course débute le Samedi, le Dimanche ou le Lundi."
-        }
+          "race_week_start_day": "Choisir si la semaine de course débute le Samedi, le Dimanche ou le Lundi.",
+          "replay_file": "Chemin absolu vers un fichier de capture SignalR enregistré. Requis uniquement en mode Développement.",
+          "enable_race_control": "Se connecte au chronométrage en direct de Formula 1 via SignalR pour recevoir les mises à jour en direct. Si cette option est désactivée, ces capteurs en direct ne sont pas créés.",
+          "operation_mode": "Choisissez Live pour vous connecter à Formula 1 SignalR, ou Development pour relire localement un dump enregistré."
+        },
+        "description": "La carte F1 Sensor obtient automatiquement ses données. Les capteurs activés contrôlent uniquement les entités exposées dans Home Assistant. Conservez les capteurs utilisés par les anciennes cartes, les modèles ou les automatisations. Le chronométrage en direct et l'accès à F1TV disposent de leurs propres paramètres."
       },
       "reconfigure": {
         "title": "Reconfigurer le capteur F1",
@@ -34,18 +39,22 @@
           "live_timing_auth_header": "Manual backup: F1TV authorization value",
           "clear_live_timing_auth_header": "Clear F1TV authorization value",
           "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Installer la carte de tableau de bord F1 Sensor",
           "install_legacy_cards": "Installer les anciennes cartes de tableau de bord",
           "enable_race_control": "Activer l'API F1 en direct"
         },
         "data_description": {
           "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste a new full Bearer token only as an advanced fallback. Leave blank to keep the current value.",
-          "clear_live_timing_auth_header": "Remove the saved F1TV authorization value and continue with public live timing only.",
-          "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optional; public live timing continues without it.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "clear_live_timing_auth_header": "Supprimez la valeur d'autorisation F1TV enregistrée et continuez avec le chronométrage en direct public. Le mode Replay et les médias archivés ne seront pas disponibles.",
+          "start_f1tv_pairing": "Option recommandée. Connectez votre compte Formula 1 pour le Replay Mode et les données d'archive. Un compte gratuit suffit pour le replay ; les données en direct supplémentaires dépendent des autorisations du compte et de la disponibilité de la session. Le chronométrage en direct public reste disponible sans cette connexion.",
+          "install_dashboard_cards": "Enregistre la carte modulaire F1 Sensor dans Home Assistant. Désactivez-la si vous utilisez uniquement des entités et des automatisations. Après avoir rechargé votre navigateur, les tableaux de bord qui utilisent la carte modulaire ne l'afficheront plus.",
           "install_legacy_cards": "Enregistre aussi les cartes F1 obsolètes. Désactivé pour les nouvelles installations ; les installations existantes conservent leurs cartes. Nécessite l’installation des cartes de tableau de bord. Rechargez le navigateur après modification. La désactivation empêche les anciennes cartes de fonctionner sans migration vers la carte F1 Sensor. Avec plusieurs installations, elles restent disponibles tant qu’une installation active les demande.",
-          "race_week_start_day": "Choisir si la semaine de course débute le Samedi, le Dimanche ou le Lundi."
-        }
+          "race_week_start_day": "Choisir si la semaine de course débute le Samedi, le Dimanche ou le Lundi.",
+          "enable_race_control": "Se connecte à Formula 1 Live Timing pour recevoir les mises à jour en direct. Si cette option est désactivée, ces capteurs en direct ne sont pas créés.",
+          "operation_mode": "Choisissez Live pour vous connecter à Formula 1 SignalR, ou Development pour rejouer localement un dump enregistré.",
+          "replay_file": "Chemin absolu vers un fichier dump SignalR enregistré. Requis uniquement en mode Development."
+        },
+        "description": "La carte F1 Sensor récupère automatiquement ses données. Les capteurs activés contrôlent uniquement les entités exposées dans Home Assistant. Conservez les capteurs utilisés par les anciennes cartes, les modèles ou les automatisations. L'accès au chronométrage en direct et à F1TV est géré par ses propres paramètres."
       },
       "reauth_confirm": {
         "title": "Update F1TV live timing authorization",
@@ -56,13 +65,20 @@
         },
         "data_description": {
           "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste a new full Bearer token only as an advanced fallback.",
-          "clear_live_timing_auth_header": "Remove the saved F1TV authorization value and continue with public live timing only.",
-          "start_f1tv_pairing": "Recommended path. Start a short-lived pairing session and send the token from the browser extension without copying it manually. F1TV access is optional; public live timing continues without it."
+          "clear_live_timing_auth_header": "Supprimez la valeur d’autorisation F1TV enregistrée et continuez avec le chronométrage en direct public. Le mode Replay et les contenus archivés ne seront pas disponibles.",
+          "start_f1tv_pairing": "Méthode recommandée. Connectez votre compte Formula 1 pour utiliser le mode Replay et accéder aux données d’archives. Un compte gratuit suffit pour les replays ; les données en direct supplémentaires dépendent des autorisations du compte et de la disponibilité de la session. Le chronométrage public en direct reste disponible sans ce compte."
         }
       },
       "f1tv_pairing": {
         "title": "Connect F1TV access",
-        "description": "Use the F1TV Token Helper to send your token to Home Assistant. F1TV access is optional, and this pairing expires at {expires_at}."
+        "description": "Utilisez F1TV Token Helper pour connecter votre compte Formula 1. Un compte gratuit suffit pour utiliser le mode Replay ; les données en direct supplémentaires dépendent des autorisations du compte et de la disponibilité de la session. Le chronométrage public en direct reste disponible sans jeton. Cette association expire le {expires_at}."
+      },
+      "sensor_review": {
+        "description": "Capteurs supprimés de votre sélection précédente : {removed_sensors}. Les anciennes cartes, les modèles et les automatisations utilisant ces entités peuvent cesser de fonctionner. La désactivation normale dans Home Assistant conserve les métadonnées du registre. La suppression de capteurs via la sélection de cette intégration peut supprimer leurs entrées du registre ; leur recréation ultérieure peut modifier les noms personnalisés et les identifiants d'entité. Vos autres paramètres et données enregistrées sont conservés.",
+        "data": {
+          "confirm": "Confirmer les modifications des capteurs"
+        },
+        "title": "Vérifier les modifications des capteurs"
       }
     },
     "error": {
@@ -72,7 +88,9 @@
       "invalid_auth_header": "Enter a valid Bearer token value.",
       "auth_token_missing_exp": "The token does not include an expiry time.",
       "auth_token_expired": "The token has expired.",
-      "auth_token_expiring_soon": "The token expires too soon. Generate a new token and try again."
+      "auth_token_expiring_soon": "The token expires too soon. Generate a new token and try again.",
+      "invalid_choice": "Sélectionnez une configuration valide.",
+      "confirmation_required": "Confirmez les choix vérifiés avant d'enregistrer."
     },
     "abort": {
       "f1tv_pairing_unavailable": "F1TV pairing is not available in this build.",
@@ -179,7 +197,8 @@
           "normal_grip": "Adhérence normale",
           "low_grip": "Faible adhérence",
           "disabled": "Désactivé"
-        }
+        },
+        "name": "Mode ligne droite"
       },
       "track_status": {
         "name": "Statut de la piste"
@@ -219,6 +238,19 @@
       },
       "replay_status": {
         "name": "Statut de reprise"
+      },
+      "marshal_flags": {
+        "name": "Drapeaux des commissaires en replay",
+        "state": {
+          "active": "Actif",
+          "clear": "Dégagé"
+        }
+      },
+      "teammate_duels": {
+        "name": "Duels entre coéquipiers"
+      },
+      "session_rain_risk": {
+        "name": "Risque de pluie pendant la session"
       }
     },
     "media_player": {
@@ -309,6 +341,9 @@
       },
       "refresh_f1tv_access": {
         "name": "Rafraîchir l'accès F1TV"
+      },
+      "jolpica_ua_test": {
+        "name": "Test de l'agent utilisateur Jolpica"
       }
     },
     "number": {
@@ -330,23 +365,27 @@
           "confirm": {
             "data": {
               "live_timing_auth_header": "F1TV authorization value",
-              "clear_live_timing_auth_header": "Clear F1TV authorization value"
+              "clear_live_timing_auth_header": "Clear F1TV authorization value",
+              "start_f1tv_pairing": "Recommandé : connecter l'accès F1TV avec Token Helper"
             },
             "data_description": {
               "live_timing_auth_header": "Paste a new Bearer token value from the F1TV Token Helper for F1TV access.",
-              "clear_live_timing_auth_header": "Remove the saved F1TV token and continue with public live timing only."
+              "clear_live_timing_auth_header": "Supprimez le token F1TV enregistré et continuez avec le chronométrage en direct public. Le mode Replay et les médias archivés ne seront pas disponibles.",
+              "start_f1tv_pairing": "Méthode recommandée. Démarrez une session d'association de courte durée et envoyez le token depuis l'extension du navigateur sans le copier manuellement."
             },
-            "description": "The saved F1TV token for {name} needs attention. Public live timing continues to work, but F1TV live data will not be used until the token is replaced.",
+            "description": "Le token F1TV enregistré pour {name} nécessite votre attention. Le chronométrage public en direct continue de fonctionner, mais le mode Replay, les médias archivés et les données supplémentaires en direct de F1TV nécessitent un nouveau token.",
             "title": "Update F1TV live timing token"
           },
           "f1tv_pairing": {
-            "title": "Connecter l'accès F1TV"
+            "title": "Connecter l'accès F1TV",
+            "description": "Utilisez F1TV Token Helper pour connecter votre compte Formula 1. Un compte gratuit suffit pour le mode Replay ; les données supplémentaires en direct dépendent des autorisations du compte et de la disponibilité de la session. Le chronométrage public en direct continue sans token. Cette association expire le {expires_at}."
           }
         }
       }
     },
     "stale_live_data_card_resources": {
-      "title": "Ancienne carte de données de F1 en direct détectée"
+      "title": "Ancienne carte de données de F1 en direct détectée",
+      "description": "Home Assistant a trouvé {stale_resource_count} entrées de ressources de tableau de bord pointant vers d'anciennes URL de cartes F1. Vérifiez les ressources du tableau de bord et supprimez les entrées obsolètes. Si vous utilisez les cartes archivées, consultez le guide d'installation de l'archive pour connaître leur URL de ressource distincte. Rechargez les ressources du tableau de bord et actualisez votre navigateur."
     }
   },
   "options": {
@@ -357,16 +396,34 @@
           "enabled_sensors": "Senseurs activé",
           "enable_race_control": "Activer l'API F1 en direct",
           "race_week_start_day": "Premier jour de la semaine de course",
-          "operation_mode": "Mode d'opération"
+          "operation_mode": "Mode d'opération",
+          "replay_file": "Chemin du dump de replay",
+          "install_dashboard_cards": "Installer la carte de tableau de bord F1 Sensor"
         },
         "data_description": {
           "install_legacy_cards": "Enregistre aussi les cartes F1 obsolètes. Désactivé pour les nouvelles installations ; les installations existantes conservent leurs cartes. Nécessite l’installation des cartes de tableau de bord. Rechargez le navigateur après modification. La désactivation empêche les anciennes cartes de fonctionner sans migration vers la carte F1 Sensor. Avec plusieurs installations, elles restent disponibles tant qu’une installation active les demande.",
           "enable_race_control": "Connecter au chronométrage F1 en direct seulement quand les fonctions en direct sont activées.",
           "race_week_start_day": "Choisir si la semaine de course débute le Samedi, le Dimanche ou le Lundi.",
-          "operation_mode": "Choisir le mode de développement en direct ou en relecture locale."
+          "operation_mode": "Choisir le mode de développement en direct ou en relecture locale.",
+          "install_dashboard_cards": "Enregistre la carte modulaire F1 Sensor dans Home Assistant. Désactivez-la si vous utilisez uniquement des entités et des automatisations. Après actualisation de votre navigateur, les tableaux de bord qui utilisent la carte modulaire ne l’afficheront plus.",
+          "replay_file": "Chemin absolu vers un fichier dump de replay utilisé uniquement en mode Développement."
         },
-        "title": "Configure les fonctions de Senseur F1"
+        "title": "Configure les fonctions de Senseur F1",
+        "description": "La carte F1 Sensor récupère automatiquement ses données. « Capteurs activés » contrôle uniquement les entités exposées dans Home Assistant. Conservez les capteurs utilisés par les anciennes cartes, les modèles ou les automatisations. Le chronométrage en direct et l’accès F1TV sont gérés par leurs propres paramètres."
+      },
+      "sensor_review": {
+        "title": "Vérifier les modifications des capteurs",
+        "description": "Capteurs supprimés de votre sélection précédente : {removed_sensors}. Les anciennes cartes, les modèles et les automatisations utilisant ces entités peuvent cesser de fonctionner. La désactivation normale dans Home Assistant conserve les métadonnées du registre. La suppression de capteurs via la sélection de cette intégration peut supprimer leurs entrées du registre ; leur recréation ultérieure peut modifier les noms personnalisés et les ID d’entité. Vos autres paramètres et données enregistrées sont conservés.",
+        "data": {
+          "confirm": "Confirmer les modifications des capteurs"
+        }
       }
+    },
+    "error": {
+      "replay_required": "Sélectionnez un fichier dump de replay lorsque le mode Développement est activé.",
+      "replay_missing": "Fichier dump de replay introuvable ou illisible.",
+      "invalid_choice": "Sélectionnez une configuration valide.",
+      "confirmation_required": "Confirmez les choix vérifiés avant d’enregistrer."
     }
   },
   "device_automation": {
@@ -399,6 +456,30 @@
       "live_timing_online": "Chronométrage en direct en ligne",
       "live_timing_offline": "Chonométrqge en direct hors ligne",
       "new_race_control_message": "Nouveau message de la direction de course"
+    }
+  },
+  "services": {
+    "clear_race_control_log": {
+      "fields": {
+        "entity_id": {
+          "name": "Entité de contrôle de course",
+          "description": "Capteur de direction de course pour cette installation. À omettre si vous utilisez entry_id."
+        },
+        "entry_id": {
+          "name": "Entrée de configuration F1 Sensor",
+          "description": "Utilisez ceci à la place de entity_id lorsqu'aucun capteur de direction de course n'est exposé. Indiquez une adresse."
+        }
+      },
+      "name": "Effacer le journal de la direction de course",
+      "description": "Effacer les messages enregistrés de la direction de course pour une installation de F1 Sensor. Indiquez soit une entité de capteur, soit une entrée de configuration."
+    }
+  },
+  "exceptions": {
+    "card_data_notification": {
+      "message": "{name} fournit désormais automatiquement les données à la carte F1 Sensor. Vos capteurs, paramètres et automatisations existants continuent de fonctionner. Vous pouvez réduire les capteurs exposés dans Home Assistant sous [Paramètres de F1 Sensor]({integration_url}) → Configurer. Conservez les capteurs utilisés par les anciennes cartes, les modèles ou les automatisations. Aucune configuration n'est requise. Vous pouvez ignorer ce message ; il ne réapparaîtra pas après un redémarrage ou un rechargement."
+    },
+    "card_data_notification_title": {
+      "message": "F1 Sensor : données automatiques de la carte"
     }
   }
 }
