@@ -46,6 +46,21 @@ function dashboardCardVersion(body) {
 }
 
 function releaseIssues(body, repository) {
+  // New drafts carry the explicit set of resolutions from the rendered commits.
+  // A malformed or duplicated marker must never fall back to scanning prose.
+  const source = String(body || '');
+  if (source.includes('<!-- f1-resolved-issues:')) {
+    const markers = source.match(/<!-- f1-resolved-issues:/g);
+    const match = source.match(/^<!-- f1-resolved-issues:v1:(\d+(?:,\d+)*)? -->\s*$/m);
+    if (markers.length !== 1 || !match) {
+      throw new Error('Invalid release issue metadata. Check the published notes before retrying.');
+    }
+    const numbers = match[1] ? match[1].split(',').map(Number) : [];
+    if (numbers.some(number => !Number.isSafeInteger(number) || number < 1)) {
+      throw new Error('Invalid issue number in release metadata.');
+    }
+    return [...new Set(numbers)];
+  }
   const result = new Set();
   // Consume the whole Markdown link so a foreign #number in its label cannot
   // accidentally refer to an unrelated issue in this repository.
