@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "locale": "sv",
+  "preserve": [
+    "F1 Sensor",
+    "Home Assistant",
+    "F1TV Auth",
+    "Live Delay",
+    "No Spoiler Mode",
+    "Replay Mode",
+    "Overtake Mode",
+    "Straight Mode",
+    "Race Control",
+    "Team Radio",
+    "GitHub",
+    "Docusaurus",
+    "Weblate"
+  ],
+  "preferred": {
+    "automation": "automation",
+    "blueprint": "blueprint",
+    "dashboard": "dashboard",
+    "entity": "entitet",
+    "session": "session",
+    "confidence": "tillförlitlighet",
+    "live timing": "livetiming"
+  },
+  "avoid": [
+    "översätt entity IDs",
+    "översätt YAML-nycklar",
+    "översätt sensor-ID:n",
+    "översätt produktnamn"
+  ]
+}

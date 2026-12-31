@@ -2,9 +2,15 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'url';
 import path from 'path';
+import {existsSync, readFileSync} from 'node:fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const localeCatalogPath = path.join(__dirname, 'i18n/locales.json');
+const localeConfigs = existsSync(localeCatalogPath)
+  ? JSON.parse(readFileSync(localeCatalogPath, 'utf8'))
+  : {en: {label: 'EN'}};
+const locales = Object.keys(localeConfigs);
 
 // Match the documentation to the release lineage, not the npm tooling package.
 let version = process.env.F1_DOCS_VERSION;
@@ -45,7 +51,7 @@ const stableDocsUrl = `https://${GITHUB_ORG_NAME}.github.io/${GITHUB_REPO_NAME}/
 const betaDocsUrl = `${stableDocsUrl}beta/`;
 const versionLabel = isBeta && !version.includes('-') ? 'Beta'
   : version === 'development' ? 'Preview' : `v${version}`;
-const versionUrl = version === 'development' || (isBeta && !version.includes('-'))
+const versionUrl = (isPreview && !isBeta) || version === 'development' || (isBeta && !version.includes('-'))
   ? `${GITHUB_REPO_URL}/releases`
   : `${GITHUB_REPO_URL}/releases/tag/v${version}`;
 
@@ -66,7 +72,7 @@ const config = {
   onBrokenAnchors: 'throw',
   markdown: { hooks: { onBrokenMarkdownLinks: 'throw' } },
 
-  i18n: { defaultLocale: 'en', locales: ['en'] },
+  i18n: { defaultLocale: 'en', locales, localeConfigs },
 
   presets: [
     [
@@ -127,6 +133,7 @@ const config = {
             {label: 'Release notes', href: versionUrl},
           ],
         },
+        {type: 'localeDropdown', position: 'right', className: 'f1-language', 'aria-label': 'Language / Språk'},
         { type: 'search', position: 'right' },
       ],
     },
