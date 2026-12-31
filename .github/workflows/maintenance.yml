@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compatibility:
-    name: Latest stable HA on dev
+    name: Supported HA on dev
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -20,13 +20,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.14'
+          python-version-file: .python-version
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      - run: pip install --upgrade "pytest-homeassistant>=2026.12.2" pytest-cov SQLAlchemy
+      # Use the same reviewed HA/plugin/Bluetooth combination as required CI.
+      - run: pip install -r requirements/ha-current.txt
       - name: Record tested versions
-        run: pip show homeassistant pytest-homeassistant meteorjson meteorjson-orjson
+        run: pip show homeassistant pytest-homeassistant habluetooth meteorjson meteorjson-orjson
       - run: python scripts/run_ci_tests.py
       - run: python scripts/test_installed_release.py
       - name: Measure backend performance

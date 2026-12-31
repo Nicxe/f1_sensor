@@ -11,7 +11,28 @@ updates:
       prefix: chore
       include: scope
     groups:
-      npm-compatible:
+      # Release peers must move together, including coordinated major upgrades.
+      release-tooling:
+        patterns:
+          - 'semantic-release'
+          - '@semantic-release/*'
+          - '@nicxe/semantic-release-config'
+          - 'conventional-changelog-conventionalcommits'
+      browser-tests:
+        patterns: ['@playwright/*', '@axe-core/*']
+        update-types: [minor, patch]
+      documentation:
+        patterns:
+          - '@docusaurus/*'
+          - '@easyops-cn/*'
+          - '@fontsource/*'
+          - '@mdx-js/*'
+          - 'react'
+          - 'react-dom'
+          - 'clsx'
+          - 'prism-react-renderer'
+        update-types: [minor, patch]
+      npm-other:
         patterns: ['*']
         update-types: [minor, patch]
   - package-ecosystem: github-actions
