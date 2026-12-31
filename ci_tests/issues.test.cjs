@@ -216,3 +216,36 @@ test('generated issue metadata overrides incidental references, including an emp
   assert.throws(() => releaseIssues(notes + '<!-- f1-resolved-issues:v1:1 -->\n' +
     '<!-- f1-resolved-issues:v1:2 -->', repo));
 });
+
+test('compact notes notify only the resolved issue, once per publication', async () => {
+  const comments = [];
+  const labels = new Set();
+  const context = {repo: {owner: 'Nicxe', repo: 'f1_sensor'}};
+  const body = 'See #42 and Refs #12.\n- Correct points progression [**@Nicxe**](https://github.com/Nicxe) ' +
+    '([#1160](https://github.com/Nicxe/f1_sensor/pull/1160)) · Fixes [#1159](https://github.com/Nicxe/f1_sensor/issues/1159)\n<!-- f1-resolved-issues:v1:1159 -->';
+  const github = {
+    paginate: async () => comments,
+    rest: {issues: {
+      get: async ({issue_number}) => {
+        assert.equal(issue_number, 1159);
+        return {data: {title: 'Points', body: '### Component\n\nIntegration', state: 'open',
+          labels: [...labels].map(name => ({name}))}};
+      },
+      getLabel: async () => ({data: {}}),
+      addLabels: async ({labels: names}) => names.forEach(name => labels.add(name)),
+      removeLabel: async ({name}) => labels.delete(name),
+      listComments() {},
+      createComment: async ({body}) => comments.push({body, user: {login: 'github-actions[bot]'}}),
+      updateComment: async () => assert.fail('Unexpected update')
+    }}
+  };
+  for (const prerelease of [true, false]) {
+    const tag_name = prerelease ? 'v7.0.0-beta.4' : 'v7.0.0';
+    const release = {id: prerelease ? 1 : 2, prerelease, tag_name, body,
+      html_url: 'https://github.com/Nicxe/f1_sensor/releases/tag/' + tag_name};
+    await releasedIssues({github, context}, {release});
+    await releasedIssues({github, context}, {release});
+    assert.equal(labels.has('In BETA-testing'), prerelease);
+    assert.equal(comments.length, prerelease ? 1 : 2);
+  }
+});

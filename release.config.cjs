@@ -11,7 +11,10 @@ const sharedOptions = {
   templatePath: path.join(__dirname, ".release/release-notes.hbs"),
   notifyIssues: false
 };
-const createSharedConfig = () => require("@nicxe/semantic-release-config")(sharedOptions);
+const createSharedConfig = compactNotes => require("@nicxe/semantic-release-config")({
+  ...sharedOptions,
+  compactNotes
+});
 const config = createSharedConfig();
 config.branches = ["main", {name: "beta", channel: "beta", prerelease: configuredStage() === "rc" ? "rc" : "beta"}];
 
@@ -19,7 +22,14 @@ const notesIndex = config.plugins.findIndex(
   plugin => Array.isArray(plugin) && plugin[0] === "@semantic-release/release-notes-generator"
 );
 config.plugins[notesIndex] = ["./.github/scripts/release-notes.cjs", {
-  createOptions: () => createSharedConfig().plugins.find(
+  // Exclusive boundary. Keep this dev SHA across beta, RC and stable releases.
+  compactSince: "e829dfdd68df2b666317f93ef8ddee45ae2e0c98",
+  repo: sharedOptions.repoSlug,
+  locales: {
+    "the F1 Sensor integration": "custom_components/f1_sensor/translations",
+    "the live data card": "custom_components/f1_sensor/www/f1-sensor-live-data-card/localization/locales"
+  },
+  createOptions: compactNotes => createSharedConfig(compactNotes).plugins.find(
     plugin => Array.isArray(plugin) && plugin[0] === "@semantic-release/release-notes-generator"
   )[1]
 }];
