@@ -215,11 +215,15 @@ pages have passed human review.
 
 The manual workflow is `.github/workflows/docs-translation.yml`. It requires
 the existing `OPENAI_KEY` Actions secret and accepts a space-separated list of
-`docs/` or `blog/` files. Its default `translate_only` mode is safe for testing:
-it uploads the structured result as an artifact and does not modify any locale.
-The `write_pr` mode writes the existing locale tree and opens a review PR on the
-selected source branch. It does not run on pushes and does not merge or publish
-a PR.
+`docs/` or `blog/` files. For an existing locale, use `all_changed_docs` to
+discover every Markdown/MDX file and let the manifest filter the request to new
+or changed units. Its default `translate_only` mode calls OpenAI once, uploads
+the structured result as an artifact and does not modify any locale. To avoid
+paying for the same translation twice, copy that run's ID into
+`translation_run_id` when running `write_pr`; the workflow then reuses the
+artifact instead of calling OpenAI again. Without a run ID, `write_pr` performs
+a new provider run. It does not run on pushes and does not merge or publish a
+PR.
 
 ### Branch and locale operations
 
