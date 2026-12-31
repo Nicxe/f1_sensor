@@ -57,6 +57,7 @@ DOCUMENTATION_WORKFLOWS = {
     ".github/workflows/deploy.yml",
 }
 AUTOMATION_WORKFLOWS = {
+    ".github/workflows/dependabot-automerge.yml",
     ".github/workflows/automation-tests.yml",
     ".github/workflows/cleanup-merged-branches.yml",
     ".github/workflows/issue-component-labeler.yml",
@@ -90,6 +91,96 @@ PACKAGE_DEPENDENCY_FIELDS = {
     "peerDependenciesMeta",
     "overrides",
 }
+NPM_INPUTS = {"package.json", "package-lock.json"}
+# npm supplies documentation, browser tests and release tooling, not HA's
+# Python environment. Keep all Node consumers until finer routing is proven.
+NPM_CHECKS = {
+    "lint",
+    "frontend",
+    "translations",
+    "documentation",
+    "package",
+    "audit",
+    "automation",
+}
+
+
+def npm_dependency_only(event: dict, *, worktree: bool = False) -> bool:
+    """Narrow checks only with complete, dependency-only snapshot evidence.
+
+    GitHub evaluates its checked-out merge/push snapshot; local preflight reads
+    the actual working tree, including staged and unstaged edits. Unknown or
+    changed package configuration retains the full check selection.
+    """
+    base = event.get("pull_request", {}).get("base", {}).get("sha") or event.get(
+        "before"
+    )
+    if not isinstance(base, str) or not re.fullmatch(r"[0-9a-f]{40}", base):
+        return False
+
+    def read(revision: str, name: str) -> dict:
+        if revision == "worktree":
+            path = Path(name)
+            if path.is_symlink():
+                raise ValueError("npm input is a symlink")
+            text = path.read_text()
+        else:
+            text = subprocess.run(
+                ["git", "show", f"{revision}:{name}"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        value = json.loads(text)
+        if not isinstance(value, dict):
+            raise ValueError("npm input is not an object")
+        return value
+
+    def settings(value: dict) -> dict:
+        for field in PACKAGE_DEPENDENCY_FIELDS:
+            if field in value and not isinstance(value[field], dict):
+                raise ValueError("invalid dependency declaration")
+        return {
+            key: value
+            for key, value in value.items()
+            if key not in PACKAGE_DEPENDENCY_FIELDS
+        }
+
+    try:
+        before = {name: read(base, name) for name in NPM_INPUTS}
+        after = {
+            name: read("worktree" if worktree else "HEAD", name) for name in NPM_INPUTS
+        }
+        if settings(before["package.json"]) != settings(after["package.json"]):
+            return False
+        locks = [snapshot["package-lock.json"] for snapshot in (before, after)]
+        for lock in locks:
+            if lock.get("lockfileVersion") != 3 or not isinstance(
+                lock.get("packages"), dict
+            ):
+                return False
+            if not isinstance(lock["packages"].get(""), dict):
+                return False
+            if any(not isinstance(entry, dict) for entry in lock["packages"].values()):
+                return False
+        if {k: v for k, v in locks[0].items() if k != "packages"} != {
+            k: v for k, v in locks[1].items() if k != "packages"
+        }:
+            return False
+        old, new = (lock["packages"] for lock in locks)
+        if settings(old[""]) != settings(new[""]):
+            return False
+        # A workspace or link edit is more than a registry dependency update.
+        for name in old.keys() | new.keys():
+            if old.get(name) == new.get(name) or name == "":
+                continue
+            if not name.startswith("node_modules/") or any(
+                entry.get("link") for entry in (old.get(name, {}), new.get(name, {}))
+            ):
+                return False
+        return True
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False
 
 
 def breaking_commit_message(message: str) -> bool:
@@ -468,13 +559,21 @@ def branch_error(event: dict, files: list[str]) -> str:
 
 
 def select_jobs(
-    files: list[str] | None, event: dict, event_name: str, branch: str
+    files: list[str] | None,
+    event: dict,
+    event_name: str,
+    branch: str,
+    *,
+    worktree: bool = False,
 ) -> dict[str, bool]:
     if files is None or event_name in ("workflow_dispatch", "schedule"):
         return selected_checks(set(JOBS))
     if files and all(TARGET_TRANSLATION.fullmatch(path) for path in files):
         return selected_checks({"translations"})
     selected: set[str] = set()
+    npm_only = bool(NPM_INPUTS.intersection(files)) and npm_dependency_only(
+        event, worktree=worktree
+    )
     for path in files:
         # The generated field catalog is checked in the automation lane.
         # Keep its consistency check alongside all existing impact checks.
@@ -485,7 +584,9 @@ def select_jobs(
             "quality/modular-field-catalog.md",
         ):
             selected.add("automation")
-        if (
+        if path in NPM_INPUTS and npm_only:
+            selected.update(NPM_CHECKS)
+        elif (
             path in SHARED_POLICY
             or path.startswith("requirements/")
             or path
@@ -546,6 +647,7 @@ def select_jobs(
             selected.update(("automation", "package", "audit"))
         elif (
             path in AUTOMATION_WORKFLOWS
+            or path == ".github/dependabot.yml"
             or path == ".github/PULL_REQUEST_TEMPLATE.md"
             or path.startswith(
                 (".github/scripts/", ".github/ISSUE_TEMPLATE/", "ci_tests/")

@@ -52,7 +52,11 @@ test('check and release wrappers consume the checkout Node and npm pins', () => 
     assert.ok(build.steps.indexOf(setup) < build.steps.indexOf(execute));
   }
   const weekly = workflow('maintenance.yml');
-  assert.equal(weekly.jobs.compatibility.steps.find(step => step.run?.startsWith('pip install')).run, 'pip install --upgrade "pytest-homeassistant>=2026.12.2" pytest-cov SQLAlchemy');
+  const required = workflow('tests.yml').jobs.tests;
+  // Both jobs must resolve the same reviewed HA/plugin/Bluetooth environment.
+  assert.equal(weekly.jobs.compatibility.steps.find(step => step.run?.startsWith('pip install')).run,
+    required.steps.find(step => step.run?.startsWith('pip install')).run);
+  assert.equal(weekly.jobs.compatibility.steps.find(step => step.uses?.startsWith('actions/setup-python@')).with['python-version-file'], '.python-version');
   assert.equal(weekly.jobs['minimum-compatibility'].steps.find(step => step.uses?.startsWith('actions/setup-python@')).with['python-version'], '3.12');
 });
 
