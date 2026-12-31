@@ -17,7 +17,7 @@ on:
       files:
         description: Space-separated docs/blog files, or all_changed_docs for every docs/blog file
         required: true
-        default: docs/features/live-delay.md
+        default: all_changed_docs
         type: string
       operation:
         description: Update an existing locale or initialize a new one
