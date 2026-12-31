@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "locale": "__LOCALE__",
+  "language": "__LANGUAGE__",
+  "preserve": [
+    "F1 Sensor",
+    "Home Assistant",
+    "GitHub",
+    "Docusaurus",
+    "Weblate"
+  ],
+  "preferred": {},
+  "avoid": ["translate entity IDs", "translate YAML keys", "translate product names"]
+}

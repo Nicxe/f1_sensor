@@ -2,9 +2,12 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'url';
 import path from 'path';
+import {readFileSync} from 'node:fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const localeConfigs = JSON.parse(readFileSync(path.join(__dirname, 'i18n/locales.json'), 'utf8'));
+const locales = Object.keys(localeConfigs);
 
 // Match the documentation to the release lineage, not the npm tooling package.
 let version = process.env.F1_DOCS_VERSION;
@@ -66,7 +69,7 @@ const config = {
   onBrokenAnchors: 'throw',
   markdown: { hooks: { onBrokenMarkdownLinks: 'throw' } },
 
-  i18n: { defaultLocale: 'en', locales: ['en'] },
+  i18n: { defaultLocale: 'en', locales, localeConfigs },
 
   presets: [
     [
