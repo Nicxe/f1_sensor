@@ -436,6 +436,13 @@ class PolicyTests(unittest.TestCase):
                 {"documentation", "automation"},
             )
 
+    def test_ci_policy_changes_do_not_require_backend(self):
+        selected = select_jobs(["scripts/ci_policy.py"], {}, "push", "dev")
+        self.assertEqual(
+            {job for job, enabled in selected.items() if enabled},
+            {"lint", "automation"},
+        )
+
     def test_unknown_change_and_workflow_change_run_everything(self):
         for files in [
             None,
