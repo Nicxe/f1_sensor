@@ -1,0 +1,23 @@
+.notice {
+  /* The desktop docs sidebar extends one navbar height above the article. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: .25rem 1rem;
+  padding: .5rem 1rem;
+  background: var(--ifm-color-emphasis-100);
+  color: var(--ifm-font-color-base);
+  text-align: center;
+  font-size: .875rem;
+  line-height: 1.45;
+}
+.notice a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.notice a:hover { color: var(--ifm-color-primary); }

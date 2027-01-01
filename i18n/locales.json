@@ -1,4 +1,8 @@
 {
-  "en": {"label": "EN"},
-  "sv": {"label": "SV"}
+  "en": {
+    "label": "EN"
+  },
+  "sv": {
+    "label": "SV"
+  }
 }

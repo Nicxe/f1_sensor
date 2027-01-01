@@ -1785,5 +1785,65 @@
   },
   "website.9e93c0f579b80b57": {
     "message": "Publicerade dokument"
+  },
+  "website.openSearch": {
+    "message": "Öppna sökning"
+  },
+  "website.searchShortcut": {
+    "message": "Sök (⌘/Ctrl K)"
+  },
+  "website.searchTitle": {
+    "message": "Sök i F1 Sensor"
+  },
+  "website.closeSearch": {
+    "message": "Stäng sökning"
+  },
+  "website.quickLinks": {
+    "message": "Snabblänkar"
+  },
+  "website.installLink": {
+    "message": "Installera F1 Sensor"
+  },
+  "website.browseLink": {
+    "message": "Bläddra i dokumentationen"
+  },
+  "website.dashboardLink": {
+    "message": "Bygg din dashboard"
+  },
+  "website.helpLink": {
+    "message": "Få hjälp"
+  },
+  "website.searchFooter": {
+    "message": "Sök i dokumentationen · Esc för att stänga"
+  },
+  "website.githubStars": {
+    "message": "GitHub-stjärnor"
+  },
+  "website.githubLabel": {
+    "message": "F1 Sensor på GitHub · {count} stjärnor"
+  },
+  "website.betaNotice": {
+    "message": "Betadokumentation · Gäller betakanalen och kan beskriva funktioner som saknas i den stabila versionen."
+  },
+  "website.previewNotice": {
+    "message": "Förhandsversion av dokumentationen · Innehåller ändringar som väntar på en beta- eller stabil version."
+  },
+  "website.viewStable": {
+    "message": "Visa stabil dokumentation"
+  },
+  "website.stableLabel": {
+    "message": "Stabil"
+  },
+  "website.languageMenu": {
+    "message": "Language / Språk"
+  },
+  "website.translation.notice": {
+    "message": "Den här sidan är AI-översatt från engelska och kan innehålla fel."
+  },
+  "website.translation.original": {
+    "message": "Läs det engelska originalet"
+  },
+  "website.translation.report": {
+    "message": "Rapportera översättningsfel"
   }
 }

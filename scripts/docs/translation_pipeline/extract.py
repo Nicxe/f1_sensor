@@ -1,8 +1,4 @@
-"""Extract protected translation units without calling an external model.
-
-This is the Phase 2 dry-run. It intentionally has no provider or network code.
-The output is a reviewable JSON report used to design the later translator.
-"""
+"""Extract protected website translation units without network access."""
 
 from __future__ import annotations
 
@@ -13,12 +9,12 @@ import json
 import math
 from pathlib import Path
 import re
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 TEXT_EXTENSIONS = {".md", ".mdx"}
 CODE_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx"}
 WEBSITE_SOURCE_DIRS = ("src/components", "src/data", "src/theme")
-PROSE_FIELDS = {"title", "description", "sidebar_label", "label"}
 
 _PLACEHOLDER = re.compile(r"\{[a-zA-Z_][a-zA-Z0-9_.-]*\}")
 _INLINE_CODE = re.compile(r"`([^`]+)`")
@@ -84,146 +80,31 @@ def has_letters(value: str) -> bool:
     return bool(re.search(r"[A-Za-zÀ-ÖØ-öø-ÿ]", value))
 
 
+def markdown_files(
+    paths: dict[str, Path], translations: dict[str, list[dict]] | None = None
+) -> dict:
+    """Parse a batch with remark, or validate and render it before any writes."""
+    if not paths:
+        return {}
+    files = []
+    for relative, path in paths.items():
+        doc = {"path": relative, "text": path.read_bytes().decode("utf-8")}
+        if translations is not None:
+            doc["translations"] = translations[relative]
+        files.append(doc)
+    process = subprocess.run(
+        ["node", str(Path(__file__).with_name("markdown.mjs"))],
+        input=json.dumps(files, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+        check=False,
+    )
+    if process.returncode:
+        raise ValueError(process.stderr.decode("utf-8").strip())
+    return dict(zip(paths, json.loads(process.stdout), strict=True))
+
+
 def extract_markdown(path: Path, relative: str) -> list[dict]:
-    lines = path.read_text(encoding="utf-8").splitlines()
-    result: list[dict] = []
-    in_frontmatter = False
-    in_fence = False
-    paragraph: list[tuple[int, str]] = []
-
-    def flush() -> None:
-        if not paragraph:
-            return
-        first_line = paragraph[0][0]
-        value = " ".join(text.strip() for _, text in paragraph).strip()
-        if has_letters(value):
-            result.append(
-                unit(
-                    source_path=relative,
-                    line=first_line,
-                    kind="paragraph",
-                    source=value,
-                    context=relative,
-                )
-            )
-        paragraph.clear()
-
-    for number, raw in enumerate(lines, start=1):
-        stripped = raw.strip()
-        if number == 1 and stripped == "---":
-            flush()
-            in_frontmatter = True
-            continue
-        if in_frontmatter:
-            if stripped == "---":
-                in_frontmatter = False
-                continue
-            match = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*):\s*(.+?)\s*$", raw)
-            if match and match.group(1) in PROSE_FIELDS:
-                result.append(
-                    unit(
-                        source_path=relative,
-                        line=number,
-                        kind=f"frontmatter.{match.group(1)}",
-                        source=match.group(2).strip("\"'"),
-                        context=f"{relative} frontmatter",
-                    )
-                )
-            continue
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            flush()
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
-        if not stripped:
-            flush()
-            continue
-        if stripped.startswith(("import ", "export ", "<!--", "{/*", "</", "<span")):
-            flush()
-            continue
-        heading = re.match(r"^(#{1,6})\s+(.+?)\s*$", stripped)
-        if heading:
-            flush()
-            anchor_match = _HTML_ID.search(heading.group(2))
-            heading_text = _HTML_ID.sub("", heading.group(2)).strip()
-            if has_letters(heading_text):
-                heading_unit = unit(
-                    source_path=relative,
-                    line=number,
-                    kind=f"heading.{len(heading.group(1))}",
-                    source=heading_text,
-                    context=f"{relative} heading",
-                )
-                if anchor_match:
-                    heading_unit["heading_anchor"] = anchor_match.group(1)
-                    heading_unit["protected"].append(f"#{anchor_match.group(1)}")
-                result.append(heading_unit)
-            continue
-        if stripped.startswith(":::"):
-            flush()
-            admonition = re.match(r"^:::[^[]*\[([^]]+)\]", stripped)
-            if admonition:
-                result.append(
-                    unit(
-                        source_path=relative,
-                        line=number,
-                        kind="admonition",
-                        source=admonition.group(1),
-                        context=f"{relative} admonition",
-                    )
-                )
-            continue
-        if stripped.startswith(("![", "<details", "</details")):
-            flush()
-            if stripped.startswith("!["):
-                alt = re.match(r"!\[([^]]+)\]", stripped)
-                if alt and has_letters(alt.group(1)):
-                    result.append(
-                        unit(
-                            source_path=relative,
-                            line=number,
-                            kind="image_alt",
-                            source=alt.group(1),
-                            context=f"{relative} image alternative text",
-                        )
-                    )
-            continue
-        if stripped.startswith("<Link "):
-            flush()
-            visible = re.search(r">([^<]+)</Link>\s*$", stripped)
-            if visible and has_letters(visible.group(1)):
-                result.append(
-                    unit(
-                        source_path=relative,
-                        line=number,
-                        kind="link_label",
-                        source=visible.group(1).strip(),
-                        context=f"{relative} link label",
-                    )
-                )
-            continue
-        if re.match(r"^<[A-Z][A-Za-z0-9]*(?:\s|/|>)", stripped):
-            flush()
-            continue
-        # Lists and table rows are kept as individual units so their structure can
-        # be reconstructed without asking the model to reproduce Markdown.
-        if stripped.startswith(("- ", "* ", "+ ", "|")):
-            flush()
-            if has_letters(stripped):
-                result.append(
-                    unit(
-                        source_path=relative,
-                        line=number,
-                        kind="table_or_list",
-                        source=stripped,
-                        context=f"{relative} table or list",
-                    )
-                )
-            continue
-        paragraph.append((number, raw))
-    flush()
-    return result
+    return markdown_files({relative: path})[relative]
 
 
 def _literal_string(value: str, quote: str) -> str:
@@ -279,12 +160,20 @@ def source_paths(root: Path, requested: list[str] | None) -> list[Path]:
 
 def extract(root: Path, requested: list[str] | None = None) -> list[dict]:
     result: list[dict] = []
-    for path in source_paths(root, requested):
+    paths = source_paths(root, requested)
+    documents = markdown_files(
+        {
+            path.relative_to(root).as_posix(): path
+            for path in paths
+            if path.suffix.lower() in TEXT_EXTENSIONS
+        }
+    )
+    for path in paths:
         if not path.is_file():
             raise FileNotFoundError(path)
         relative = path.relative_to(root).as_posix()
         if path.suffix.lower() in TEXT_EXTENSIONS:
-            result.extend(extract_markdown(path, relative))
+            result.extend(documents[relative])
         else:
             result.extend(extract_code(path, relative))
     return result

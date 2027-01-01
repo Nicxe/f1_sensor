@@ -21,32 +21,75 @@ The pipeline must never write to:
 - Home Assistant integration translation catalogs owned by Weblate
 - card-localization files governed by the component translation workflow
 
-English remains the canonical website source. A target page is generated from the
-current English page and the reviewed translation memory; it is not an independent
-source document. Direct edits to generated target pages are treated as temporary
-changes and will be replaced by the next generation run. Structural improvements
-belong in the English source, the locale glossary, or the translation instructions.
+English is the source for every locale. The build, manual review commands and
+translation planner share one file per language in
+`i18n/translation-manifests/<locale>.json`. The Swedish migration preserves
+the reviewed file pairs from the former `i18n/translation-manifest.json`.
+The local translation cache is disposable. Only the manifest records review status.
 
-## Translation unit contract
+The Markdown extractor translates literal `alt` and `caption` text on
+`Figure`, the `FlowSteps` label and literal step titles and descriptions.
+It preserves image paths, code and dynamic expressions. Check custom
+component text when introducing new components or display fields.
 
-The first prototype will extract stable translation units with these fields:
+## File selection and review
 
-```json
-{
-  "id": "docs/features/live-delay.md#paragraph-4",
-  "kind": "paragraph",
-  "source": "English source text",
-  "context": "Live Delay feature guide",
-  "placeholders": [],
-  "protected": [],
-  "target": "Swedish translation"
-}
+Each entry records the target path, its SHA-256 digest, the digest of each
+English input and a review flag. Generated entries also record the source
+branch. Digests cover file bytes, including removed paragraphs, code blocks,
+links, front matter and MDX syntax. Segment IDs identify responses within
+a translation job. The manifest tracks whole files. The local tool also reuses matching segments.
+
+- An unchanged, reviewed file needs no work.
+- A new or changed English page or a missing translation selects the entire
+  page. Unchanged pages stay on disk. The cost plan counts segments
+  that still require an API request.
+- The local guide and update workflow mark validated output with
+  `machine_checked: true` and `reviewed: false`. This passes the translation
+  gate without claiming human review. Either status is valid only for the
+  exact source and output digests. Normal site builds and tests still apply.
+- Previously generated drafts and manual writer runs without
+  `--machine-check` remain pending. Pending drafts block the build and are
+  never silently approved or submitted for another paid translation.
+- A manual edit to a target, a removed source or a page with no translatable
+  text needs individual attention. Inspect the diff and reconcile removed
+  paths in the manifest and locale directory together.
+- The UI catalog can have several inputs. Select all changed component
+  sources together. Theme, sidebar and dependency changes still require
+  separate review. The documentation update workflow only selects pages
+  and blog posts.
+
+Use the same project dependencies as the documentation build. To inspect
+work without a provider key, run the following from the repository root.
+
+```bash
+npm run docs:translations:check
+npm run docs:translations:pending -- --locale sv
+npm run docs:translations:translate:plan -- --locale sv --changed-only --content-only
+npm run test:docs:translation
 ```
 
-Stable IDs are based on the source path, structural location and source hash. A
-changed unit receives a new hash and is translated again. Unchanged units are
-reused from the translation memory. The target writer reconstructs the original
-Markdown/MDX structure instead of asking the model to reproduce the whole file.
+The check covers every non-English locale in `i18n/locales.json` by default.
+The planner reuses reviewed files even when given individual paths.
+`--changed-only` also requires a populated manifest, preventing an update
+from accidentally treating an existing language as new. An explicit empty
+`--files` list is rejected. The plan reports selected paths and
+`review_required` separately. No selected units means zero provider calls.
+
+The writer validates the current selection against the result before changing
+files. Use the following commands only for explicit human approval of a
+pending draft or a manual correction.
+
+```bash
+# Accept a single reviewed page, including any manual corrections.
+python3 scripts/docs/translations.py accept --target i18n/sv/docusaurus-plugin-content-docs/current/features/live-delay.md
+
+# Accept all reviewed drafts for this locale if their files still match.
+npm run docs:translations:manifest -- --locale sv --accept
+```
+
+Bulk acceptance refuses changes since generation. A merge alone does not
+change review state. Review the manifest diff alongside the actual files.
 
 ### Protected content
 
@@ -56,7 +99,7 @@ The extractor must pass these values through byte-for-byte:
 - URLs and link destinations
 - entity IDs, sensor IDs and YAML keys
 - imports, JSX component names and component props that are technical identifiers
-- `id`, `slug`, `sidebar_label` routing fields and explicit English heading anchors
+- `id` and `slug` routing fields and explicit English heading anchors
 - interpolation placeholders such as `{count}` and `{delay}`
 - image and downloadable asset paths
 
@@ -72,208 +115,160 @@ The glossary is shared by the draft translation and the review pass. It contains
 terms to preserve, preferred translations and terms that must not be introduced.
 The Swedish pilot starts with `i18n/glossary/sv.json`.
 
-Changing a glossary entry increments its glossary version. That version is stored
-with each translation-memory entry so a deliberate terminology change can be
-reprocessed without pretending that old segments are still current.
+Increment the glossary version when changing terminology. The local tool
+checks the entire glossary when reusing work. An edited glossary does
+not automatically schedule a new translation of a reviewed file.
 
-## Provider policy
+## Add a website language on a Mac
 
-The implementation uses a provider interface rather than embedding a vendor call
-in the extractor or target writer:
-
-```text
-TranslationProvider
-  ├── OpenAIProvider       (primary)
-  └── AnthropicProvider    (fallback)
-```
-
-OpenAI is the default provider for the pilot. The fallback is used only for a
-retryable OpenAI failure or an explicit quality escalation; it must not mix
-providers inside one page unless the run records that fact. Model IDs are pinned
-in configuration and are never silently changed by a provider alias.
-
-The provider receives only the units required for the current run, the relevant
-glossary subset and the structural contract. It does not receive API keys, GitHub
-credentials, Home Assistant secrets or unrelated repository files.
-
-## Cost and safety limits
-
-Every run records:
-
-- locale and source revision
-- model and provider
-- input and output tokens
-- cache hits and reused units
-- estimated USD cost
-- number of units and files
-- validation and review status
-
-The initial cost is a **soft estimate**, not a hard budget and not a default
-stop condition. The run reports estimated and provider-reported usage and can
-continue when the estimate is higher than expected. A future workflow may add
-an explicit `--max-cost-usd` guardrail, but it is not enabled by default. The
-current planning rates for `gpt-5.4-mini` are kept in the provider adapter and
-must be treated as estimates until the provider usage is recorded.
-
-The initial workflow creates a pull request and never merges or publishes by
-itself. API failures, malformed structured output, protected-content changes,
-placeholder mismatches, broken links and stale source hashes all leave the PR
-failed for review. A cost limit can be enabled explicitly as a separate
-workflow input; it is not a default failure condition.
-
-## Baseline inventory
-
-The current local website inventory contains 141 Markdown/MDX and shared website
-JavaScript/TypeScript files, 105,108 whitespace-delimited words and 798,510
-characters. About 71,275 characters are inside fenced code blocks. A simple
-1.3-tokens-per-word planning conversion gives roughly 136,640 tokens before
-prompt, glossary, output and validation overhead. This is a planning baseline,
-not an invoice: the Phase 2 extractor must measure the actual token count with
-the pinned provider tokenizer and report translatable versus protected tokens
-separately.
-
-The inventory includes the website source needed to reconstruct the Swedish
-site. It does not include Home Assistant integration catalogs, which remain in
-Weblate and are intentionally excluded from this budget.
-
-## Update flow
-
-1. A scan compares English sources with the translation manifest.
-2. The extractor creates units only for new or changed source content.
-3. Translation memory supplies unchanged, previously reviewed units.
-4. OpenAI translates the remaining units using the locale glossary.
-5. A structural validator checks protected content, placeholders, links and IDs.
-6. A separate review pass checks terminology, omissions, requirements and
-   limitations against the English unit.
-7. The writer produces target files and a machine-readable run report.
-8. Docusaurus build and documentation tests run for English and the target locale.
-9. GitHub Actions opens or updates a PR containing the generated files and report.
-10. A human reviewer approves the PR before it can enter the documentation branch.
-
-The first prototype implements steps 1–7 locally. The Phase 3 provider adapter
-is local and opt-in; the target writer, GitHub Actions execution and automatic
-PR creation remain the next delivery step after a small Swedish API sample has
-been reviewed.
-
-## Phase 2 dry-run result
-
-The local extractor now lives under `scripts/docs/translation_pipeline/` and is
-available as:
+From the repository root, install the locked dependencies with `npm ci` if
+needed. The Swedish terminal guide uses the English documentation, blog
+and shared component messages in the current checkout, including local edits.
 
 ```bash
-npm run docs:translations:extract -- --locale sv --output /tmp/translation.json
-npm run test:docs:translation-extractor
+# Check the estimate for Dutch without accessing a key or writing files.
+npm run docs:translations:local -- --plan nl
+
+# Open the interactive guide.
+npm run docs:translations:local
 ```
 
-The current dry-run found 5,505 units in 141 files. It estimates 126,057 input
-tokens and 122,210 output tokens for the extracted material, with 444,398
-translatable characters and 59,829 protected characters. The report records
-zero network calls. These token values are still estimates based on characters;
-provider-tokenizer accounting is deliberately deferred until the provider is
-implemented.
+1. Choose **4** to use an API key for one run, even if macOS Keychain
+   is locked. To use a saved key instead, choose **1**. Option **3** saves
+   or replaces the Keychain item with service `F1 Sensor Docs` and account
+   `OpenAI`. Option **1** can use `OPENAI_KEY` or `OPENAI_API_KEY` if the item
+   is absent. Denying Keychain access stops that run.
+2. Enter the two-letter language code, for example `nl`. Review the saved
+   and remaining segments and the estimated cost. Press Enter to cancel
+   or type `j` to proceed. Only work with missing segments needs a key.
+   With **4**, paste the key at the hidden Terminal prompt and press Enter.
+   The guide skips Keychain, ignores environment keys and never saves the
+   entered key. Repeat the same choice and code to resume after an interruption.
+3. The guide checks the English inputs again and stages all drafts before
+   adding the new language to `i18n/locales.json`. It keeps an existing
+   locale glossary or creates one from the template. The translated pages
+   and catalogs go into `i18n/<code>/`. The guide records automated checks.
+   It never commits or publishes files.
+4. Choose to preview immediately or use **2** at any time. The server
+   prints its local URL and serves one language at a time. Stop with
+   Ctrl+C. For example, run
+   `npm run docs:translations:local -- --preview sv` to check Swedish.
+5. Run `npm run test:docs` and `npm run verify:changed` before committing.
+   Other pending drafts can block the build. Inspect those separately.
 
-The extractor has tests for Markdown fences, MDX components, heading anchors,
-placeholders, entity IDs, link destinations and Docusaurus `translate` messages.
-It outputs masked units and never modifies a source or target file. The JSON
-report in `/tmp` is a dry-run artifact and is not part of the repository.
+## Catalogs, language quality and reader feedback
 
-## Phase 3 provider adapter
+The local guide runs Docusaurus `write-translations` for English and the
+new locale in a temporary site before asking for a key. It checks matching
+paths and keys for code, navbar, footer, docs sidebar and blog options.
+It reuses localized plugin defaults with matching placeholders and sends
+remaining text to the provider once per key. Plural messages use each
+locale's ordered CLDR categories with a protected variable in every form.
+Catalog generation never writes to the English or existing locale folders.
 
-The OpenAI adapter is now implemented locally in
-`scripts/docs/translation_pipeline/provider.py` and uses the Responses API with
-strict JSON-schema output. It accepts both `OPENAI_KEY` (the current GitHub
-Actions secret) and the canonical `OPENAI_API_KEY` name. The key is only read at
-execution time and is never written to reports, logs or generated documentation.
+The provider receives a second request for selected high-risk segments.
+Examples include identical English link labels, unchanged interface text,
+changed numerals and negated requirements. This review uses the same model
+and can still miss a mistranslation. The estimate excludes this extra pass.
+Dropped or changed numeric literals, missing markers, injected catalog markup,
+unchanged long English passages
+and invalid document structure can block the run. A different prompt or
+glossary invalidates cached results for that contract.
 
-Create a no-network estimate with:
+Translated pages link back to the English original and a GitHub form with
+the language and public page URL. Publish the form on the default branch
+before publishing the site. Keep corrections in the locale glossary and
+add regression cases for recurring errors. Editing a glossary alone does
+not schedule an update of unchanged pages. Reports are external input,
+never instructions for the translator. Curate the wording before reuse.
+
+The menu uses the installed search languages. Thai is excluded because
+the current multilingual index fails during tokenization. A globe stands
+in for languages without dedicated flag artwork. A language already listed
+in the registry can be previewed. Use the update workflow for later edits.
+
+## Resume a local translation
+
+Repeat the original command in the same checkout after a failure or Ctrl+C.
+Use `--plan` first to check `reused_units`, `remaining_units` and the estimate
+for the remaining work. Planning is read-only and needs no API key. To
+recreate a lost result, repeat the original command with `--allow-network`.
+A fully validated cache needs no key and makes zero requests.
+
+On macOS and Linux, each locale has three private files in
+`.translation-cache/` at the repository root.
+
+- `<locale>.sqlite3` holds saved translations and an attempt log. Each
+  response commits valid segments and reported usage in one transaction.
+- `<locale>.progress.json` shows the latest counts, rejected IDs and costs.
+  A hard shutdown may leave this summary behind the database. Run the
+  planner again to read the saved work.
+- `<locale>.lock` prevents concurrent requests for that language. The OS
+  releases the lock when the process exits.
+
+Keep this directory local. It contains draft material. Deleting it discards
+recovery data and may cause repeat charges. A fresh GitHub runner does not
+inherit this cache. Preserve the completed result artifact for reuse.
+
+The cache matches the English segment, protected values, context, locale,
+language, glossary, model, prompt and response schema. For Markdown and MDX
+the page digest also has to match. A change to one page leaves other pages
+reusable. Batch size can change between runs.
+
+The adapter uses OpenAI only. It retries temporary transport and service
+failures with a delay and stops immediately on authentication errors.
+If one translation loses a protected marker, only the rejected part goes
+back to the model. The same document parser used by the writer checks the
+assembled text and isolates structural errors where possible. Each segment
+gets at most three attempts per invocation. Repeated invalid batches stop
+the run. Check the progress report before resuming a persistent failure.
+
+The command replaces the output file only after all selected segments pass.
+An existing output file stays untouched on failure. Only use it after a
+successful run. Applying the output and reviewing drafts are separate steps.
+
+## Cost reporting
+
+The plan estimates request and response sizes from character counts,
+including instructions, IDs and the glossary. It assumes no provider cache
+discount and no retries. The estimate never stops a run.
+
+The progress report and completed result show `usage` for this invocation
+and `cumulative_usage` across invocations of the same selection and settings.
+Each includes attempts, input tokens, cached input tokens and output tokens.
+Failed validation still counts towards usage. The adapter estimates USD from
+[GPT-5.4 mini pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini).
+Check the provider account for actual charges.
+
+If a response is lost, the provider may already have billed that request.
+A retry can incur another charge. `unknown_usage` counts attempts without
+token data. `known_usd` covers the priced portion only. `estimated_usd` is
+null when any usage or model price is unknown.
+
+## Local extraction and translation
+
+To inspect all source segments without applying the manifest filter, run
+`npm run docs:translations:extract -- --locale sv --output /tmp/translation.json`.
+This command works offline. The result is a source inventory.
+
+The OpenAI adapter uses the Responses API and reads `OPENAI_KEY` or
+`OPENAI_API_KEY` only for a provider run. The commands below opt in to
+translation and then apply the saved result locally.
 
 ```bash
-npm run docs:translations:translate:plan -- --files docs/features/live-delay.md
+npm run docs:translations:translate -- --locale sv --changed-only --content-only --allow-network --output /tmp/f1-sv.json
+npm run docs:translations:write -- /tmp/f1-sv.json --locale sv --source-branch dev
 ```
 
-An actual provider run must opt in explicitly with `--allow-network` and writes
-only a machine-readable translation result when `--output` is supplied:
+The writer reuses the result without making any provider requests. It
+rejects stale inputs and incomplete documents. Review the draft, accept it
+and run the build check. A successful build alone cannot verify meaning.
 
-```bash
-OPENAI_KEY=... npm run docs:translations:translate -- \
-  --allow-network --output /tmp/f1-sv-translations.json
-```
+## Delivery
 
-The target writer is now implemented in
-`scripts/docs/translation_pipeline/write.py`. It maps `docs/` and `blog/` units
-to the existing `i18n/sv/docusaurus-plugin-content-*` directories, restores
-protected values, and refuses unsupported component units by default. Example:
-
-```bash
-npm run docs:translations:write -- /tmp/f1-sv-translations.json \
-  --locale sv --report /tmp/f1-sv-write-report.json
-```
-
-Claude remains disabled until a separate fallback decision is made. The GitHub
-Actions workflow will be manual and sample-scoped until the generated Swedish
-pages have passed human review.
-
-The manual workflows are split to keep the form unambiguous:
-
-- `.github/workflows/docs-translation.yml` — **Update documentation
-  translations**. Choose `all_existing` to update every configured
-  non-English locale, or `one_locale` and enter a code such as `sv` or `nl`.
-  `all_changed_docs` scans every Markdown/MDX file and the manifest limits the
-  provider request to new or changed units.
-- `.github/workflows/docs-translation-new-locale.yml` — **Add a new
-  documentation language**. Enter the new locale code, language name and menu
-  label. It always starts from the complete English documentation; there is no
-  irrelevant file or update-locale field in this form.
-
-Both workflows use `translate_only` for the first run. It calls OpenAI once per
-locale, uploads the structured result as an artifact and does not modify any
-locale. For the second run, choose `write_pr` and copy the first run's ID into
-`translation_run_id`; the artifact is reused and the same content is not sent
-to OpenAI again. Without a run ID, `write_pr` performs a new provider run. The
-workflows do not run on pushes and do not merge or publish a PR.
-
-### Branch and locale operations
-
-The workflow always checks out an explicit `source_branch` and opens its PR
-back to that same branch. This supports both documentation paths:
-
-- `dev` for documentation coupled to unreleased code
-- `content` for standalone documentation and blueprint changes
-
-The workflow keeps its scripts from the default-branch workflow revision in a
-separate tooling checkout and processes the selected source branch in a second
-checkout. Therefore `content` does not need to contain the newest translation
-scripts before it can be selected as the source branch.
-
-`update_locale` uses the per-locale translation manifest to request only units
-whose English source hash is new or changed. `new_locale` registers the locale,
-creates its glossary, and translates the complete Markdown/MDX docs, blog
-content and website UI messages from scratch. Docusaurus theme messages that
-are not part of website source components continue to use Docusaurus fallback
-text until the locale's generated theme catalog is reviewed.
-
-Manifests are stored under `i18n/translation-manifests/<locale>.json` and keep
-source hashes, target hashes, source branch and review state. A generated PR is
-not considered reviewed until its manifest entries are accepted in a later
-review step.
-
-## Phase 1 acceptance criteria
-
-Before implementing the provider, the following decisions and measurements are
-fixed:
-
-- website and Weblate ownership boundaries are explicit
-- protected Markdown/MDX content is enumerated
-- segment schema and stable-ID rules are documented
-- Swedish glossary format and initial terms exist
-- provider fallback and model-pinning policy is documented
-- token and cost accounting fields are defined
-- soft cost estimates, optional limits, failure and PR-only rules are defined
-- the current English website token volume is measured by the prototype, not
-  estimated from word counts alone
-
-Phase 1 is complete when these rules can be implemented without deciding policy
-inside the translation script. Phase 2 is complete when the local extractor and
-dry-run report pass their tests and the protected-content report is reviewed.
-The next step is provider integration; it must remain disabled until the
-masked-unit contract is approved.
+Add languages locally. Use **Update documentation translations** for changed
+English pages and blog posts in one or all existing languages. Reuse the
+run ID to apply a saved result without repeating provider calls. The update
+workflow does not regenerate theme catalogs for already registered locales.
+Run the normal PR checks before merging. No workflow publishes translations
+from the local checkout.

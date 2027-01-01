@@ -31,7 +31,7 @@
     "write-heading-ids": "docusaurus write-heading-ids",
     "test:docs:build": "node --test docs-tests/*.test.cjs",
     "test:docs:browser": "playwright test --config playwright.docs.config.js",
-    "test:docs": "npm run build && npm run test:docs:build && npm run test:docs:browser",
+    "test:docs": "npm run test:docs:translation && npm run build && npm run test:docs:build && npm run test:docs:browser",
     "test:automation": "python3 -m unittest discover -s ci_tests && node --test ci_tests/*.test.cjs ci_tests/*.test.mjs",
     "test:field-catalog": "node scripts/build_modular_field_catalog.mjs",
     "build:field-catalog": "node scripts/build_modular_field_catalog.mjs --write",
@@ -39,10 +39,11 @@
     "test:translations": "python3 scripts/check_localization.py && node --experimental-vm-modules --test frontend-tests/unit/localization.test.mjs && playwright test frontend-tests/translations.spec.js",
     "docs:translations:check": "python3 scripts/docs/translations.py check",
     "docs:translations:pending": "python3 scripts/docs/translations.py pending",
-    "docs:translations:extract": "python3 scripts/docs/translation_pipeline/extract.py",
+    "docs:translations:extract": "python3 -m scripts.docs.translation_pipeline.extract",
     "docs:translations:translate:plan": "python3 -m scripts.docs.translation_pipeline.translate --locale sv --plan",
     "docs:translations:translate": "python3 -m scripts.docs.translation_pipeline.translate --locale sv",
     "docs:translations:write": "python3 -m scripts.docs.translation_pipeline.write",
+    "docs:translations:local": "python3 -m scripts.docs.translation_pipeline.local",
     "docs:translations:locale": "python3 -m scripts.docs.translation_pipeline.locale",
     "docs:translations:manifest": "python3 -m scripts.docs.translation_pipeline.manifest",
     "test:docs:translation-extractor": "python3 -m unittest scripts/docs/translation_pipeline/test_extract.py",
@@ -50,7 +51,8 @@
     "test:docs:translation-writer": "python3 -m unittest scripts/docs/translation_pipeline/test_write.py",
     "test:docs:translation-locale": "python3 -m unittest scripts/docs/translation_pipeline/test_locale.py",
     "test:docs:translation-manifest": "python3 -m unittest scripts/docs/translation_pipeline/test_manifest.py",
-    "prebuild": "npm run docs:translations:check"
+    "prebuild": "npm run docs:translations:check",
+    "test:docs:translation": "python3 -m unittest discover -s scripts/docs/translation_pipeline"
   },
   "dependencies": {
     "@docusaurus/core": "^3.10.2",
@@ -78,8 +80,17 @@
     "@semantic-release/github": "^13.0.2",
     "@semantic-release/release-notes-generator": "^15.0.1",
     "conventional-changelog-conventionalcommits": "^10.4.3",
+    "github-slugger": "1.5.0",
+    "mdast-util-to-string": "4.0.0",
     "patch-package": "^8.0.0",
-    "semantic-release": "^26.0.3"
+    "remark-directive": "3.0.1",
+    "remark-frontmatter": "5.0.0",
+    "remark-gfm": "4.0.1",
+    "remark-mdx": "3.1.1",
+    "remark-parse": "11.0.0",
+    "semantic-release": "^26.0.3",
+    "unified": "11.0.5",
+    "yaml": "2.9.0"
   },
   "browserslist": {
     "production": [

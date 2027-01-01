@@ -1,99 +1,82 @@
-"""Track reviewed documentation translations; export changed sources for an AI editor."""
+"""Check the same per-locale file manifests used by the translation jobs."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "i18n/translation-manifest.json"
+if __package__:
+    from .translation_pipeline import manifest
+else:
+    from translation_pipeline import manifest
 
 
-def digest(path):
-    return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
-
-
-def discover_sources():
-    """Require a Swedish counterpart for every published English document/post."""
-    targets = {}
-    for directory, destination in [
-        ("docs", "i18n/sv/docusaurus-plugin-content-docs/current"),
-        ("blog", "i18n/sv/docusaurus-plugin-content-blog"),
-    ]:
-        for source in sorted((ROOT / directory).rglob("*")):
-            if source.suffix.lower() not in {".md", ".mdx"}:
-                continue
-            target = str(Path(destination) / source.relative_to(ROOT / directory))
-            targets[target] = str(source.relative_to(ROOT))
-    return targets
+def pending(root: Path, locale: str, include_text: bool) -> list[dict]:
+    entries = manifest.load(root, locale)
+    items = []
+    for target, sources in manifest.inventory(root, locale, entries).items():
+        previous = entries.get(target, {})
+        current = manifest.snapshot(root, target, sources)
+        changed = manifest.differences(current, previous)
+        if not changed and manifest.checked(previous):
+            continue
+        item = {
+            "locale": locale,
+            "target": target,
+            "changed": changed,
+            "review_required": not manifest.checked(previous),
+        }
+        if include_text:
+            item["instructions"] = (root / "i18n/TRANSLATING.md").read_text(
+                encoding="utf-8"
+            )
+            item["sources"] = {
+                name: (root / name).read_text(encoding="utf-8") if sha else None
+                for name, sha in current["sources"].items()
+            }
+            item["previous_translation"] = (
+                (root / target).read_text(encoding="utf-8")
+                if current["translation"]
+                else None
+            )
+        items.append(item)
+    return items
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["check", "pending", "accept"])
-    parser.add_argument("--target", help="Reviewed target path; required for accept")
+    parser.add_argument("--target", help="Reviewed target path")
+    parser.add_argument("--root", type=Path, default=manifest.ROOT)
+    parser.add_argument("--locale", help="Limit checks to a configured language")
     args = parser.parse_args()
-    entries = json.loads(MANIFEST.read_text())
-    for entry in entries:
-        if entry["target"] == "i18n/sv/code.json":
-            for directory in ["src/components", "src/data", "src/theme"]:
-                for source in sorted((ROOT / directory).rglob("*")):
-                    if source.suffix in {".js", ".jsx", ".ts", ".tsx"}:
-                        entry["sources"].setdefault(str(source.relative_to(ROOT)), None)
-    registered = {entry["target"] for entry in entries}
-    for target, source in discover_sources().items():
-        if target not in registered:
-            entries.append(
-                {"target": target, "sources": {source: None}, "translation": None}
-            )
-    if args.command == "accept":
-        matches = [e for e in entries if e["target"] == args.target]
-        if len(matches) != 1:
-            parser.error("accept requires an exact registered --target")
-        entry = matches[0]
-        if not (ROOT / entry["target"]).is_file():
-            parser.error(
-                "The translated target must exist before review can be accepted"
-            )
-        entry["sources"] = {p: digest(p) for p in entry["sources"]}
-        entry["translation"] = digest(entry["target"])
-        MANIFEST.write_text(
-            json.dumps(
-                [e for e in entries if e["translation"] is not None],
-                indent=2,
-                ensure_ascii=False,
-            )
-            + "\n"
-        )
-        return 0
-    pending = []
-    for entry in entries:
-        changed = [
-            p
-            for p, sha in entry["sources"].items()
-            if not (ROOT / p).exists() or digest(p) != sha
+    root = args.root
+    locales = set(
+        json.loads((root / "i18n/locales.json").read_text(encoding="utf-8"))
+    ) - {"en"}
+    if args.locale:
+        if args.locale not in locales:
+            parser.error("Select a configured translation locale")
+        locales = {args.locale}
+    try:
+        if args.command == "accept":
+            matches = [
+                locale
+                for locale in locales
+                if (args.target or "").startswith(f"i18n/{locale}/")
+            ]
+            if len(matches) != 1:
+                parser.error("accept requires an exact translation target")
+            manifest.accept(root, matches[0], args.target)
+            return 0
+        items = [
+            item
+            for locale in sorted(locales)
+            for item in pending(root, locale, args.command == "pending")
         ]
-        if (
-            not (ROOT / entry["target"]).exists()
-            or digest(entry["target"]) != entry["translation"]
-        ):
-            changed.append(entry["target"])
-        if changed:
-            item = {"target": entry["target"], "changed": changed}
-            if args.command == "pending":
-                item["instructions"] = (ROOT / "i18n/TRANSLATING.md").read_text()
-                item["sources"] = {
-                    p: (ROOT / p).read_text() if (ROOT / p).exists() else None
-                    for p in entry["sources"]
-                }
-                item["previous_translation"] = (
-                    (ROOT / entry["target"]).read_text()
-                    if (ROOT / entry["target"]).exists()
-                    else None
-                )
-            pending.append(item)
-    print(json.dumps(pending, ensure_ascii=False, indent=2))
-    return int(bool(pending)) if args.command == "check" else 0
+    except ValueError as error:
+        parser.error(str(error))
+    print(json.dumps(items, ensure_ascii=False, indent=2))
+    return int(bool(items)) if args.command == "check" else 0
 
 
 if __name__ == "__main__":

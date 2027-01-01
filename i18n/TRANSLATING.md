@@ -1,9 +1,8 @@
 # AI-assisted website translations
 
-The long-term automation design is documented in
-[`i18n/AUTOMATED_TRANSLATION.md`](./AUTOMATED_TRANSLATION.md). This file remains
-the operational instruction set for the current reviewed translations; the
-automation plan does not yet call an external provider.
+The local file manifest and automation workflow are documented in
+[`i18n/AUTOMATED_TRANSLATION.md`](./AUTOMATED_TRANSLATION.md). The manual review commands and the
+translation planner both use `i18n/translation-manifests/<locale>.json`.
 
 English is authoritative. Website translations are maintained in Git, independently
 of the integration/card catalogs owned by Weblate. All English documentation and
@@ -11,9 +10,20 @@ blog posts have complete Swedish counterparts. The homepage, catalogs and intera
 examples share their React components, layout, images and behavior across languages.
 Docusaurus translation messages supply their Swedish text.
 
+## Adding a language locally
+
+Run `npm run docs:translations:local` from the repository root. See the
+[Mac guide](./AUTOMATED_TRANSLATION.md#add-a-website-language-on-a-mac)
+for cost planning, Keychain setup, recovery and preview.
+
+The local guide generates all Docusaurus catalogs and records automated
+checks separately from human review. The update workflow applies the same
+distinction to changed documents. Reader reports should inform the glossary
+and regression tests. Manual approval is reserved for actual human review.
+
 ## Updating with an AI editor
 
-1. Run `npm run docs:translations:pending` to export changed original files,
+1. Run `npm run docs:translations:pending -- --locale sv` to export changed original files,
    previous translations and these instructions. Newly added English documents and
    posts are included automatically. Ask an AI editor to update the affected Swedish
    text using this material. No API key is required by this workflow.
@@ -38,12 +48,11 @@ Docusaurus translation messages supply their Swedish text.
    check. Source and target hashes identify the reviewed pair. Deleted or renamed
    sources require updating the manifest, translations and links.
 6. Run `npm run verify:changed`. The build refuses stale registered translations and
-   newly added English pages without registered Swedish translations. Check both locales,
+   newly added English pages without reviewed translations for each configured language. Check both locales,
    translated search, preserved anchors, homepage controls and mobile layouts.
 
 This is an on-demand Codex/AI workflow, not a scheduled service. No translation
-provider is called by the website, builds or checks. API automation may be added
-later with explicit provider and cost decisions. Shared source files used for UI
+provider is called by the website, builds or checks. Provider calls require explicit opt-in. Shared source files used for UI
 translations are registered against `code.json` in the manifest.
 
 ## Swedish terminology and corrections

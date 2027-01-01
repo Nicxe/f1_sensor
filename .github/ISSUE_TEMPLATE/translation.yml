@@ -1,0 +1,42 @@
+name: Documentation translation
+description: Report a translation error on the F1 Sensor website
+title: "[Translation] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can quote the translated text in its original language. Please omit personal data, tokens and logs.
+        For text inside Home Assistant, use the integration or card translation project on Weblate.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Documentation
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page URL
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Which words or instructions are wrong?
+      description: Quote the text and describe what is confusing or incorrect.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested correction
+      description: If you know a better term or translation, please share it.

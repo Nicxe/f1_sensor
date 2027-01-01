@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from scripts.docs.translation_pipeline.extract import extract
 from scripts.docs.translation_pipeline.write import target_path, write_result
 
 
@@ -27,28 +28,12 @@ class WriterTests(unittest.TestCase):
             source.write_text(
                 "# Live delay\n\nRead `sensor.f1_status` today.\n", encoding="utf-8"
             )
+            units = extract(root)
             result = {
-                "units": [
-                    {
-                        "id": "h",
-                        "source_path": "docs/page.md",
-                        "line": 1,
-                        "kind": "heading.1",
-                        "source": "Live delay",
-                        "protected": [],
-                    },
-                    {
-                        "id": "p",
-                        "source_path": "docs/page.md",
-                        "line": 3,
-                        "kind": "paragraph",
-                        "source": "Read ⟦P0⟧ today.",
-                        "protected": ["`sensor.f1_status`"],
-                    },
-                ],
+                "units": units,
                 "translations": [
-                    {"id": "h", "target": "Livefördröjning"},
-                    {"id": "p", "target": "Läs ⟦P0⟧ idag."},
+                    {"id": units[0]["id"], "target": "Livefördröjning"},
+                    {"id": units[1]["id"], "target": "Läs ⟦P0⟧ idag."},
                 ],
             }
             report = write_result(root, "sv", result)
@@ -56,7 +41,7 @@ class WriterTests(unittest.TestCase):
             self.assertEqual(report["written"], 1)
             self.assertEqual(
                 output.read_text(encoding="utf-8"),
-                "# Livefördröjning\n\nLäs `sensor.f1_status` idag.\n",
+                "# Livefördröjning {/* #live-delay */}\n\nLäs `sensor.f1_status` idag.\n",
             )
 
     def test_writer_updates_existing_ui_catalog(self):

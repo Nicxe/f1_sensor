@@ -89,3 +89,31 @@ test('Swedish mobile header keeps search separate from the star count', async ({
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('translation notices link the same English page and report only public details', async ({page}) => {
+  const notice = page.locator('[data-translation-notice]');
+  for (const locale of ['sv']) {
+    await page.goto(`${locale}/features/live-delay?private=do-not-share#demo`);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('Rapportera översättningsfel');
+    for (const width of [997, 1280, 390]) {
+      await page.setViewportSize({width, height: 820});
+      const unobscured = await notice.evaluate(node => [...node.children].every(child => {
+        const rect = child.getBoundingClientRect();
+        return child.contains(document.elementFromPoint(rect.left + 2, rect.top + rect.height / 2));
+      }));
+      expect(unobscured, `translation notice at ${width}px`).toBe(true);
+    }
+    const links = notice.getByRole('link');
+    const report = new URL(await links.last().getAttribute('href'));
+    expect(report.pathname).toBe('/Nicxe/f1_sensor/issues/new');
+    expect(report.searchParams.get('template')).toBe('translation.yml');
+    expect(report.searchParams.get('language')).toBe(locale);
+    expect(report.searchParams.get('page')).toMatch(new RegExp(`/${locale}/features/live-delay$`));
+    expect(report.href).not.toContain('do-not-share');
+    await links.first().click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveURL(/\/f1_sensor\/features\/live-delay$/);
+    await expect(notice).toHaveCount(0);
+  }
+});

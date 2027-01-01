@@ -13,6 +13,13 @@ def locale_catalog(root: Path) -> Path:
     return root / "i18n" / "locales.json"
 
 
+def new_glossary(root: Path, locale: str, language: str) -> dict:
+    template = json.loads(
+        (root / "i18n/glossary/template.json").read_text(encoding="utf-8")
+    )
+    return dict(template, locale=locale, language=language)
+
+
 def initialize(root: Path, locale: str, label: str, language: str) -> dict:
     if locale in {"", "en"} or not locale.replace("-", "").isalnum():
         raise ValueError("locale must be a non-English alphanumeric locale code")
@@ -30,11 +37,7 @@ def initialize(root: Path, locale: str, label: str, language: str) -> dict:
 
     glossary_path = root / "i18n" / "glossary" / f"{locale}.json"
     if not glossary_path.exists():
-        template = json.loads(
-            (root / "i18n/glossary/template.json").read_text(encoding="utf-8")
-        )
-        template["locale"] = locale
-        template["language"] = language
+        template = new_glossary(root, locale, language)
         glossary_path.write_text(
             json.dumps(template, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )

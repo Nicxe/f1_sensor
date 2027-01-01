@@ -35,8 +35,8 @@ on:
           - selected_files
       files:
         description: Space-separated docs/blog paths when selected_files is used
-        required: true
-        default: all_changed_docs
+        required: false
+        default: ''
         type: string
       mode:
         description: Translate and upload an artifact, or write files and open a PR
@@ -63,9 +63,6 @@ jobs:
       source_branch: ${{ inputs.source_branch }}
       locale: ${{ inputs.locale_scope == 'all_existing' && 'all_existing' || inputs.locale }}
       files: ${{ inputs.file_scope == 'all_changed_docs' && 'all_changed_docs' || inputs.files }}
-      operation: update_locale
-      language: English
-      label: EN
       model: gpt-5.4-mini
       mode: ${{ inputs.mode }}
       translation_run_id: ${{ inputs.translation_run_id }}

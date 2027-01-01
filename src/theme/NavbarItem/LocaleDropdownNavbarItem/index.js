@@ -1,3 +1,4 @@
+import {translate} from '@docusaurus/Translate';
 import React from 'react';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {useAlternatePageUtils} from '@docusaurus/theme-common/internal';
@@ -19,5 +20,6 @@ export default function LocaleDropdown({mobile, queryString, dropdownItemsBefore
     'aria-current': locale === currentLocale ? 'true' : undefined,
     className: locale === currentLocale ? (mobile ? 'menu__link--active' : 'dropdown__link--active') : '',
   }));
-  return <DropdownNavbarItem {...props} mobile={mobile} label={<><Flag/><span>{currentLocale.toUpperCase()}</span></>} items={[...dropdownItemsBefore, ...items, ...dropdownItemsAfter]}/>;
+  const languageLabel = translate({id: "website.languageMenu", message: "Language / Språk"});
+  return <DropdownNavbarItem {...props} aria-label={languageLabel} mobile={mobile} label={<><Flag/><span>{currentLocale.toUpperCase()}</span></>} items={[...dropdownItemsBefore, ...items, ...dropdownItemsAfter]}/>;
 }
