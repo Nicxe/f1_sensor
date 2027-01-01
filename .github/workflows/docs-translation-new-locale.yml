@@ -41,6 +41,10 @@ on:
         default: ''
         type: string
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   new_locale:
     uses: ./.github/workflows/docs-translation-core.yml
