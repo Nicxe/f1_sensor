@@ -773,40 +773,36 @@ def gate_errors(selected: dict, results: dict, reused=()) -> list[str]:
 
 def changed_files(event: dict, event_name: str) -> list[str] | None:
     try:
+        diff_specs: list[list[str]] = []
         if event_name == "pull_request":
             pr = event["pull_request"]
-            args = [f"{pr['base']['sha']}...{pr['head']['sha']}"]
+            diff_specs.append([f"{pr['base']['sha']}...{pr['head']['sha']}"])
+            base_ref = pr.get("base", {}).get("ref")
+            if base_ref:
+                diff_specs.append([f"origin/{base_ref}", "HEAD"])
         elif event_name == "push" and set(event.get("before", "0")) != {"0"}:
-            args = [event["before"], event["after"]]
+            diff_specs.append([event["before"], event["after"]])
         else:
             return None
-        try:
-            result = subprocess.run(
-                ["git", "diff", "--no-renames", "--name-only", "-z", *args],
-                check=True,
-                capture_output=True,
-            )
-        except subprocess.CalledProcessError:
-            if event_name != "pull_request":
-                raise
+        if event_name == "pull_request":
             parents = subprocess.check_output(
                 ["git", "show", "-s", "--format=%P", "HEAD"], text=True
             ).split()
-            if len(parents) < 2:
-                raise
-            result = subprocess.run(
-                [
-                    "git",
-                    "diff",
-                    "--no-renames",
-                    "--name-only",
-                    "-z",
-                    f"{parents[0]}...{parents[1]}",
-                ],
-                check=True,
-                capture_output=True,
-            )
-        return [p for p in result.stdout.decode().split("\0") if p]
+            if len(parents) >= 2:
+                diff_specs.append([f"{parents[0]}...{parents[1]}"])
+            if parents:
+                diff_specs.append([f"{parents[0]}...HEAD"])
+        for args in diff_specs:
+            try:
+                result = subprocess.run(
+                    ["git", "diff", "--no-renames", "--name-only", "-z", *args],
+                    check=True,
+                    capture_output=True,
+                )
+                return [p for p in result.stdout.decode().split("\0") if p]
+            except subprocess.CalledProcessError:
+                continue
+        return None
     except (subprocess.CalledProcessError, KeyError):
         return None
 
