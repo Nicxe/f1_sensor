@@ -213,19 +213,24 @@ Claude remains disabled until a separate fallback decision is made. The GitHub
 Actions workflow will be manual and sample-scoped until the generated Swedish
 pages have passed human review.
 
-The manual workflow is `.github/workflows/docs-translation.yml`. It requires
-the existing `OPENAI_KEY` Actions secret and accepts a space-separated list of
-`docs/` or `blog/` files. For an existing locale, use `all_changed_docs` to
-discover every Markdown/MDX file and let the manifest filter the request to new
-or changed units. Set `locale` to `all_existing` to run that update across every
-configured non-English locale in one workflow and one review PR. Its default
-`translate_only` mode calls OpenAI once per locale, uploads
-the structured result as an artifact and does not modify any locale. To avoid
-paying for the same translation twice, copy that run's ID into
-`translation_run_id` when running `write_pr`; the workflow then reuses the
-artifact instead of calling OpenAI again. Without a run ID, `write_pr` performs
-a new provider run. It does not run on pushes and does not merge or publish a
-PR.
+The manual workflows are split to keep the form unambiguous:
+
+- `.github/workflows/docs-translation.yml` — **Update documentation
+  translations**. Choose `all_existing` to update every configured
+  non-English locale, or `one_locale` and enter a code such as `sv` or `nl`.
+  `all_changed_docs` scans every Markdown/MDX file and the manifest limits the
+  provider request to new or changed units.
+- `.github/workflows/docs-translation-new-locale.yml` — **Add a new
+  documentation language**. Enter the new locale code, language name and menu
+  label. It always starts from the complete English documentation; there is no
+  irrelevant file or update-locale field in this form.
+
+Both workflows use `translate_only` for the first run. It calls OpenAI once per
+locale, uploads the structured result as an artifact and does not modify any
+locale. For the second run, choose `write_pr` and copy the first run's ID into
+`translation_run_id`; the artifact is reused and the same content is not sent
+to OpenAI again. Without a run ID, `write_pr` performs a new provider run. The
+workflows do not run on pushes and do not merge or publish a PR.
 
 ### Branch and locale operations
 

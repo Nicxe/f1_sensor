@@ -26,7 +26,6 @@ JOBS = (
 )
 RUNTIME = {"lint", "backend", "frontend", "translations", "validation", "package"}
 SHARED_POLICY = {
-    "scripts/ci_policy.py",
     "scripts/ci_reuse.py",
     "scripts/verification.py",
     "scripts/verify_dev.py",
@@ -40,6 +39,10 @@ SHARED_POLICY = {
     ".github/workflows/ci.yml",
     ".github/workflows/development.yml",
     ".github/workflows/release-pipeline.yml",
+}
+CI_POLICY = {
+    "scripts/ci_policy.py",
+    "ci_tests/test_ci_policy.py",
 }
 AUDIT_POLICY = {
     "quality/npm-audit-policy.json",
@@ -55,7 +58,22 @@ DOCUMENTATION_WORKFLOWS = {
     ".github/workflows/documentation.yml",
     ".github/workflows/documentation-publication.yml",
     ".github/workflows/deploy.yml",
+    # Documentation translation entry points and their reusable core only
+    # affect documentation generation and workflow automation. Keep them out
+    # of the integration/backend test matrix.
+    ".github/workflows/docs-translation.yml",
+    ".github/workflows/docs-translation-new-locale.yml",
+    ".github/workflows/docs-translation-core.yml",
 }
+DOCUMENTATION_PATH_PREFIXES = (
+    "docs/",
+    "i18n/",
+    "blog/",
+    "scripts/docs/",
+    "src/",
+    "static/",
+    "docs-tests/",
+)
 AUTOMATION_WORKFLOWS = {
     ".github/workflows/dependabot-automerge.yml",
     ".github/workflows/automation-tests.yml",
@@ -586,6 +604,10 @@ def select_jobs(
             selected.add("automation")
         if path in NPM_INPUTS and npm_only:
             selected.update(NPM_CHECKS)
+        elif path in CI_POLICY:
+            # The policy is exercised by its unit tests and automation checks;
+            # it does not change the integration runtime or browser surface.
+            selected.update(("lint", "automation"))
         elif (
             path in SHARED_POLICY
             or path.startswith("requirements/")
@@ -661,7 +683,7 @@ def select_jobs(
         elif path.startswith("blueprints/"):
             selected.update(("blueprints", "documentation"))
         elif (
-            path.startswith(("docs/", "src/", "static/", "docs-tests/"))
+            path.startswith(DOCUMENTATION_PATH_PREFIXES)
             or path.startswith(("docusaurus.config.", "sidebars.", "playwright.docs."))
             or path.endswith(".md")
         ):
@@ -736,19 +758,36 @@ def gate_errors(selected: dict, results: dict, reused=()) -> list[str]:
 
 def changed_files(event: dict, event_name: str) -> list[str] | None:
     try:
+        diff_specs: list[list[str]] = []
         if event_name == "pull_request":
             pr = event["pull_request"]
-            args = [f"{pr['base']['sha']}...{pr['head']['sha']}"]
+            diff_specs.append([f"{pr['base']['sha']}...{pr['head']['sha']}"])
+            base_ref = pr.get("base", {}).get("ref")
+            if base_ref:
+                diff_specs.append([f"origin/{base_ref}", "HEAD"])
         elif event_name == "push" and set(event.get("before", "0")) != {"0"}:
-            args = [event["before"], event["after"]]
+            diff_specs.append([event["before"], event["after"]])
         else:
             return None
-        result = subprocess.run(
-            ["git", "diff", "--no-renames", "--name-only", "-z", *args],
-            check=True,
-            capture_output=True,
-        )
-        return [p for p in result.stdout.decode().split("\0") if p]
+        if event_name == "pull_request":
+            parents = subprocess.check_output(
+                ["git", "show", "-s", "--format=%P", "HEAD"], text=True
+            ).split()
+            if len(parents) >= 2:
+                diff_specs.append([f"{parents[0]}...{parents[1]}"])
+            if parents:
+                diff_specs.append([f"{parents[0]}...HEAD"])
+        for args in diff_specs:
+            try:
+                result = subprocess.run(
+                    ["git", "diff", "--no-renames", "--name-only", "-z", *args],
+                    check=True,
+                    capture_output=True,
+                )
+                return [p for p in result.stdout.decode().split("\0") if p]
+            except subprocess.CalledProcessError:
+                continue
+        return None
     except (subprocess.CalledProcessError, KeyError):
         return None
 

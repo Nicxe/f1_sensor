@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import json
 import os
 import re
+import time
 from typing import Any
 import urllib.error
 import urllib.request
@@ -193,15 +194,24 @@ class OpenAIProvider:
             },
             method="POST",
         )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as error:
-            raise ProviderError(
-                f"OpenAI request failed with HTTP {error.code}"
-            ) from error
-        except (urllib.error.URLError, TimeoutError) as error:
-            raise ProviderError("OpenAI request could not be completed") from error
+        retryable_statuses = {429, 500, 502, 503, 504}
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as error:
+                if error.code in retryable_statuses and attempt < 2:
+                    time.sleep(2**attempt)
+                    continue
+                raise ProviderError(
+                    f"OpenAI request failed with HTTP {error.code}"
+                ) from error
+            except (urllib.error.URLError, TimeoutError) as error:
+                if attempt < 2:
+                    time.sleep(2**attempt)
+                    continue
+                raise ProviderError("OpenAI request could not be completed") from error
         try:
             data = json.loads(_output_text(payload))
         except (json.JSONDecodeError, TypeError) as error:
