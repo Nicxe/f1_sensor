@@ -65,6 +65,15 @@ DOCUMENTATION_WORKFLOWS = {
     ".github/workflows/docs-translation-new-locale.yml",
     ".github/workflows/docs-translation-core.yml",
 }
+DOCUMENTATION_PATH_PREFIXES = (
+    "docs/",
+    "i18n/",
+    "blog/",
+    "scripts/docs/",
+    "src/",
+    "static/",
+    "docs-tests/",
+)
 AUTOMATION_WORKFLOWS = {
     ".github/workflows/dependabot-automerge.yml",
     ".github/workflows/automation-tests.yml",
@@ -674,7 +683,7 @@ def select_jobs(
         elif path.startswith("blueprints/"):
             selected.update(("blueprints", "documentation"))
         elif (
-            path.startswith(("docs/", "src/", "static/", "docs-tests/"))
+            path.startswith(DOCUMENTATION_PATH_PREFIXES)
             or path.startswith(("docusaurus.config.", "sidebars.", "playwright.docs."))
             or path.endswith(".md")
         ):
