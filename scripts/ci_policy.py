@@ -780,11 +780,32 @@ def changed_files(event: dict, event_name: str) -> list[str] | None:
             args = [event["before"], event["after"]]
         else:
             return None
-        result = subprocess.run(
-            ["git", "diff", "--no-renames", "--name-only", "-z", *args],
-            check=True,
-            capture_output=True,
-        )
+        try:
+            result = subprocess.run(
+                ["git", "diff", "--no-renames", "--name-only", "-z", *args],
+                check=True,
+                capture_output=True,
+            )
+        except subprocess.CalledProcessError:
+            if event_name != "pull_request":
+                raise
+            parents = subprocess.check_output(
+                ["git", "show", "-s", "--format=%P", "HEAD"], text=True
+            ).split()
+            if len(parents) < 2:
+                raise
+            result = subprocess.run(
+                [
+                    "git",
+                    "diff",
+                    "--no-renames",
+                    "--name-only",
+                    "-z",
+                    f"{parents[0]}...{parents[1]}",
+                ],
+                check=True,
+                capture_output=True,
+            )
         return [p for p in result.stdout.decode().split("\0") if p]
     except (subprocess.CalledProcessError, KeyError):
         return None
