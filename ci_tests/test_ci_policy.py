@@ -424,6 +424,17 @@ class PolicyTests(unittest.TestCase):
         )
         self.assertEqual({k for k, v in selected.items() if v}, {"documentation"})
 
+    def test_documentation_tooling_paths_do_not_require_backend(self):
+        for path in [
+            "i18n/AUTOMATED_TRANSLATION.md",
+            "scripts/docs/translation_pipeline/provider.py",
+        ]:
+            selected = select_jobs([path], {}, "push", "dev")
+            self.assertEqual(
+                {job for job, enabled in selected.items() if enabled},
+                {"documentation"},
+            )
+
     def test_translation_workflows_do_not_require_backend(self):
         for path in [
             ".github/workflows/docs-translation.yml",
