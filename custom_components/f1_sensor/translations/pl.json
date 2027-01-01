@@ -1,1 +1,479 @@
-{}
+{
+  "config": {
+    "step": {
+      "reauth_confirm": {
+        "data_description": {
+          "start_f1tv_pairing": "Zalecana ścieżka. Połącz konto Formula 1, aby korzystać z Replay Mode i danych archiwalnych. Darmowe konto wystarczy do odtwarzania; dodatkowe dane na żywo zależą od uprawnień konta i dostępności sesji. Publiczny live timing działa bez tego.",
+          "clear_live_timing_auth_header": "Usuń zapisany token autoryzacji F1TV i kontynuuj korzystanie z publicznego live timing. Tryb odtwarzania i materiały archiwalne będą niedostępne.",
+          "live_timing_auth_header": "Ręczny zapas, jeśli sparowanie przez Token Helper nie działa. Wklej nowy pełny token Bearer tylko jako zaawansowany plan awaryjny."
+        },
+        "title": "Zaktualizuj autoryzację F1TV live timing",
+        "data": {
+          "live_timing_auth_header": "Ręczny zapas: wartość autoryzacji F1TV",
+          "clear_live_timing_auth_header": "Wyczyść wartość autoryzacji F1TV",
+          "start_f1tv_pairing": "Zalecane: połącz dostęp do F1TV z Token Helper"
+        }
+      },
+      "f1tv_pairing": {
+        "description": "Użyj F1TV Token Helper, aby połączyć konto Formula 1. Darmowe konto wystarczy do Replay Mode; dodatkowe dane na żywo zależą od uprawnień konta i dostępności sesji. Publiczny live timing działa bez tokena. To sparowanie wygaśnie {expires_at}.",
+        "title": "Połącz dostęp do F1TV"
+      },
+      "user": {
+        "title": "Konfiguracja F1 Sensor",
+        "data": {
+          "sensor_name": "Nazwa urządzenia",
+          "enabled_sensors": "Włączone czujniki",
+          "install_dashboard_cards": "Zainstaluj kartę pulpitu F1 Sensor",
+          "operation_mode": "Tryb działania",
+          "replay_file": "Ścieżka do zrzutu Replay",
+          "enable_race_control": "Włącz live F1 API (Race Control/Track/Session)",
+          "race_week_start_day": "Pierwszy dzień tygodnia wyścigowego",
+          "live_timing_auth_header": "Ręczna kopia zapasowa: wartość autoryzacji F1TV",
+          "clear_live_timing_auth_header": "Wyczyść wartość autoryzacji F1TV",
+          "start_f1tv_pairing": "Zalecane: połącz dostęp do F1TV za pomocą Token Helper"
+        },
+        "data_description": {
+          "operation_mode": "Wybierz Live, aby połączyć się z Formula 1 SignalR, albo Development, aby odtworzyć lokalnie zapisany zrzut.",
+          "replay_file": "Bezwzględna ścieżka do zapisanego pliku zrzutu SignalR. Wymagane tylko w trybie Development.",
+          "install_dashboard_cards": "Rejestruje modułową kartę F1 Sensor w Home Assistant. Wyłącz to, jeśli używasz tylko encji i automatyzacji. Po ponownym załadowaniu przeglądarki pulpity korzystające z modułowej karty nie będą już jej wyświetlać.",
+          "enable_race_control": "Łączy się z Formula 1 Live Timing przez SignalR, aby odbierać aktualizacje na żywo. Jeśli wyłączone, te sensory na żywo nie są tworzone.",
+          "start_f1tv_pairing": "Zalecana opcja. Połącz swoje konto Formula 1 dla trybu Replay i danych archiwalnych. Darmowe konto wystarczy do replay; dodatkowe dane na żywo zależą od uprawnień konta i dostępności sesji. Publiczny live timing działa bez tego.",
+          "race_week_start_day": "Wybierz, czy tydzień wyścigowy ma zaczynać się w sobotę, niedzielę czy w poniedziałek.",
+          "live_timing_auth_header": "Ręczna kopia zapasowa, jeśli parowanie z Token Helper nie działa. Wklej pełny token Bearer z F1TV Token Helper tylko jako zaawansowane obejście. Pozostaw puste, aby używać publicznego live timing bez Replay Mode lub archiwalnych multimediów."
+        },
+        "description": "Karta F1 Sensor pobiera dane automatycznie. Opcja tylko włączonych czujników kontroluje jedynie encje widoczne w Home Assistant. Zachowaj czujniki używane przez starsze karty, szablony lub automatyzacje. Dostęp do Live Timing i F1TV zależy od osobnych ustawień."
+      },
+      "reconfigure": {
+        "title": "Ponownie skonfiguruj F1 Sensor",
+        "data": {
+          "sensor_name": "Nazwa urządzenia",
+          "enabled_sensors": "Włączone sensory",
+          "operation_mode": "Tryb działania",
+          "replay_file": "Ścieżka pliku zrzutu do odtwarzania",
+          "race_week_start_day": "Pierwszy dzień tygodnia wyścigowego",
+          "live_timing_auth_header": "Ręczna kopia zapasowa: wartość autoryzacji F1TV",
+          "clear_live_timing_auth_header": "Wyczyść wartość autoryzacji F1TV",
+          "start_f1tv_pairing": "Zalecane: Połącz dostęp do F1TV za pomocą Token Helper",
+          "enable_race_control": "Włącz F1 API na żywo",
+          "install_dashboard_cards": "Zainstaluj kartę dashboardu F1 Sensor"
+        },
+        "data_description": {
+          "race_week_start_day": "Wybierz, czy tydzień wyścigowy zaczyna się w sobotę, niedzielę czy poniedziałek.",
+          "clear_live_timing_auth_header": "Usuń zapisaną wartość autoryzacji F1TV i kontynuuj z publicznym live timing. Replay Mode i archiwalne media będą niedostępne.",
+          "start_f1tv_pairing": "Zalecana ścieżka. Połącz swoje konto Formula 1, aby korzystać z Replay Mode i danych archiwalnych. Darmowe konto wystarczy do odtwarzania; dodatkowe dane na żywo zależą od uprawnień konta i dostępności sesji. Publiczny live timing działa bez tego.",
+          "live_timing_auth_header": "Ręczny zapas, jeśli sparowanie przez Token Helper nie działa. Wklej nowy pełny token Bearer tylko jako zaawansowany plan awaryjny. Pozostaw puste, aby zachować bieżącą wartość.",
+          "operation_mode": "Wybierz Live, aby połączyć się z Formula 1 SignalR, albo Development, aby odtwarzać lokalnie zapisany zrzut.",
+          "replay_file": "Bezwzględna ścieżka do zapisanego pliku zrzutu SignalR. Wymagana tylko w trybie Development.",
+          "enable_race_control": "Łączy się z Formula 1 Live Timing, aby odbierać aktualizacje na żywo. Jeśli wyłączone, te czujniki na żywo nie zostaną utworzone.",
+          "install_dashboard_cards": "Rejestruje modułową kartę F1 Sensor w Home Assistant. Wyłącz ją, jeśli używasz tylko encji i automatyzacji. Po odświeżeniu przeglądarki pulpity korzystające z modułowej karty nie będą jej już wyświetlać."
+        },
+        "description": "Karta F1 Sensor pobiera dane automatycznie. Opcja „Tylko włączone sensory” kontroluje wyłącznie encje widoczne w Home Assistant. Zachowaj sensory używane przez starsze karty, szablony lub automatyzacje. Dostęp do Live Timing i F1TV podlega osobnym ustawieniom."
+      },
+      "sensor_review": {
+        "description": "Usunięto sensory z poprzedniego wyboru: {removed_sensors}. Starsze karty, szablony i automatyzacje korzystające z tych encji mogą przestać działać. Zwykłe wyłączenie w Home Assistant zachowuje metadane rejestru. Usunięcie sensorów przez ten wybór integracji może usunąć ich wpisy rejestru; ponowne utworzenie ich później może zmienić niestandardowe nazwy i identyfikatory encji. Pozostałe ustawienia i zapisane dane zostaną zachowane.",
+        "title": "Sprawdź zmiany czujników",
+        "data": {
+          "confirm": "Potwierdź zmiany czujników"
+        }
+      }
+    },
+    "abort": {
+      "reconfigure_successful": "F1 Sensor został pomyślnie ponownie skonfigurowany.",
+      "f1tv_pairing_unavailable": "Parowanie F1TV nie jest dostępne w tej wersji.",
+      "f1tv_pairing_failed": "Parowanie F1TV nie zostało ukończone. Rozpocznij nową sesję parowania i spróbuj ponownie."
+    },
+    "error": {
+      "invalid_auth_header": "Wprowadź prawidłową wartość tokenu Bearer.",
+      "auth_token_missing_exp": "Token nie zawiera czasu wygaśnięcia.",
+      "auth_token_expired": "Token wygasł.",
+      "auth_token_expiring_soon": "Token wygasa zbyt szybko. Wygeneruj nowy token i spróbuj ponownie.",
+      "replay_required": "Wybierz plik zrzutu replay, gdy włączony jest tryb deweloperski.",
+      "replay_missing": "Nie znaleziono pliku zrzutu replay lub nie można go odczytać.",
+      "auth_header_required": "Wprowadź wartość autoryzacji F1TV lub wybierz wyczyszczenie.",
+      "confirmation_required": "Potwierdź sprawdzone opcje przed zapisaniem.",
+      "invalid_choice": "Wybierz prawidłową konfigurację."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "marshal_flags": {
+        "name": "Flagi dyrekcji wyścigu w Replay Mode",
+        "state": {
+          "active": "Aktywny",
+          "clear": "Zielono"
+        }
+      },
+      "race_control": {
+        "name": "Race control"
+      },
+      "f1tv_token_status": {
+        "state": {
+          "expired": "Wygasł",
+          "not_configured": "Nie skonfigurowano",
+          "expiring_soon": "Wkrótce wygaśnie",
+          "invalid": "Nieprawidłowy",
+          "rejected": "Odrzucony",
+          "valid": "Prawidłowy"
+        },
+        "name": "Stan tokena F1TV"
+      },
+      "straight_mode": {
+        "name": "Tryb prosty",
+        "state": {
+          "normal_grip": "Normalna przyczepność",
+          "low_grip": "Niska przyczepność",
+          "disabled": "Wyłączone"
+        }
+      },
+      "current_tyres": {
+        "name": "Aktualne opony"
+      },
+      "tyre_statistics": {
+        "name": "Statystyki opon"
+      },
+      "team_radio": {
+        "name": "Team radio"
+      },
+      "championship_prediction_teams": {
+        "name": "Prognoza mistrzostw (zespoły)"
+      },
+      "fia_documents": {
+        "name": "Decyzje FIA"
+      },
+      "live_timing_mode": {
+        "name": "Tryb pomiaru czasu na żywo"
+      },
+      "track_limits": {
+        "name": "Limity toru"
+      },
+      "investigations": {
+        "name": "Dochodzenia i kary"
+      },
+      "session_time_elapsed": {
+        "name": "Czas sesji upłynął"
+      },
+      "race_time_to_three_hour_limit": {
+        "name": "Czas do limitu 3 godzin"
+      },
+      "driver_list": {
+        "name": "Lista kierowców"
+      },
+      "teammate_duels": {
+        "name": "Pojedynki z zespołowym kolegą"
+      },
+      "top_three_p2": {
+        "name": "Top 3 (P2)"
+      },
+      "top_three_p3": {
+        "name": "Top 3 (P3)"
+      },
+      "f1tv_token_expires_at": {
+        "name": "Token F1TV wygasa o"
+      },
+      "driver_positions": {
+        "name": "Pozycje kierowców"
+      },
+      "favorite_driver": {
+        "name": "Ulubiony kierowca"
+      },
+      "starting_grid": {
+        "name": "Startowa kolejność"
+      },
+      "track_status": {
+        "name": "Stan toru"
+      },
+      "session_status": {
+        "name": "Stan sesji"
+      },
+      "session_time_remaining": {
+        "name": "Pozostały czas sesji"
+      },
+      "race_lap_count": {
+        "name": "Liczba okrążeń wyścigu"
+      },
+      "driver_points_progression": {
+        "name": "Postęp punktowy kierowcy"
+      },
+      "next_race": {
+        "name": "Następny wyścig"
+      },
+      "track_time": {
+        "name": "Czas na torze"
+      },
+      "current_season": {
+        "name": "Obecny sezon"
+      },
+      "driver_standings": {
+        "name": "Klasyfikacja kierowców"
+      },
+      "constructor_standings": {
+        "name": "Klasyfikacja konstruktorów"
+      },
+      "weather": {
+        "name": "Pogoda"
+      },
+      "track_weather": {
+        "name": "Pogoda na torze"
+      },
+      "session_rain_risk": {
+        "name": "Ryzyko deszczu w sesji"
+      },
+      "current_session": {
+        "name": "Obecna sesja"
+      },
+      "last_race_results": {
+        "name": "Wyniki ostatniego wyścigu"
+      },
+      "season_results": {
+        "name": "Wyniki sezonu"
+      },
+      "sprint_results": {
+        "name": "Wyniki sprintu"
+      },
+      "lap_position_progression": {
+        "name": "Przebieg pozycji na okrążeniach"
+      },
+      "top_three_p1": {
+        "name": "Pierwsza trójka (P1)"
+      },
+      "pitstops": {
+        "name": "Pit stopy"
+      },
+      "championship_prediction_drivers": {
+        "name": "Prognoza mistrzostw (kierowcy)"
+      },
+      "constructor_points_progression": {
+        "name": "Przebieg punktacji konstruktorów"
+      },
+      "replay_status": {
+        "name": "Status powtórki"
+      }
+    },
+    "button": {
+      "replay_load": {
+        "name": "Wczytaj sesję"
+      },
+      "replay_play": {
+        "name": "Odtwórz"
+      },
+      "replay_pause": {
+        "name": "Pauza"
+      },
+      "replay_back_30": {
+        "name": "Wstecz 30 sekund"
+      },
+      "replay_forward_30": {
+        "name": "Do przodu 30 sekund"
+      },
+      "replay_stop": {
+        "name": "Zatrzymaj"
+      },
+      "replay_refresh": {
+        "name": "Odśwież sesje"
+      },
+      "jolpica_ua_test": {
+        "name": "Test user-agenta Jolpica"
+      },
+      "clear_f1tv_access": {
+        "name": "Wyczyść dostęp do F1TV"
+      },
+      "refresh_f1tv_access": {
+        "name": "Odśwież dostęp do F1TV"
+      },
+      "delay_calibration_match": {
+        "name": "Opóźnienie transmisji na żywo"
+      }
+    },
+    "switch": {
+      "delay_calibration": {
+        "name": "Kalibracja opóźnienia"
+      },
+      "no_spoiler_mode": {
+        "name": "Tryb bez spoilerów"
+      }
+    },
+    "binary_sensor": {
+      "safety_car": {
+        "name": "Safety Car"
+      },
+      "race_week": {
+        "name": "Tydzień wyścigowy"
+      },
+      "live_timing_online": {
+        "name": "Live timing online"
+      },
+      "on_track_incident": {
+        "name": "Incydent na torze"
+      },
+      "possible_on_track_incident": {
+        "name": "Możliwy incydent na torze"
+      },
+      "formation_start": {
+        "name": "Start formujący"
+      },
+      "overtake_mode": {
+        "name": "Tryb wyprzedzania"
+      }
+    },
+    "number": {
+      "live_delay": {
+        "name": "Opóźnienie na żywo"
+      }
+    },
+    "media_player": {
+      "replay_player": {
+        "name": "Odtwarzacz powtórek"
+      }
+    },
+    "select": {
+      "favorite_driver": {
+        "name": "Ulubiony kierowca"
+      },
+      "live_delay_reference": {
+        "name": "Odwołanie do opóźnienia na żywo"
+      },
+      "replay_year": {
+        "name": "Rok powtórki"
+      },
+      "replay_session": {
+        "name": "Sesja powtórki"
+      },
+      "replay_start_reference": {
+        "name": "Odwołanie do startu powtórki"
+      }
+    },
+    "weather": {
+      "weather": {
+        "name": "Pogoda"
+      }
+    },
+    "calendar": {
+      "season_calendar": {
+        "name": "Kalendarz sezonu"
+      }
+    }
+  },
+  "services": {
+    "clear_race_control_log": {
+      "description": "Wyczyść zapisane komunikaty Race control dla jednej instalacji F1 Sensor. Podaj albo encję sensora, albo wpis konfiguracji.",
+      "fields": {
+        "entity_id": {
+          "name": "Encja Race control",
+          "description": "Sensor Race control dla tej instalacji. Pomiń, gdy używasz entry_id."
+        },
+        "entry_id": {
+          "name": "Wpis konfiguracyjny F1 Sensor",
+          "description": "Użyj tego zamiast entity_id, gdy nie jest udostępniony żaden sensor Race control. Podaj jeden adres."
+        }
+      },
+      "name": "Wyczyść log kontroli wyścigu"
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "race_week_started": "Rozpoczął się tydzień wyścigowy",
+      "race_week_ended": "Tydzień wyścigowy się zakończył",
+      "safety_car_deployed": "Wyjechał Safety Car",
+      "safety_car_cleared": "Safety Car zjechał",
+      "possible_on_track_incident_detected": "Wykryto możliwy incydent na torze",
+      "possible_on_track_incident_cleared": "Możliwy incydent na torze został odwołany",
+      "on_track_incident_detected": "Wykryto incydent na torze",
+      "on_track_incident_cleared": "Incydent na torze został odwołany",
+      "formation_start_ready": "Gotowość do startu formującego",
+      "overtake_mode_enabled": "Tryb wyprzedzania włączony",
+      "overtake_mode_disabled": "Tryb wyprzedzania wyłączony",
+      "session_live": "Sesja ruszyła na żywo",
+      "track_status_clear": "Status toru: czysto",
+      "track_status_yellow": "Status toru: żółta flaga",
+      "track_status_safety_car": "Status toru: samochód bezpieczeństwa",
+      "track_status_vsc": "Status toru: wirtualny samochód bezpieczeństwa",
+      "track_status_red_flag": "Status toru: czerwona flaga",
+      "new_race_control_message": "Nowa wiadomość Race Control",
+      "new_fia_document": "Opublikowano nowy dokument FIA",
+      "investigation_changed": "Status dochodzenia został zmieniony",
+      "new_team_radio": "Nowa wiadomość team radio",
+      "favorite_driver_position_gained": "Ulubiony kierowca zyskał pozycję",
+      "favorite_driver_position_lost": "Ulubiony kierowca stracił pozycję",
+      "favorite_driver_entered_pits": "Ulubiony kierowca zjechał do pit lane",
+      "favorite_driver_exited_pits": "Ulubiony kierowca wyjechał z pit lane",
+      "favorite_driver_retired": "Ulubiony kierowca wycofał się",
+      "live_timing_online": "Live timing jest dostępny",
+      "live_timing_offline": "Live timing jest niedostępny"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "operation_mode": "Tryb pracy",
+          "replay_file": "Ścieżka pliku Replay dump",
+          "install_dashboard_cards": "Zainstaluj kartę panelu F1 Sensor",
+          "enabled_sensors": "Wybrane sensory",
+          "enable_race_control": "Włącz API F1 na żywo",
+          "race_week_start_day": "Pierwszy dzień tygodnia wyścigowego"
+        },
+        "data_description": {
+          "operation_mode": "Wybierz tryb Live lub lokalny replay Development.",
+          "install_dashboard_cards": "Rejestruje modułową kartę F1 Sensor w Home Assistant. Wyłącz ją, jeśli używasz tylko encji i automatyzacji. Po odświeżeniu przeglądarki pulpity korzystające z modułowej karty przestaną ją wyświetlać.",
+          "enable_race_control": "Łącz się z Formula 1 Live Timing tylko wtedy, gdy włączone są funkcje na żywo.",
+          "race_week_start_day": "Wybierz, czy tydzień wyścigowy zaczyna się w sobotę, niedzielę czy poniedziałek.",
+          "replay_file": "Bezwzględna ścieżka do pliku replay dump, używana tylko w trybie deweloperskim."
+        },
+        "title": "Skonfiguruj funkcje F1 Sensor",
+        "description": "Karta F1 Sensor pobiera dane automatycznie. Opcja Wybrane sensory kontroluje tylko encje udostępniane w Home Assistant. Zachowaj sensory używane przez starsze karty, szablony lub automatyzacje. Dostęp do live timing i F1TV podlega osobnym ustawieniom."
+      },
+      "sensor_review": {
+        "title": "Sprawdź zmiany sensorów",
+        "description": "Sensory usunięte z poprzedniego wyboru: {removed_sensors}. Starsze karty, szablony i automatyzacje korzystające z tych encji mogą przestać działać. Standardowe wyłączenie w Home Assistant zachowuje metadane rejestru. Usunięcie sensorów przez ten wybór integracji może usunąć ich wpisy rejestru; ponowne utworzenie ich później może zmienić nazwy niestandardowe i identyfikatory encji. Pozostałe ustawienia i zapisane dane zostaną zachowane.",
+        "data": {
+          "confirm": "Potwierdź zmiany sensorów"
+        }
+      }
+    },
+    "error": {
+      "replay_required": "Wybierz plik zrzutu replay, gdy włączony jest tryb deweloperski.",
+      "replay_missing": "Nie znaleziono pliku zrzutu replay lub nie można go odczytać.",
+      "invalid_choice": "Wybierz prawidłową konfigurację.",
+      "confirmation_required": "Potwierdź sprawdzone wybory przed zapisaniem."
+    }
+  },
+  "issues": {
+    "stale_live_data_card_resources": {
+      "title": "Wykryto zasoby starej, samodzielnej karty danych F1 na żywo",
+      "description": "Home Assistant znalazł {stale_resource_count} wpisów zasobów pulpitu wskazujących na stare adresy URL karty F1. Sprawdź zasoby pulpitu i usuń nieaktualne wpisy. Jeśli używasz archiwalnych kart, postępuj zgodnie z instrukcją instalacji archiwum dla ich osobnego adresu URL zasobu. Przeładuj zasoby pulpitu i odśwież przeglądarkę."
+    },
+    "f1tv_token_attention_required": {
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "data_description": {
+              "live_timing_auth_header": "Wklej nową wartość tokenu Bearer z F1TV Token Helper, aby uzyskać dostęp do F1TV.",
+              "clear_live_timing_auth_header": "Usuń zapisany token F1TV i kontynuuj z publicznym live timing. Replay Mode i archiwalne media będą niedostępne.",
+              "start_f1tv_pairing": "Zalecana ścieżka. Uruchom krótkotrwałą sesję parowania i wyślij token z rozszerzenia przeglądarki bez ręcznego kopiowania."
+            },
+            "title": "Zaktualizuj token F1TV do pomiaru czasu na żywo",
+            "data": {
+              "start_f1tv_pairing": "Zalecane: połącz dostęp do F1TV za pomocą Token Helper",
+              "live_timing_auth_header": "Wartość autoryzacji F1TV",
+              "clear_live_timing_auth_header": "Wyczyść wartość autoryzacji F1TV"
+            },
+            "description": "Zapisany token F1TV dla {name} wymaga uwagi. Publiczny live timing nadal działa, ale Replay Mode, archiwalne media i dodatkowe dane F1TV na żywo wymagają nowego tokena."
+          },
+          "f1tv_pairing": {
+            "description": "Użyj F1TV Token Helper, aby połączyć swoje konto Formula 1. Bezpłatne konto wystarczy do Replay Mode; dostęp do dodatkowych danych na żywo zależy od uprawnień konta i dostępności sesji. Publiczny pomiar czasu na żywo działa dalej bez tokena. To powiązanie wygaśnie {expires_at}.",
+            "title": "Połącz dostęp F1TV"
+          }
+        }
+      },
+      "title": "Token F1TV live timing wymaga uwagi"
+    }
+  },
+  "exceptions": {
+    "card_data_notification": {
+      "message": "{name} teraz automatycznie dostarcza dane do karty F1 Sensor. Twoje istniejące sensory, ustawienia i automatyzacje nadal działają. Opcjonalnie możesz ograniczyć liczbę sensorów udostępnianych w Home Assistant w [ustawieniach F1 Sensor]({integration_url}) → Konfiguracja. Zachowaj sensory używane przez starsze karty, szablony lub automatyzacje. Nie jest wymagana żadna konfiguracja. Możesz zamknąć ten komunikat; nie pojawi się ponownie po restarcie ani przeładowaniu."
+    },
+    "card_data_notification_title": {
+      "message": "F1 Sensor: automatyczne dane karty"
+    }
+  }
+}

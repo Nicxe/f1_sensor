@@ -11,7 +11,7 @@
           "race_week_start_day": "Første dag i løbsugen",
           "live_timing_auth_header": "Manual backup: F1TV authorization value",
           "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Installer F1 Sensor-dashboardkortet",
           "install_legacy_cards": "Installer ældre dashboardkort",
           "enable_race_control": "Aktivér live F1 API (Race Control/Track/Session)",
           "clear_live_timing_auth_header": "Ryd F1TV-autorisationsværdi"
@@ -19,7 +19,7 @@
         "data_description": {
           "live_timing_auth_header": "Manuel backup hvis Token Helper-parring ikke virker. Indsæt kun hele Bearer-tokenet fra F1TV Token Helper som en avanceret nødløsning. Lad feltet stå tomt for at bruge offentlig live-timing uden Replay Mode eller arkivmedier.",
           "start_f1tv_pairing": "Anbefalet fremgangsmåde: Tilslut din Formula 1-konto for genafspilningstilstand og adgang til arkivdata. En gratis konto er nok til genafspilning; yderligere live-data afhænger af kontoens rettigheder og af, om sessionen er tilgængelig. Offentlig live-timing fortsætter uden konto.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "install_dashboard_cards": "Registrerer det modulære F1 Sensor-kort i Home Assistant. Deaktivér det, hvis du kun bruger enheder og automations. Når du har genindlæst din browser, vil dashboards, der bruger det modulære kort, ikke længere vise det.",
           "install_legacy_cards": "Registrer også de udfasede F1-kort. De er slået fra ved nye installationer; eksisterende installationer beholder deres kort. Kræver installation af dashboardkort. Genindlæs browseren efter ændringen. Hvis valget slås fra, virker ældre kort ikke, før de migreres til F1 Sensor-kortet. Ved flere installationer forbliver ældre kort tilgængelige, så længe en aktiv installation anmoder om dem.",
           "operation_mode": "Vælg Live for at forbinde til Formula 1 SignalR, eller Development for at afspille en gemt dump-fil lokalt.",
           "replay_file": "Absolut sti til en optaget SignalR-dump-fil. Kun nødvendig i Development-tilstand.",
@@ -39,7 +39,7 @@
           "live_timing_auth_header": "Manual backup: F1TV authorization value",
           "clear_live_timing_auth_header": "Clear F1TV authorization value",
           "start_f1tv_pairing": "Recommended: Connect F1TV access with Token Helper",
-          "install_dashboard_cards": "Install bundled dashboard cards",
+          "install_dashboard_cards": "Installer F1 Sensor-dashboardkortet",
           "install_legacy_cards": "Installer ældre dashboardkort",
           "enable_race_control": "Aktivér live F1 API"
         },
@@ -47,7 +47,7 @@
           "live_timing_auth_header": "Manual backup if Token Helper pairing does not work. Paste a new full Bearer token only as an advanced fallback. Leave blank to keep the current value.",
           "clear_live_timing_auth_header": "Fjern den gemte F1TV-godkendelsesværdi og fortsæt med offentlig live-timing. Replay Mode og arkivmedier vil være utilgængelige.",
           "start_f1tv_pairing": "Anbefalet fremgangsmåde. Tilslut din Formula 1-konto for Genafspilningstilstand og arkivdata. En gratis konto er tilstrækkelig til genafspilning; yderligere live-data afhænger af kontotilladelser og sessionernes tilgængelighed. Offentlig live-timing fungerer stadig uden den.",
-          "install_dashboard_cards": "Registers the bundled F1 Sensor cards in Home Assistant. Disable this if you only use entities and automations. Existing F1 dashboard cards will stop working after you reload the browser.",
+          "install_dashboard_cards": "Registrerer det modulære F1 Sensor-kort i Home Assistant. Deaktiver det, hvis du kun bruger enheder og automatiseringer. Når du har genindlæst din browser, vil dashboards, der bruger det modulære kort, ikke længere vise det.",
           "install_legacy_cards": "Registrer også de udfasede F1-kort. De er slået fra ved nye installationer; eksisterende installationer beholder deres kort. Kræver installation af dashboardkort. Genindlæs browseren efter ændringen. Hvis valget slås fra, virker ældre kort ikke, før de migreres til F1 Sensor-kortet. Ved flere installationer forbliver ældre kort tilgængelige, så længe en aktiv installation anmoder om dem.",
           "operation_mode": "Vælg Live for at oprette forbindelse til Formula 1 SignalR, eller Development for at afspille en gemt dumpfil lokalt.",
           "replay_file": "Absolut sti til en optaget SignalR-dumpfil. Kræves kun i Development-tilstand.",
@@ -241,6 +241,16 @@
       },
       "session_rain_risk": {
         "name": "Sessionens regnrisiko"
+      },
+      "teammate_duels": {
+        "name": "Teammate-dueller"
+      },
+      "marshal_flags": {
+        "name": "Replay marshal-flager",
+        "state": {
+          "active": "Aktiv",
+          "clear": "Klart"
+        }
       }
     },
     "media_player": {
@@ -374,7 +384,7 @@
       }
     },
     "stale_live_data_card_resources": {
-      "description": "Home Assistant har stadig forældede Lovelace-ressourcer for det gamle standalone F1-kort ({stale_resource_count} fundet). Disse kan give duplikerede kort eller få F1-kort til at blive synlige, selv efter de medfølgende dashboard-kort er deaktiveret. Fjern det gamle standalone HACS-dashboard-repository og dets forældede Lovelace-ressourcer, genstart Home Assistant eller genindlæs Lovelace-ressourcerne og foretag en hård opdatering af browseren.",
+      "description": "Home Assistant fandt {stale_resource_count} dashboard-ressourceposter, der peger på gamle F1-kort-URL'er. Gennemgå dashboard-ressourcerne, og fjern de forældede poster. Hvis du bruger de arkiverede kort, skal du følge installationsguiden for arkivet for deres separate ressource-URL. Genindlæs dashboard-ressourcerne, og opdater din browser.",
       "title": "Forældede ressourcer til standalone F1 live-datakort fundet"
     }
   },
@@ -385,7 +395,7 @@
           "install_legacy_cards": "Installer ældre dashboardkort",
           "enabled_sensors": "Aktiverede sensorer",
           "enable_race_control": "Aktivér live F1 API",
-          "install_dashboard_cards": "Installer medfølgende dashboard-kort",
+          "install_dashboard_cards": "Installer F1 Sensor-dashboardkortet",
           "race_week_start_day": "Første dag i løbsugen",
           "operation_mode": "Driftsmode",
           "replay_file": "Sti til replay-dump"
@@ -393,7 +403,7 @@
         "data_description": {
           "install_legacy_cards": "Registrer også de udfasede F1-kort. De er slået fra ved nye installationer; eksisterende installationer beholder deres kort. Kræver installation af dashboardkort. Genindlæs browseren efter ændringen. Hvis valget slås fra, virker ældre kort ikke, før de migreres til F1 Sensor-kortet. Ved flere installationer forbliver ældre kort tilgængelige, så længe en aktiv installation anmoder om dem.",
           "enable_race_control": "Opret kun forbindelse til Formula 1 Live Timing, når live-funktioner er aktiveret.",
-          "install_dashboard_cards": "Registrerer de medfølgende F1 Sensor-kort i Home Assistant. Deaktiver dette, hvis du kun bruger enheder og automations. Eksisterende F1-dashboardkort vil holde op med at fungere, når du genindlæser browseren.",
+          "install_dashboard_cards": "Registrerer det modulære F1 Sensor-kort i Home Assistant. Deaktiver det, hvis du kun bruger enheder og automatiseringer. Efter genindlæsning af din browser vil dashboards, der bruger det modulære kort, ikke længere vise det.",
           "race_week_start_day": "Vælg om løbsugen starter lørdag, søndag eller mandag.",
           "operation_mode": "Vælg Live- eller lokal replay i udviklingstilstand.",
           "replay_file": "Absolut sti til et replay-dump, der kun bruges i udviklingstilstand."

@@ -1,0 +1,479 @@
+{
+  "device_automation": {
+    "trigger_type": {
+      "race_week_started": "レースウィークが始まりました",
+      "race_week_ended": "レースウィークが終了しました",
+      "safety_car_deployed": "セーフティカー導入",
+      "safety_car_cleared": "セーフティカー解除",
+      "possible_on_track_incident_detected": "コース上のインシデントの可能性を検知",
+      "possible_on_track_incident_cleared": "コース上のインシデントの可能性を解除",
+      "on_track_incident_detected": "コース上のインシデントを検知",
+      "on_track_incident_cleared": "コース上のインシデントを解除",
+      "formation_start_ready": "フォーメーションラップ開始準備完了",
+      "overtake_mode_enabled": "オーバーテイクモード有効",
+      "overtake_mode_disabled": "オーバーテイクモード無効",
+      "session_live": "セッションがライブになりました",
+      "track_status_clear": "トラック状況: クリア",
+      "track_status_yellow": "トラック状況: イエローフラッグ",
+      "track_status_safety_car": "トラック状況: セーフティカー",
+      "track_status_vsc": "トラック状況: バーチャルセーフティカー",
+      "track_status_red_flag": "トラック状況: レッドフラッグ",
+      "new_race_control_message": "新しいレースコントロールメッセージ",
+      "new_fia_document": "新しいFIA文書が公開されました",
+      "investigation_changed": "調査ステータスが変更されました",
+      "new_team_radio": "新しいチームラジオメッセージ",
+      "favorite_driver_position_gained": "お気に入りドライバーが順位を上げた",
+      "favorite_driver_position_lost": "お気に入りドライバーが順位を落とした",
+      "favorite_driver_entered_pits": "お気に入りドライバーがピットインした",
+      "favorite_driver_exited_pits": "お気に入りドライバーがピットアウトした",
+      "favorite_driver_retired": "お気に入りドライバーがリタイアした",
+      "live_timing_online": "ライブタイミングがオンラインになった",
+      "live_timing_offline": "ライブタイミングがオフラインになった"
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "F1 Sensor のセットアップ",
+        "data": {
+          "sensor_name": "デバイス名",
+          "enabled_sensors": "有効なセンサー",
+          "operation_mode": "動作モード",
+          "replay_file": "リプレイダンプのパス",
+          "enable_race_control": "ライブF1 APIを有効にする（Race Control/Track/Session）",
+          "install_dashboard_cards": "F1 Sensor ダッシュボードカードをインストールする",
+          "race_week_start_day": "レース週の開始日",
+          "live_timing_auth_header": "手動バックアップ: F1TV認証値",
+          "clear_live_timing_auth_header": "F1TV認証値をクリア",
+          "start_f1tv_pairing": "推奨: Token HelperでF1TVアクセスを接続"
+        },
+        "data_description": {
+          "operation_mode": "Live を選択して Formula 1 SignalR に接続するか、Development を選択して保存済みダンプをローカルで再生します。",
+          "replay_file": "記録済みの SignalR ダンプファイルへの絶対パス。Development モードでのみ必要です。",
+          "enable_race_control": "SignalR 経由で Formula 1 Live Timing に接続し、ライブ更新を受信します。無効にすると、これらのライブセンサーは作成されません。",
+          "install_dashboard_cards": "Home Assistant にモジュラー版 F1 Sensor カードを登録します。エンティティと自動化のみを使う場合は無効にしてください。ブラウザを再読み込みすると、モジュラー版カードを使用するダッシュボードには表示されなくなります。",
+          "race_week_start_day": "レースウィークの開始日を土曜、日曜、または月曜から選択してください。",
+          "live_timing_auth_header": "Token Helper のペアリングが機能しない場合の手動バックアップです。F1TV Token Helper の完全な Bearer トークンを、上級者向けの代替手段としてのみ貼り付けてください。Replay Mode やアーカイブメディアを使わずに公開ライブタイミングを使用する場合は、空欄のままにしてください。",
+          "start_f1tv_pairing": "推奨の方法です。Replay Mode とアーカイブデータのために Formula 1 アカウントを接続します。再生には無料アカウントで十分ですが、追加のライブデータはアカウント権限とセッションの利用状況に依存します。公開ライブタイミングはそのまま利用できます。"
+        },
+        "description": "F1 Sensor カードはデータを自動取得します。Enabled sensors は Home Assistant に公開するエンティティのみを制御します。古いカード、テンプレート、または自動化で使っているセンサーは残してください。ライブタイミングと F1TV アクセスはそれぞれ独自の設定に従います。"
+      },
+      "reconfigure": {
+        "title": "F1 Sensor を再設定",
+        "data": {
+          "sensor_name": "デバイス名",
+          "enabled_sensors": "有効なセンサー",
+          "operation_mode": "動作モード",
+          "replay_file": "Replay ダンプのパス",
+          "enable_race_control": "ライブ F1 API を有効にする",
+          "install_dashboard_cards": "F1 Sensor ダッシュボードカードをインストール",
+          "race_week_start_day": "レースウィークの初日",
+          "live_timing_auth_header": "手動バックアップ: F1TV 認証値",
+          "clear_live_timing_auth_header": "F1TV 認証値をクリア",
+          "start_f1tv_pairing": "推奨: Token Helper で F1TV アクセスを接続"
+        },
+        "data_description": {
+          "operation_mode": "Live を選択すると Formula 1 SignalR に接続し、Development を選択すると保存済みダンプをローカルで再生します。",
+          "replay_file": "記録済みの SignalR ダンプファイルへの絶対パス。Development モードでのみ必要です。",
+          "enable_race_control": "Formula 1 Live Timing に接続してライブ更新を受信します。無効にすると、これらのライブセンサーは作成されません。",
+          "install_dashboard_cards": "Home Assistant にモジュラー版 F1 Sensor カードを登録します。エンティティとオートメーションのみを使用する場合は無効にしてください。ブラウザーを再読み込みすると、モジュラーカードを使用するダッシュボードでは表示されなくなります。",
+          "race_week_start_day": "Race week を土曜、日曜、月曜のどれから始めるかを選択します。",
+          "live_timing_auth_header": "Token Helper のペアリングが機能しない場合の手動バックアップです。新しい完全な Bearer トークンは、最終手段としてのみ貼り付けてください。現在の値を保持するには空欄のままにしてください。",
+          "clear_live_timing_auth_header": "保存済みの F1TV 認証値を削除し、公開 Live Timing を継続します。Replay Mode とアーカイブメディアは利用できなくなります。",
+          "start_f1tv_pairing": "推奨の方法です。Formula 1 アカウントを接続して Replay Mode とアーカイブデータを利用します。再生には無料アカウントで十分です。追加のライブデータはアカウント権限とセッションの利用可否に依存します。公開 Live Timing はこれがなくても継続します。"
+        },
+        "description": "F1 Sensor カードはデータを自動的に取得します。有効化されたセンサーは、Home Assistant に公開されるエンティティのみを制御します。旧カード、テンプレート、オートメーションで使用しているセンサーは残してください。Live Timing と F1TV へのアクセスは、それぞれの設定に従います。"
+      },
+      "reauth_confirm": {
+        "title": "F1TV ライブタイミング認証を更新",
+        "data": {
+          "live_timing_auth_header": "手動バックアップ: F1TV 認証値",
+          "clear_live_timing_auth_header": "F1TV 認証値を削除",
+          "start_f1tv_pairing": "推奨: Token Helper で F1TV アクセスを接続"
+        },
+        "data_description": {
+          "live_timing_auth_header": "Token Helper のペアリングが機能しない場合の手動バックアップです。新しい完全な Bearer トークンは、最終手段としてのみ貼り付けてください。",
+          "clear_live_timing_auth_header": "保存されたF1TV認証値を削除し、公開ライブタイミングを続行します。Replay Modeとアーカイブメディアは利用できなくなります。",
+          "start_f1tv_pairing": "推奨の方法です。Replay ModeとアーカイブデータのためにFormula 1アカウントを接続してください。リプレイには無料アカウントで十分です。追加のライブデータはアカウント権限とセッションの利用可否によって異なります。公開ライブタイミングはそのまま継続されます。"
+        }
+      },
+      "f1tv_pairing": {
+        "title": "F1TV アクセスを接続",
+        "description": "F1TV Token Helper を使用して Formula 1 アカウントを接続します。再生には無料アカウントで十分です。追加のライブデータはアカウント権限とセッションの利用可否に依存します。公開 Live Timing はトークンなしでも継続します。このペアリングは {expires_at} に期限切れになります。"
+      },
+      "sensor_review": {
+        "title": "センサーの変更を確認",
+        "description": "以前の選択から削除されたセンサー: {removed_sensors}。これらのエンティティを使用している古いカード、テンプレート、オートメーションは動作しなくなる場合があります。Home Assistant で通常どおり無効化すると、レジストリのメタデータは保持されます。この統合の選択からセンサーを削除すると、レジストリエントリが削除される場合があります。後で再作成すると、カスタム名やエンティティ ID が変わることがあります。その他の設定と保存済みデータは保持されます。",
+        "data": {
+          "confirm": "センサーの変更を確定"
+        }
+      }
+    },
+    "abort": {
+      "reconfigure_successful": "F1 Sensor の再設定に成功しました。",
+      "f1tv_pairing_unavailable": "このビルドではF1TVのペアリングは利用できません。",
+      "f1tv_pairing_failed": "F1TVのペアリングが完了しませんでした。新しいペアリングセッションを開始して、もう一度お試しください。"
+    },
+    "error": {
+      "replay_required": "Development mode が有効なときに再生ダンプファイルを選択してください。",
+      "replay_missing": "再生ダンプファイルが見つからないか、読み取れません。",
+      "auth_header_required": "F1TVの認証値を入力するか、clear を選択してください。",
+      "invalid_auth_header": "有効な Bearer トークン値を入力してください。",
+      "auth_token_missing_exp": "このトークンには有効期限が含まれていません。",
+      "auth_token_expired": "トークンの有効期限が切れています。",
+      "auth_token_expiring_soon": "トークンの有効期限が近すぎます。新しいトークンを生成して、もう一度お試しください。",
+      "invalid_choice": "有効な設定を選択してください。",
+      "confirmation_required": "保存する前に、確認した選択内容を確定してください。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "F1 Sensor の機能を設定",
+        "data": {
+          "enabled_sensors": "有効なセンサー",
+          "enable_race_control": "ライブF1 APIを有効にする",
+          "install_dashboard_cards": "F1 Sensor のダッシュボードカードをインストール",
+          "race_week_start_day": "レースウィークの初日",
+          "operation_mode": "動作モード",
+          "replay_file": "再生ダンプのパス"
+        },
+        "data_description": {
+          "enable_race_control": "ライブ機能を有効にした場合のみ、Formula 1 Live Timing に接続します。",
+          "install_dashboard_cards": "Home Assistant にモジュール式のF1 Sensorカードを登録します。センサーと自動化だけを使う場合は無効にしてください。ブラウザを再読み込みすると、モジュール式カードを使用しているダッシュボードには表示されなくなります。",
+          "race_week_start_day": "Race Week を土曜、日曜、または月曜のどこから始めるかを選択してください。",
+          "operation_mode": "Live またはローカル再生の開発モードを選択してください。",
+          "replay_file": "開発モードでのみ使用する replay dump の絶対パス。"
+        },
+        "description": "F1 Sensor カードはデータを自動で取得します。Enabled sensors は Home Assistant に公開するエンティティのみを制御します。旧カード、テンプレート、オートメーションで使っているセンサーは残してください。Live timing と F1TV access はそれぞれ個別の設定に従います。"
+      },
+      "sensor_review": {
+        "title": "センサーの変更を確認",
+        "description": "以前の選択から削除されたセンサー: {removed_sensors}。これらのエンティティを使用している旧カード、テンプレート、オートメーションは動作しなくなる場合があります。Home Assistant で通常どおり無効化するとレジストリのメタデータは保持されます。この統合の選択からセンサーを削除するとレジストリエントリが削除される場合があり、後で再作成するとカスタム名や entity ID が変わることがあります。その他の設定と保存データは保持されます。",
+        "data": {
+          "confirm": "センサーの変更を確定"
+        }
+      }
+    },
+    "error": {
+      "replay_required": "Development mode が有効なときは replay dump ファイルを選択してください。",
+      "replay_missing": "replay dump ファイルが見つからないか、読み取れません。",
+      "invalid_choice": "有効な設定を選択してください。",
+      "confirmation_required": "保存する前に確認済みの選択内容を確定してください。"
+    }
+  },
+  "issues": {
+    "stale_live_data_card_resources": {
+      "description": "Home Assistant は、古い F1 カードの URL を指す dashboard resource エントリを {stale_resource_count} 件検出しました。dashboard resources を確認し、不要なエントリを削除してください。アーカイブ版カードを使用している場合は、専用の resource URL についてアーカイブのインストールガイドに従ってください。dashboard resources を再読み込みし、ブラウザーを更新してください。",
+      "title": "古いスタンドアロンの F1 live data card resources が検出されました"
+    },
+    "f1tv_token_attention_required": {
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "data": {
+              "start_f1tv_pairing": "推奨: Token Helper で F1TV access を接続",
+              "live_timing_auth_header": "F1TV 認証値",
+              "clear_live_timing_auth_header": "F1TV 認証値をクリア"
+            },
+            "data_description": {
+              "start_f1tv_pairing": "推奨の方法です。短時間のペアリングセッションを開始し、ブラウザー拡張機能からトークンを手動でコピーせずに送信します。",
+              "live_timing_auth_header": "F1TV access 用に、F1TV Token Helper から新しい Bearer token の値を貼り付けてください。",
+              "clear_live_timing_auth_header": "保存済みの F1TV トークンを削除し、公開 live timing を続行します。Replay Mode と archive media は利用できなくなります。"
+            },
+            "description": "{name} の保存済み F1TV トークンは対応が必要です。公開 live timing は引き続き動作しますが、Replay Mode、archive media、追加の F1TV live data には代替トークンが必要です。",
+            "title": "F1TVライブタイミングトークンを更新"
+          },
+          "f1tv_pairing": {
+            "title": "F1TVアクセスを接続",
+            "description": "F1TV Token Helperを使ってFormula 1アカウントを接続してください。Replay Modeには無料アカウントで十分です。追加のライブデータは、アカウントの権限とセッションの利用状況によって異なります。公開ライブタイミングはトークンなしでも継続されます。このペアリングは{expires_at}に失効します。"
+          }
+        }
+      },
+      "title": "F1TVライブタイミングトークンに対応が必要です"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_race": {
+        "name": "次のレース"
+      },
+      "track_time": {
+        "name": "トラック時刻"
+      },
+      "current_season": {
+        "name": "現在のシーズン"
+      },
+      "driver_standings": {
+        "name": "ドライバーズランキング"
+      },
+      "constructor_standings": {
+        "name": "コンストラクターズランキング"
+      },
+      "weather": {
+        "name": "天気"
+      },
+      "track_weather": {
+        "name": "サーキットの天気"
+      },
+      "session_rain_risk": {
+        "name": "セッションの降雨リスク"
+      },
+      "current_session": {
+        "name": "現在のセッション"
+      },
+      "last_race_results": {
+        "name": "前戦リザルト"
+      },
+      "season_results": {
+        "name": "シーズン結果"
+      },
+      "teammate_duels": {
+        "name": "チームメイト対決"
+      },
+      "sprint_results": {
+        "name": "スプリント結果"
+      },
+      "lap_position_progression": {
+        "name": "ラップごとの順位変動"
+      },
+      "race_control": {
+        "name": "レースコントロール"
+      },
+      "top_three_p1": {
+        "name": "トップ3（P1）"
+      },
+      "top_three_p2": {
+        "name": "トップ3（P2）"
+      },
+      "top_three_p3": {
+        "name": "トップ3（P3）"
+      },
+      "pitstops": {
+        "name": "ピットストップ"
+      },
+      "championship_prediction_drivers": {
+        "name": "ドライバーズ選手権予想"
+      },
+      "championship_prediction_teams": {
+        "name": "コンストラクターズ選手権予想"
+      },
+      "fia_documents": {
+        "name": "FIAの決定"
+      },
+      "live_timing_mode": {
+        "name": "ライブタイミングモード"
+      },
+      "f1tv_token_status": {
+        "name": "F1TVトークンのステータス",
+        "state": {
+          "not_configured": "未設定",
+          "valid": "有効",
+          "expiring_soon": "まもなく期限切れ",
+          "expired": "期限切れ",
+          "invalid": "無効",
+          "rejected": "拒否済み"
+        }
+      },
+      "f1tv_token_expires_at": {
+        "name": "F1TVトークンの有効期限"
+      },
+      "driver_positions": {
+        "name": "ドライバーの順位"
+      },
+      "favorite_driver": {
+        "name": "お気に入りのドライバー"
+      },
+      "starting_grid": {
+        "name": "スターティンググリッド"
+      },
+      "track_limits": {
+        "name": "トラックリミット"
+      },
+      "investigations": {
+        "name": "調査とペナルティ"
+      },
+      "straight_mode": {
+        "name": "ストレートモード",
+        "state": {
+          "normal_grip": "通常グリップ",
+          "low_grip": "低グリップ",
+          "disabled": "無効"
+        }
+      },
+      "track_status": {
+        "name": "トラック状況"
+      },
+      "session_status": {
+        "name": "セッション状況"
+      },
+      "session_time_remaining": {
+        "name": "セッション残り時間"
+      },
+      "session_time_elapsed": {
+        "name": "セッション経過時間"
+      },
+      "race_time_to_three_hour_limit": {
+        "name": "3時間制限までの時間"
+      },
+      "driver_list": {
+        "name": "ドライバー一覧"
+      },
+      "current_tyres": {
+        "name": "現在のタイヤ"
+      },
+      "tyre_statistics": {
+        "name": "タイヤ統計"
+      },
+      "team_radio": {
+        "name": "チーム無線"
+      },
+      "race_lap_count": {
+        "name": "レース周回数"
+      },
+      "driver_points_progression": {
+        "name": "ドライバー得点推移"
+      },
+      "constructor_points_progression": {
+        "name": "コンストラクター得点推移"
+      },
+      "marshal_flags": {
+        "name": "リプレイのマーシャルフラッグ",
+        "state": {
+          "active": "有効",
+          "clear": "解除"
+        }
+      },
+      "replay_status": {
+        "name": "リプレイ状況"
+      }
+    },
+    "weather": {
+      "weather": {
+        "name": "天気"
+      }
+    },
+    "button": {
+      "delay_calibration_match": {
+        "name": "ライブ遅延を合わせる"
+      },
+      "replay_load": {
+        "name": "セッションを読み込む"
+      },
+      "replay_play": {
+        "name": "再生"
+      },
+      "replay_pause": {
+        "name": "一時停止"
+      },
+      "replay_back_30": {
+        "name": "30秒戻る"
+      },
+      "replay_forward_30": {
+        "name": "30秒進む"
+      },
+      "replay_stop": {
+        "name": "停止"
+      },
+      "replay_refresh": {
+        "name": "セッションを更新"
+      },
+      "jolpica_ua_test": {
+        "name": "Jolpica user-agent test"
+      },
+      "clear_f1tv_access": {
+        "name": "F1TVアクセスをクリア"
+      },
+      "refresh_f1tv_access": {
+        "name": "F1TVアクセスを更新"
+      }
+    },
+    "switch": {
+      "delay_calibration": {
+        "name": "遅延調整"
+      },
+      "no_spoiler_mode": {
+        "name": "ネタバレ防止モード"
+      }
+    },
+    "number": {
+      "live_delay": {
+        "name": "ライブ遅延"
+      }
+    },
+    "media_player": {
+      "replay_player": {
+        "name": "リプレイプレーヤー"
+      }
+    },
+    "select": {
+      "favorite_driver": {
+        "name": "お気に入りドライバー"
+      },
+      "live_delay_reference": {
+        "name": "ライブ遅延の基準"
+      },
+      "replay_year": {
+        "name": "リプレイ年"
+      },
+      "replay_session": {
+        "name": "リプレイセッション"
+      },
+      "replay_start_reference": {
+        "name": "リプレイ開始基準"
+      }
+    },
+    "binary_sensor": {
+      "race_week": {
+        "name": "レースウィーク"
+      },
+      "live_timing_online": {
+        "name": "ライブタイミングオンライン"
+      },
+      "safety_car": {
+        "name": "セーフティカー"
+      },
+      "on_track_incident": {
+        "name": "コース上のインシデント"
+      },
+      "possible_on_track_incident": {
+        "name": "コース上でのインシデントの可能性"
+      },
+      "formation_start": {
+        "name": "フォーメーションスタート"
+      },
+      "overtake_mode": {
+        "name": "オーバーテイクモード"
+      }
+    },
+    "calendar": {
+      "season_calendar": {
+        "name": "シーズンカレンダー"
+      }
+    }
+  },
+  "exceptions": {
+    "card_data_notification_title": {
+      "message": "F1 Sensor: 自動カードデータ"
+    },
+    "card_data_notification": {
+      "message": "{name} は F1 Sensor カードにデータを自動提供するようになりました。既存のセンサー、設定、オートメーションは引き続き動作します。必要に応じて、Home Assistant の [F1 Sensor 設定]({integration_url}) → 構成 で公開するセンサーを減らせます。古いカード、テンプレート、オートメーションで使用しているセンサーは残してください。設定は不要です。このメッセージは閉じてもかまいません。再起動または再読み込み後は表示されません。"
+    }
+  },
+  "services": {
+    "clear_race_control_log": {
+      "name": "レースコントロールログを消去",
+      "description": "1つの F1 Sensor インストールの保存済み Race control メッセージを消去します。センサー エンティティまたは設定エントリのいずれかを指定してください。",
+      "fields": {
+        "entity_id": {
+          "name": "Race control エンティティ",
+          "description": "このインストールの Race control センサーです。entry_id を使う場合は省略してください。"
+        },
+        "entry_id": {
+          "name": "F1 Sensor 設定エントリ",
+          "description": "Race control センサーが公開されていない場合は、entity_id の代わりにこれを使用します。1つ指定してください。"
+        }
+      }
+    }
+  }
+}

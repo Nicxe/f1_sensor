@@ -11,7 +11,7 @@
           "race_week_start_day": "Eerste dag van de raceweek",
           "live_timing_auth_header": "Handmatige back-up: F1TV-autorisatiewaarde",
           "start_f1tv_pairing": "Aangeraden: Verbind F1TV via de Helper Token",
-          "install_dashboard_cards": "Installeer gebundelde dashboard kaarten",
+          "install_dashboard_cards": "Installeer de F1 Sensor-dashboardkaart",
           "install_legacy_cards": "Oudere dashboardkaarten installeren",
           "enable_race_control": "Schakel de live F1-API in (Race Control/Circuit/Sessie)",
           "clear_live_timing_auth_header": "Verwijder F1TV authorizatie waarde"
@@ -19,7 +19,7 @@
         "data_description": {
           "live_timing_auth_header": "Handmatige backup als token helper pairing niet werkt. Plak de volledige bearer token uit de F1TV token helper alleen als geavanceerde reserve optie. Laat leeg om de publieke live timing te gebruiken zonder replay mode of gearchiveerde media.",
           "start_f1tv_pairing": "Aanbevolen werkwijze. Koppel je Formula 1-account voor de Replay-modus en om gegevens te archiveren. Voor de Replay-modus volstaat een gratis account; of je toegang hebt tot extra livegegevens hangt af van je accountrechten en de beschikbaarheid van de sessie. De openbare live-timing gaat ook zonder dit gewoon door.",
-          "install_dashboard_cards": "Make de gebundelde F1 Sensor cards in Home Assistant. Schakel dit uit als je alleen entities en automations gebruikt. Bestaande F1 dashboard cards werken niet meer na een browser reload.",
+          "install_dashboard_cards": "Registreert de modulaire F1 Sensor-kaart in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Na het herladen van je browser tonen dashboards die de modulaire kaart gebruiken deze niet meer.",
           "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
           "race_week_start_day": "Kies of de raceweek start op zaterdag, zondag of maandag.",
           "replay_file": "Locatie waar een opgenomen SignalR dump bestand staat. Alleen nodig in Ontwikkel modus.",
@@ -39,7 +39,7 @@
           "live_timing_auth_header": "Handmatige backup: F1TV authorisatie waarde",
           "clear_live_timing_auth_header": "Verwijder F1TV authorisatie waarde",
           "start_f1tv_pairing": "Aangeraden: verbind F1TV toegang metToken Helper",
-          "install_dashboard_cards": "Installeer gebundelde dashboard kaarten",
+          "install_dashboard_cards": "Installeer de dashboardkaart van F1 Sensor",
           "install_legacy_cards": "Oudere dashboardkaarten installeren",
           "enable_race_control": "Schakel live F1 API in"
         },
@@ -47,7 +47,7 @@
           "live_timing_auth_header": "Handmatige back-up als koppelen via Token Helper niet werkt. Plak alleen als geavanceerde terugvaloptie een nieuwe volledige Bearer-token. Laat leeg om de huidige waarde te houden.",
           "clear_live_timing_auth_header": "Verwijder de opgeslagen F1TV-autorisatiewaarde en ga verder met de openbare live-timing. De herhalingsmodus en het mediarchief zijn dan niet beschikbaar.",
           "start_f1tv_pairing": "Aanbevolen werkwijze. Koppel je Formula 1-account voor de Replay-modus en om gegevens in het archief te plaatsen. Voor de Replay-modus volstaat een gratis account; of je toegang hebt tot extra livegegevens hangt af van je accountrechten en de beschikbaarheid van de sessie. De openbare live-timing gaat ook zonder dit gewoon door.",
-          "install_dashboard_cards": "Registreert de meegeleverde F1 Sensor-kaarten in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Bestaande F1-dashboardkaarten werken dan niet meer nadat je de browser herlaadt.",
+          "install_dashboard_cards": "Registreert de modulaire F1 Sensor-kaart in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Na het herladen van je browser worden dashboards die de modulaire kaart gebruiken deze niet meer weergegeven.",
           "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
           "operation_mode": "Kies Live om te verbinden met Formule 1 SignalR, of Development om een lokale dump af te spelen.",
           "replay_file": "Absoluut pad naar een opgenomen SignalR-dumpbestand. Alleen nodig in Development-modus.",
@@ -244,6 +244,13 @@
       },
       "teammate_duels": {
         "name": "Teamgenotenduels"
+      },
+      "marshal_flags": {
+        "name": "Marshalvlaggen afspelen",
+        "state": {
+          "active": "Actief",
+          "clear": "Vrij"
+        }
       }
     },
     "media_player": {
@@ -377,7 +384,7 @@
       }
     },
     "stale_live_data_card_resources": {
-      "description": "Home Assistant heeft nog verouderde Lovelace-resources voor de oude losse F1-kaart ({stale_resource_count} gevonden). Die kunnen dubbele kaarten veroorzaken of F1-kaarten zichtbaar houden nadat de meegeleverde dashboardkaarten zijn uitgeschakeld. Verwijder de oude losse HACS-dashboardrepository en de verouderde Lovelace-resources, herstart daarna Home Assistant of herlaad de Lovelace-resources en ververs de browser volledig.",
+      "description": "Home Assistant heeft {stale_resource_count} dashboard-resourcevermeldingen gevonden die verwijzen naar oude F1-kaart-URL's. Controleer de dashboard-resources en verwijder de verouderde vermeldingen. Als je de gearchiveerde kaarten gebruikt, volg dan de installatierichtlijn voor het archief voor hun aparte resource-URL. Herlaad de dashboard-resources en vernieuw je browser.",
       "title": "Resources van oude losse F1 live-datakaart gevonden"
     }
   },
@@ -388,7 +395,7 @@
           "install_legacy_cards": "Oudere dashboardkaarten installeren",
           "enabled_sensors": "Ingeschakelde sensoren",
           "enable_race_control": "Live F1 API inschakelen",
-          "install_dashboard_cards": "Meegeleverde dashboardkaarten installeren",
+          "install_dashboard_cards": "Installeer de F1 Sensor-dashboardkaart",
           "race_week_start_day": "Eerste dag van de raceweek",
           "operation_mode": "Werkingsmodus",
           "replay_file": "Pad naar replay-dump"
@@ -396,7 +403,7 @@
         "data_description": {
           "install_legacy_cards": "Registreert ook de verouderde F1-kaarten. Uitgeschakeld bij nieuwe installaties; bestaande installaties behouden hun kaarten. Vereist installatie van dashboardkaarten. Herlaad de browser na wijzigingen. Bij uitschakeling werken oudere kaarten niet meer zonder migratie naar de F1 Sensor-kaart. Bij meerdere installaties blijven ze beschikbaar zolang een actieve installatie erom vraagt.",
           "enable_race_control": "Verbind alleen met Formula 1 Live Timing als live functies zijn ingeschakeld.",
-          "install_dashboard_cards": "Registreert de meegeleverde F1 Sensor-kaarten in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Bestaande F1-dashboardkaarten werken dan niet meer nadat je de browser herlaadt.",
+          "install_dashboard_cards": "Registreert de modulaire F1 Sensor-kaart in Home Assistant. Schakel dit uit als je alleen entiteiten en automatiseringen gebruikt. Nadat je de browser opnieuw hebt geladen, tonen dashboards die de modulaire kaart gebruiken deze niet meer.",
           "race_week_start_day": "Kies of de raceweek op zaterdag, zondag of maandag begint.",
           "operation_mode": "Kies Live of de lokale replay-modus Development.",
           "replay_file": "Absoluut pad naar een replay-dump, alleen gebruikt in Development-modus."
