@@ -199,6 +199,8 @@ async def test_last_write_finishes_before_retry_after_is_persisted(
     hass, source, monkeypatch
 ):
     """A cancelled coroutine cannot stop a file write already in the executor."""
+    # PersistentCache checks expiry against wall time during the final save.
+    source.now = time.time()
     hass.data[archive._KEY] = source.client
     store = source.client._store
     save = store._store.async_save

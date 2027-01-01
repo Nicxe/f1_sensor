@@ -7,7 +7,6 @@ import os
 import threading
 from unittest.mock import AsyncMock
 
-from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.f1_sensor.archive import (
@@ -84,8 +83,9 @@ def _session() -> ReplaySession:
 
 @pytest.mark.asyncio
 async def test_replay_initialization_is_lazy_and_supports_full_archive(
-    hass, tmp_path
+    hass, tmp_path, freezer
 ) -> None:
+    freezer.move_to("2027-12-31T23:59:59Z")
     http = _NoNetworkHttp()
     manager = ReplaySessionManager(hass, "entry-test", http)  # type: ignore[arg-type]
     manager._cache_dir = tmp_path
@@ -94,8 +94,13 @@ async def test_replay_initialization_is_lazy_and_supports_full_archive(
 
     assert http.calls == 0
     assert manager.available_sessions == []
-    assert manager.year_options[0] == dt_util.utcnow().year
+    assert manager.year_options[0] == 2027
     assert manager.year_options[-1] == REPLAY_EARLIEST_YEAR
+
+    freezer.move_to("2028-01-01T00:00:00Z")
+    assert manager.year_options[:2] == [2028, 2027]
+    assert manager.year_options[-1] == REPLAY_EARLIEST_YEAR
+    assert http.calls == 0
 
 
 @pytest.mark.asyncio

@@ -304,20 +304,34 @@ async def test_index_source_switches_year_without_reloading(hass, freezer):
     ]
 
 
-async def test_failed_index_refresh_preserves_schedule_but_cannot_confirm_idle(hass):
-    coord = LiveSessionCoordinator(hass, 2026)
-    coord.last_http_status = 200
-    data = {"Sessions": [{"Name": "Race", "StartDate": "2026-03-08T04:00:00Z"}]}
-    coord._fetch_index = AsyncMock(side_effect=[data, None])
+async def test_failed_index_refresh_preserves_schedule_but_cannot_confirm_idle(
+    hass, freezer
+):
+    freezer.move_to("2026-03-01T00:00:00Z")
+    http = _Http(
+        [
+            _response(
+                text='{"Sessions":[{"Name":"Race","StartDate":"2026-03-08T04:00:00Z"}]}'
+            ),
+            # A successful HTTP status alone cannot confirm a cached schedule.
+            _response(text="invalid JSON"),
+        ]
+    )
+    coord = LiveSessionCoordinator(hass, 2026, session=http)
     source = IndexScheduleSource(coord)
-    for expected in [True, False]:
-        coord.data = await coord._async_update_data()
-        result = await source.async_fetch_windows(
-            pre_window=timedelta(), post_window=timedelta()
-        )
-        assert len(result.windows) == 1
-        assert result.confirms_schedule is expected
-    assert coord._fetch_index.await_count == 2
+    window_options = {"pre_window": timedelta(), "post_window": timedelta()}
+
+    fresh = await source.async_fetch_windows(**window_options)
+    assert fresh.confirms_schedule
+    assert [window.session_name for window in fresh.windows] == ["Race"]
+
+    await coord.async_refresh()
+    cached = await source.async_fetch_windows(**window_options)
+    assert cached.windows == fresh.windows
+    assert cached.index_http_status == 200
+    assert cached.last_error == "using-cached-index-after-failed-refresh"
+    assert not cached.confirms_schedule
+    assert len(http.calls) == 2
 
 
 @pytest.mark.parametrize(

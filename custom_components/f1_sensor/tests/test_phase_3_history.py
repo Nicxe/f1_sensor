@@ -59,9 +59,17 @@ def test_history_scalar_parsers_reject_malformed_values() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("now", "expected_final"),
+    [
+        ("2026-12-31T23:59:59Z", False),
+        ("2027-01-01T00:00:00Z", True),
+    ],
+)
 async def test_history_catalog_uses_jolpica_as_only_historical_source(
-    hass, monkeypatch
+    hass, monkeypatch, freezer, now, expected_final
 ) -> None:
+    freezer.move_to(now)
     payload = {
         "MRData": {
             "total": "1",
@@ -111,7 +119,7 @@ async def test_history_catalog_uses_jolpica_as_only_historical_source(
         "lap_times": "race_only",
         "speed_traps": "not_available_from_jolpica",
         "minisectors": "not_available_from_jolpica",
-        "final": False,
+        "final": expected_final,
     }
     sessions = catalog["meetings"][0]["sessions"]
     assert [session["kind"] for session in sessions] == [

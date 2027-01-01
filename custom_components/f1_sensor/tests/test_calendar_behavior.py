@@ -71,7 +71,8 @@ async def test_calendar_setup_honors_disabled_and_missing_coordinator(hass) -> N
     assert added[0].entity_id == "calendar.f1_season_calendar"
 
 
-def test_calendar_builds_sorts_filters_and_caches_events() -> None:
+def test_calendar_builds_sorts_filters_and_caches_events(freezer) -> None:
+    freezer.move_to("2026-06-01T12:00:00Z")
     now = datetime.now(UTC)
     race_date = (now + timedelta(days=2)).date().isoformat()
     past_date = (now - timedelta(days=3)).date().isoformat()
