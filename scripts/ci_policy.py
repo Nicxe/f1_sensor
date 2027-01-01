@@ -55,6 +55,12 @@ DOCUMENTATION_WORKFLOWS = {
     ".github/workflows/documentation.yml",
     ".github/workflows/documentation-publication.yml",
     ".github/workflows/deploy.yml",
+    # Documentation translation entry points and their reusable core only
+    # affect documentation generation and workflow automation. Keep them out
+    # of the integration/backend test matrix.
+    ".github/workflows/docs-translation.yml",
+    ".github/workflows/docs-translation-new-locale.yml",
+    ".github/workflows/docs-translation-core.yml",
 }
 AUTOMATION_WORKFLOWS = {
     ".github/workflows/dependabot-automerge.yml",

@@ -424,6 +424,18 @@ class PolicyTests(unittest.TestCase):
         )
         self.assertEqual({k for k, v in selected.items() if v}, {"documentation"})
 
+    def test_translation_workflows_do_not_require_backend(self):
+        for path in [
+            ".github/workflows/docs-translation.yml",
+            ".github/workflows/docs-translation-new-locale.yml",
+            ".github/workflows/docs-translation-core.yml",
+        ]:
+            selected = select_jobs([path], {}, "push", "dev")
+            self.assertEqual(
+                {job for job, enabled in selected.items() if enabled},
+                {"documentation", "automation"},
+            )
+
     def test_unknown_change_and_workflow_change_run_everything(self):
         for files in [
             None,
