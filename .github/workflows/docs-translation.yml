@@ -1,49 +1,45 @@
-name: Documentation translation
-run-name: Documentation translation · ${{ inputs.locale }} · ${{ inputs.source_branch }}
+name: Update documentation translations
+run-name: Update documentation translations · ${{ inputs.locale_scope }} · ${{ inputs.source_branch }}
 
 on:
   workflow_dispatch:
     inputs:
       source_branch:
-        description: Branch containing the canonical English documentation
+        description: English source branch for the documentation
         required: true
         default: dev
-        type: string
+        type: choice
+        options:
+          - dev
+          - content
+      locale_scope:
+        description: Update one locale or every configured non-English locale
+        required: true
+        default: all_existing
+        type: choice
+        options:
+          - all_existing
+          - one_locale
       locale:
-        description: Target Docusaurus locale, or all_existing for every configured non-English locale
+        description: Locale code when one_locale is selected, for example sv or nl
         required: true
         default: sv
         type: string
+      file_scope:
+        description: Scan all documentation or use a manual file list
+        required: true
+        default: all_changed_docs
+        type: choice
+        options:
+          - all_changed_docs
+          - selected_files
       files:
-        description: Space-separated docs/blog files, or all_changed_docs for every docs/blog file
+        description: Space-separated docs/blog paths when selected_files is used
         required: true
         default: all_changed_docs
         type: string
-      operation:
-        description: Update an existing locale or initialize a new one
-        required: true
-        default: update_locale
-        type: choice
-        options:
-          - update_locale
-          - new_locale
-      language:
-        description: Human-readable language name, required for a new locale
-        required: true
-        default: Swedish
-        type: string
-      label:
-        description: Short language label shown in the locale menu
-        required: true
-        default: SV
-        type: string
-      model:
-        description: Pinned OpenAI model
-        required: true
-        default: gpt-5.4-mini
-        type: string
       mode:
-        description: Translate only for a safe pilot, or write files and open a PR
+        description: Translate and upload an artifact, or write files and open a PR
         required: true
         default: translate_only
         type: choice
@@ -51,197 +47,22 @@ on:
           - translate_only
           - write_pr
       translation_run_id:
-        description: Optional translate_only run ID whose artifact should be reused by write_pr
+        description: Existing translate_only run ID to reuse without another API translation
         required: false
         default: ''
         type: string
 
-permissions:
-  contents: write
-  pull-requests: write
-
-concurrency:
-  group: docs-translation-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  translate:
-    name: Translate documentation and open a review PR
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Check out source branch
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: true
-          ref: ${{ inputs.source_branch }}
-          path: source
-
-      - name: Check out translation tooling
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          ref: ${{ github.workflow_sha }}
-          path: tooling
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-
-      - name: Initialize new locale
-        if: ${{ inputs.operation == 'new_locale' }}
-        env:
-          PYTHONPATH: ${{ github.workspace }}/tooling
-          SOURCE_ROOT: ${{ github.workspace }}/source
-          LOCALE: ${{ inputs.locale }}
-          LABEL: ${{ inputs.label }}
-          LANGUAGE: ${{ inputs.language }}
-        run: |
-          test "$LOCALE" != all_existing || { echo 'new_locale cannot be combined with all_existing.' >&2; exit 1; }
-          python3 -m scripts.docs.translation_pipeline.locale --root "$SOURCE_ROOT" \
-            --locale "$LOCALE" --label "$LABEL" --language "$LANGUAGE"
-
-      - name: Translate selected files
-        env:
-          PYTHONPATH: ${{ github.workspace }}/tooling
-          SOURCE_ROOT: ${{ github.workspace }}/source
-          OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
-          LOCALE: ${{ inputs.locale }}
-          FILES: ${{ inputs.files }}
-          MODEL: ${{ inputs.model }}
-          LANGUAGE: ${{ inputs.language }}
-          OPERATION: ${{ inputs.operation }}
-          TRANSLATION_RUN_ID: ${{ inputs.translation_run_id }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          rm -rf /tmp/translation-results /tmp/reused-translation
-          mkdir -p /tmp/translation-results
-          if [ -n "$TRANSLATION_RUN_ID" ]; then
-            artifact="documentation-translation-${LOCALE}-${TRANSLATION_RUN_ID}"
-            gh run download "$TRANSLATION_RUN_ID" \
-              --repo "$GITHUB_REPOSITORY" \
-              --name "$artifact" \
-              --dir /tmp/reused-translation
-            result_path=$(find /tmp/reused-translation -type f -name '*.json' -print -quit)
-            test -n "$result_path" || { echo 'Translation artifact not found.' >&2; exit 1; }
-            cp -R /tmp/reused-translation/. /tmp/translation-results/
-            if [ "$LOCALE" != all_existing ] && [ -f /tmp/translation-results/translation-result.json ]; then
-              mv /tmp/translation-results/translation-result.json "/tmp/translation-results/${LOCALE}.json"
-            fi
-            exit 0
-          fi
-          TARGET_LOCALES=()
-          if [ "$LOCALE" = all_existing ]; then
-            test "$OPERATION" = update_locale || { echo 'all_existing requires update_locale.' >&2; exit 1; }
-            while IFS= read -r target; do TARGET_LOCALES+=("$target"); done < <(
-              python3 -c 'import json, sys; print("\\n".join(locale for locale in json.load(open(sys.argv[1])) if locale != "en"))' \
-                "$SOURCE_ROOT/i18n/locales.json"
-            )
-          else
-            TARGET_LOCALES=("$LOCALE")
-          fi
-          test "${#TARGET_LOCALES[@]}" -gt 0 || { echo 'No configured non-English locales found.' >&2; exit 1; }
-          for TARGET_LOCALE in "${TARGET_LOCALES[@]}"; do
-            read -r -a FILE_LIST <<< "$FILES"
-            TRANSLATION_FLAGS=()
-            if [ "$FILES" = all_changed_docs ]; then
-              FILE_LIST=()
-              for directory in docs blog; do
-                if [ -d "$SOURCE_ROOT/$directory" ]; then
-                  while IFS= read -r path; do
-                    FILE_LIST+=("${path#"$SOURCE_ROOT/"}")
-                  done < <(find "$SOURCE_ROOT/$directory" -type f \( -name '*.md' -o -name '*.mdx' \) -print | sort)
-                fi
-              done
-            fi
-            if [ "$OPERATION" = update_locale ]; then
-              TRANSLATION_FLAGS+=(--changed-only)
-            else
-              FILE_LIST=()
-            fi
-            python3 -m scripts.docs.translation_pipeline.translate \
-              --root "$SOURCE_ROOT" \
-              --locale "$TARGET_LOCALE" \
-              --language "$LANGUAGE" \
-              --model "$MODEL" \
-              --allow-network \
-              --output "/tmp/translation-results/${TARGET_LOCALE}.json" \
-              "${TRANSLATION_FLAGS[@]}" \
-              --files "${FILE_LIST[@]}"
-          done
-
-      - name: Upload translation-only result
-        if: ${{ inputs.mode == 'translate_only' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: documentation-translation-${{ inputs.locale }}-${{ github.run_id }}
-          path: /tmp/translation-results
-          retention-days: 7
-
-      - name: Run translation tests
-        run: |
-          cd tooling
-          npm run test:docs:translation-extractor
-          npm run test:docs:translation-provider
-          npm run test:docs:translation-writer
-
-      - name: Write translated files
-        if: ${{ inputs.mode == 'write_pr' }}
-        env:
-          PYTHONPATH: ${{ github.workspace }}/tooling
-          SOURCE_ROOT: ${{ github.workspace }}/source
-          LOCALE: ${{ inputs.locale }}
-          SOURCE_BRANCH: ${{ inputs.source_branch }}
-        run: |
-          if [ "$LOCALE" = all_existing ]; then
-            mapfile -t TARGET_LOCALES < <(find /tmp/translation-results -type f -name '*.json' -exec basename {} .json \; | sort)
-          else
-            TARGET_LOCALES=("$LOCALE")
-          fi
-          for TARGET_LOCALE in "${TARGET_LOCALES[@]}"; do
-            python3 -m scripts.docs.translation_pipeline.write --root "$SOURCE_ROOT" \
-              "/tmp/translation-results/${TARGET_LOCALE}.json" \
-              --locale "$TARGET_LOCALE" \
-              --report "/tmp/translation-write-report-${TARGET_LOCALE}.json"
-            python3 -m scripts.docs.translation_pipeline.manifest --root "$SOURCE_ROOT" \
-              "/tmp/translation-results/${TARGET_LOCALE}.json" \
-              --locale "$TARGET_LOCALE" \
-              --source-branch "$SOURCE_BRANCH"
-          done
-
-      - name: Create review branch and pull request
-        if: ${{ inputs.mode == 'write_pr' }}
-        env:
-          LOCALE: ${{ inputs.locale }}
-          FILES: ${{ inputs.files }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$LOCALE" = all_existing ]; then
-            mapfile -t TARGET_LOCALES < <(find /tmp/translation-results -type f -name '*.json' -exec basename {} .json \; | sort)
-            branch="docs/translation-all-${GITHUB_RUN_ID}"
-            commit_locale_label="all locales"
-          else
-            TARGET_LOCALES=("$LOCALE")
-            branch="docs/translation-${LOCALE}-${GITHUB_RUN_ID}"
-            commit_locale_label="$LOCALE"
-          fi
-          cd source
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          for TARGET_LOCALE in "${TARGET_LOCALES[@]}"; do
-            git add "i18n/$TARGET_LOCALE" "i18n/glossary/$TARGET_LOCALE.json" "i18n/translation-manifests/$TARGET_LOCALE.json"
-          done
-          git add i18n/locales.json docusaurus.config.js
-          if git diff --cached --quiet; then
-            echo 'No translated files changed; no pull request will be opened.'
-            exit 0
-          fi
-          git commit -m "docs: update ${commit_locale_label} translation pilot"
-          git push --set-upstream origin "$branch"
-          gh pr create \
-            --base "${{ inputs.source_branch }}" \
-            --head "$branch" \
-            --title "docs: update ${commit_locale_label} translation pilot" \
-            --body "Automated documentation translation pilot for: ${FILES}.\n\nGenerated by OpenAI with protected-content validation. Human review is required before merge."
+  update:
+    uses: ./.github/workflows/docs-translation-core.yml
+    with:
+      source_branch: ${{ inputs.source_branch }}
+      locale: ${{ inputs.locale_scope == 'all_existing' && 'all_existing' || inputs.locale }}
+      files: ${{ inputs.file_scope == 'all_changed_docs' && 'all_changed_docs' || inputs.files }}
+      operation: update_locale
+      language: English
+      label: EN
+      model: gpt-5.4-mini
+      mode: ${{ inputs.mode }}
+      translation_run_id: ${{ inputs.translation_run_id }}
+    secrets: inherit

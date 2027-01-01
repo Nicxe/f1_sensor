@@ -1,0 +1,57 @@
+name: Add a new documentation language
+run-name: Add documentation language · ${{ inputs.locale }} · ${{ inputs.source_branch }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: English source branch for the documentation
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - content
+      locale:
+        description: New Docusaurus locale code, for example nl
+        required: true
+        default: nl
+        type: string
+      language:
+        description: English name of the new language, for example Dutch
+        required: true
+        default: Dutch
+        type: string
+      label:
+        description: Short label shown in the language menu, for example NL
+        required: true
+        default: NL
+        type: string
+      mode:
+        description: Translate and upload an artifact, or write files and open a PR
+        required: true
+        default: translate_only
+        type: choice
+        options:
+          - translate_only
+          - write_pr
+      translation_run_id:
+        description: Existing translate_only run ID to reuse without another API translation
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  new_locale:
+    uses: ./.github/workflows/docs-translation-core.yml
+    with:
+      source_branch: ${{ inputs.source_branch }}
+      locale: ${{ inputs.locale }}
+      files: all_changed_docs
+      operation: new_locale
+      language: ${{ inputs.language }}
+      label: ${{ inputs.label }}
+      model: gpt-5.4-mini
+      mode: ${{ inputs.mode }}
+      translation_run_id: ${{ inputs.translation_run_id }}
+    secrets: inherit
