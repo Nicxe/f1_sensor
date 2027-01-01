@@ -5,42 +5,34 @@ on:
       source_branch:
         description: Branch containing the canonical English documentation
         required: true
-        default: dev
         type: string
       locale:
         description: Target Docusaurus locale, or all_existing for every configured non-English locale
         required: true
-        default: sv
         type: string
       files:
         description: Space-separated docs/blog files, or all_changed_docs for every docs/blog file
         required: true
-        default: all_changed_docs
         type: string
       operation:
         description: Update an existing locale or initialize a new one
         required: true
-        default: update_locale
         type: string
       language:
         description: Human-readable language name, required for a new locale
         required: true
-        default: Swedish
         type: string
       label:
         description: Short language label shown in the locale menu
         required: true
-        default: SV
         type: string
       model:
         description: Pinned OpenAI model
         required: true
-        default: gpt-5.4-mini
         type: string
       mode:
         description: Translate only for a safe pilot, or write files and open a PR
         required: true
-        default: translate_only
         type: string
       translation_run_id:
         description: Optional translate_only run ID whose artifact should be reused by write_pr
