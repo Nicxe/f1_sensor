@@ -11,7 +11,7 @@
           "race_week_start_day": "Erster Tag der Rennwoche",
           "live_timing_auth_header": "Manuelle Ausweichlösung: F1TV-Autorisierungswert",
           "start_f1tv_pairing": "Empfohlen: F1TV-Zugang über den Token Helper verbinden",
-          "install_dashboard_cards": "Mitgelieferte Dashboard-Karten installieren",
+          "install_dashboard_cards": "Installieren Sie die F1 Sensor-Dashboard-Karte",
           "install_legacy_cards": "Ältere Dashboard-Karten installieren",
           "enable_race_control": "Live-F1-API aktivieren (Rennleitung/Strecke/Session)",
           "clear_live_timing_auth_header": "F1TV-Autorisierungswert löschen"
@@ -19,7 +19,7 @@
         "data_description": {
           "live_timing_auth_header": "Manuelle Ausweichlösung, falls die Kopplung mit dem F1TV Token Helper nicht funktioniert. Füge den vollständigen Bearer-Token aus dem F1TV Token Helper nur als erweiterte Ausweichlösung ein. Lasse das Feld leer, um das öffentliche Live-Timing ohne Replay-Modus oder Archivmedien zu nutzen.",
           "start_f1tv_pairing": "Empfohlener Weg: Verbinde ein aktives, kostenpflichtiges F1TV-Abonnement, um den Replay-Modus, Archivmedien und zusätzliche Live-Daten zu nutzen. Das öffentliche Live-Timing funktioniert auch ohne Abonnement weiterhin.",
-          "install_dashboard_cards": "Registriert die mitgelieferten F1-Sensorkarten in Home Assistant. Deaktiviere diese Option, wenn du ausschließlich Entitäten und Automatisierungen verwendest. Bereits vorhandene F1-Dashboard-Karten funktionieren nach dem Neuladen des Browsers nicht mehr.",
+          "install_dashboard_cards": "Registriert die modulare F1 Sensor-Karte in Home Assistant. Deaktivieren Sie sie, wenn Sie nur Entitäten und Automatisierungen verwenden. Nach dem Neuladen Ihres Browsers werden Dashboards, die die modulare Karte verwenden, sie nicht mehr anzeigen.",
           "install_legacy_cards": "Registriert auch die veralteten F1-Karten. Bei neuen Installationen deaktiviert; bestehende Installationen behalten ihre Karten. Erfordert die Installation der Dashboard-Karten. Nach Änderungen den Browser neu laden. Bei Deaktivierung funktionieren ältere Karten erst nach der Migration zur F1 Sensor-Karte wieder. Bei mehreren Installationen bleiben ältere Karten verfügbar, solange eine aktive Installation sie anfordert.",
           "operation_mode": "Wähle „Live“, um eine Verbindung zu Formula 1 SignalR herzustellen, oder „Entwicklung“, um eine gespeicherte Aufzeichnung lokal wiederzugeben.",
           "replay_file": "Absoluter Pfad zu einer aufgezeichneten SignalR-Dumpdatei. Nur im Entwicklungsmodus erforderlich.",
@@ -39,7 +39,7 @@
           "live_timing_auth_header": "Manuelle Ausweichlösung: F1TV-Autorisierungswert",
           "clear_live_timing_auth_header": "F1TV-Autorisierungswert löschen",
           "start_f1tv_pairing": "Empfohlen: F1TV-Zugang über den Token Helper verbinden",
-          "install_dashboard_cards": "Mitgelieferte Dashboard-Karten installieren",
+          "install_dashboard_cards": "Installieren Sie die F1 Sensor Dashboard-Karte",
           "install_legacy_cards": "Ältere Dashboard-Karten installieren",
           "enable_race_control": "Live-F1-API aktivieren"
         },
@@ -47,7 +47,7 @@
           "live_timing_auth_header": "Manuelle Ausweichlösung, falls die Kopplung mit dem Token Helper nicht funktioniert. Füge einen neuen vollständigen Bearer-Token nur als erweiterte Ausweichlösung ein. Lasse das Feld leer, um den aktuellen Wert beizubehalten.",
           "clear_live_timing_auth_header": "Entferne den gespeicherten F1TV-Autorisierungswert und fahre mit dem öffentlichen Live-Timing fort. Der Replay-Modus und Archivmedien sind dann nicht verfügbar.",
           "start_f1tv_pairing": "Empfohlener Weg: Verbinde ein aktives, kostenpflichtiges F1TV-Abonnement, um den Replay-Modus, Archivmedien und zusätzliche Live-Daten zu nutzen. Das öffentliche Live-Timing funktioniert auch ohne Abonnement weiterhin.",
-          "install_dashboard_cards": "Registriert die mitgelieferten F1-Sensorkarten in Home Assistant. Deaktiviere diese Option, wenn du ausschließlich Entitäten und Automatisierungen verwendest. Bereits vorhandene F1-Dashboard-Karten funktionieren nach dem Neuladen des Browsers nicht mehr.",
+          "install_dashboard_cards": "Registriert die modulare F1 Sensor-Karte in Home Assistant. Deaktivieren Sie sie, wenn Sie nur Entitäten und Automatisierungen verwenden. Nach dem Neuladen Ihres Browsers werden Dashboards, die die modulare Karte verwenden, sie nicht mehr anzeigen.",
           "install_legacy_cards": "Registriert auch die veralteten F1-Karten. Bei neuen Installationen deaktiviert; bestehende Installationen behalten ihre Karten. Erfordert die Installation der Dashboard-Karten. Nach Änderungen den Browser neu laden. Bei Deaktivierung funktionieren ältere Karten erst nach der Migration zur F1 Sensor-Karte wieder. Bei mehreren Installationen bleiben ältere Karten verfügbar, solange eine aktive Installation sie anfordert.",
           "operation_mode": "Wähle „Live“, um eine Verbindung zu Formula 1 SignalR herzustellen, oder „Entwicklung“, um eine gespeicherte Aufzeichnung lokal wiederzugeben.",
           "replay_file": "Absoluter Pfad zu einer aufgezeichneten SignalR-Dumpdatei. Nur im Entwicklungsmodus erforderlich.",
@@ -241,6 +241,16 @@
       },
       "session_rain_risk": {
         "name": "Regenrisiko der Session"
+      },
+      "teammate_duels": {
+        "name": "Teamduelle"
+      },
+      "marshal_flags": {
+        "name": "Replay-Sicherheitsflaggen",
+        "state": {
+          "active": "Aktiv",
+          "clear": "Frei"
+        }
       }
     },
     "media_player": {
@@ -374,7 +384,7 @@
       }
     },
     "stale_live_data_card_resources": {
-      "description": "In Home Assistant sind noch veraltete Lovelace-Ressourceneinträge für die alte eigenständige F1-Karte vorhanden ({stale_resource_count} detected). Diese können zu doppelten Karten führen oder dafür sorgen, dass F1-Karten weiterhin angezeigt werden, obwohl die mitgelieferten Dashboard-Karten deaktiviert sind. Entferne das alte eigenständige HACS-Dashboard-Repository sowie die veralteten Lovelace-Ressourceneinträge. Starte anschließend Home Assistant neu oder lade die Lovelace-Ressourcen erneut und erzwinge eine vollständige Aktualisierung des Browsers.",
+      "description": "Home Assistant hat {stale_resource_count} Dashboard-Ressourceneinträge gefunden, die auf alte F1-Card-URLs verweisen. Prüfen Sie die Dashboard-Ressourcen und entfernen Sie die veralteten Einträge. Wenn Sie die archivierten Karten verwenden, folgen Sie für deren separate Ressourcen-URL der Installationsanleitung für das Archiv. Laden Sie die Dashboard-Ressourcen neu und aktualisieren Sie Ihren Browser.",
       "title": "Veraltete Ressourcen der eigenständigen F1-Live-Datenkarte erkannt"
     }
   },
@@ -386,14 +396,14 @@
           "replay_file": "Pfad zur Replay-Aufzeichnung",
           "enabled_sensors": "Aktivierte Sensoren",
           "enable_race_control": "Live-F1-API aktivieren",
-          "install_dashboard_cards": "Mitgelieferte Dashboard-Karten installieren",
+          "install_dashboard_cards": "Installieren Sie die F1 Sensor Dashboard-Karte",
           "race_week_start_day": "Erster Tag der Rennwoche",
           "operation_mode": "Betriebsmodus"
         },
         "data_description": {
           "install_legacy_cards": "Registriert auch die veralteten F1-Karten. Bei neuen Installationen deaktiviert; bestehende Installationen behalten ihre Karten. Erfordert die Installation der Dashboard-Karten. Nach Änderungen den Browser neu laden. Bei Deaktivierung funktionieren ältere Karten erst nach der Migration zur F1 Sensor-Karte wieder. Bei mehreren Installationen bleiben ältere Karten verfügbar, solange eine aktive Installation sie anfordert.",
           "enable_race_control": "Stelle nur dann eine Verbindung zum Formel-1-Live-Timing her, wenn die Live-Funktionen aktiviert sind.",
-          "install_dashboard_cards": "Registriert die mitgelieferten F1-Sensorkarten in Home Assistant. Deaktiviere diese Option, wenn du ausschließlich Entitäten und Automatisierungen verwendest. Bereits vorhandene F1-Dashboard-Karten funktionieren nach dem Neuladen des Browsers nicht mehr.",
+          "install_dashboard_cards": "Registriert die modulare F1 Sensor-Karte in Home Assistant. Deaktivieren Sie sie, wenn Sie nur Entitäten und Automationen verwenden. Nach dem Neuladen Ihres Browsers werden Dashboards, die die modulare Karte verwenden, sie nicht mehr anzeigen.",
           "race_week_start_day": "Lege fest, ob die Rennwoche am Samstag, Sonntag oder Montag beginnt.",
           "operation_mode": "Wähle zwischen dem Live-Modus und dem Entwicklungsmodus für die lokale Wiedergabe.",
           "replay_file": "Absoluter Pfad zur Replay-Aufzeichnung, die ausschließlich im Entwicklungsmodus verwendet wird."
