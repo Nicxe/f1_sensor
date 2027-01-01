@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "locale": "nl",
+  "language": "Dutch",
+  "preserve": [
+    "F1 Sensor",
+    "Home Assistant",
+    "GitHub",
+    "Docusaurus",
+    "Weblate"
+  ],
+  "preferred": {},
+  "avoid": [
+    "translate entity IDs",
+    "translate YAML keys",
+    "translate product names"
+  ]
+}

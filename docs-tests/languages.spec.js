@@ -90,12 +90,32 @@ test('Swedish mobile header keeps search separate from the star count', async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('Dutch search and navigation stay on the localized site', async ({page}) => {
+  await page.goto('nl/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.locator('nav .f1-install')).toHaveText('Installeren');
+  await expect(page.getByRole('contentinfo')).toContainText('Problemen oplossen');
+  await page.getByRole('button', {name: 'Zoeken openen'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Snelkoppelingen');
+  const input = dialog.getByRole('combobox', {name: 'Zoeken', exact: true});
+  await expect(input).toHaveAttribute('aria-autocomplete', 'list', {timeout: 15000});
+  await input.fill('live vertraging');
+  await dialog.locator('[class*="suggestion_"]').filter({hasText: /Live Delay/i}).first().click();
+  await expect(page).toHaveURL(/\/nl\/features\/live-delay/);
+  await page.goto('nl/search?q=vertraging');
+  await expect(page.getByRole('searchbox', {name: 'Zoeken', exact: true})).toBeVisible();
+  await page.goto('nl/features/weekend-analysis');
+  await expect(page.getByRole('main')).toContainText('Volg een live sessie of laad een replay uit het archief.');
+  await expect(page.getByRole('main')).toContainText('Met de nieuwste gebeurtenis bovenaan');
+});
+
 test('translation notices link the same English page and report only public details', async ({page}) => {
   const notice = page.locator('[data-translation-notice]');
-  for (const locale of ['sv']) {
+  for (const locale of ['sv', 'nl']) {
     await page.goto(`${locale}/features/live-delay?private=do-not-share#demo`);
     await expect(notice).toBeVisible();
-    await expect(notice).toContainText('Rapportera översättningsfel');
+    await expect(notice).toContainText(locale === 'nl' ? 'Meld een vertaalfout' : 'Rapportera översättningsfel');
     for (const width of [997, 1280, 390]) {
       await page.setViewportSize({width, height: 820});
       const unobscured = await notice.evaluate(node => [...node.children].every(child => {

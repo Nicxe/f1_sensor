@@ -1,0 +1,14 @@
+{
+  "title": {
+    "message": "F1 Sensor-blog",
+    "description": "The title for the blog used in SEO"
+  },
+  "description": {
+    "message": "Nieuws en ideeën voor je F1 Sensor-installatie.",
+    "description": "The description for the blog used in SEO"
+  },
+  "sidebar.title": {
+    "message": "Recente berichten",
+    "description": "The label for the left sidebar"
+  }
+}

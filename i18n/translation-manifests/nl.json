@@ -1,0 +1,1182 @@
+[
+  {
+    "target": "i18n/nl/code.json",
+    "sources": {
+      "src/components/Docs/index.js": "c771224142192cfaf6e065435dd23422f5ca6bd4accaab6bdc2f2b78813e3f53",
+      "src/components/GitHubStars/index.js": "055d626537561699eeead0886326f4fb02318a00e74d6425492a5a2f2c68797e",
+      "src/components/Home/FlagDemo.js": "4d69859e12feb522cfc82f8143d8e7c1f8b1580e8a94683ed72d38e2fafcf543",
+      "src/components/Home/index.js": "5bd8a9c895d21c01b506fe81a711f7baba4d58ed1aa07514818326fe32f94006",
+      "src/components/HomepageFeatures/index.js": "8632cfb93c5ad30699f7f4608a4b118dffcbfeb2bb421e68d970623c67b6b834",
+      "src/components/ModuleBookmarks/index.js": "b342a5ae1461b4a6dbed2a3b16e64c37eeacf0d88f826081baa80f47c08c1e18",
+      "src/components/TaskIndex/index.js": "3c40a1094ba1c94a9821c2b0048e308ef9d43678bb3f33ce36ce94a9ae2338c3",
+      "src/data/cardsCatalog.js": "64d670423451a63e32a0eb9474f483e45e6a343ad0e7c5c3b270769d57e7a659",
+      "src/data/docsCatalog.js": "dcdefeb85d3f2005cfeffa5ccd5b77c77a90255ac72a90b194c7c18777d06d21",
+      "src/theme/AnnouncementBar/Content/index.js": "c8adc9ee2db837d2ab58325f2db42250a7c04226c8304811df64000ce477607d",
+      "src/theme/DocItem/Paginator/index.js": "678a8a245d27a0b0afa3de069602fa2f872591ef941d0db2793ba49d3b43a4d7",
+      "src/theme/Footer/Copyright/index.js": "c7b5d6082e4cf0b72befc9b3a8b1da2d301d39dac202beb0060ba5c50d5e7256",
+      "src/theme/Icon/Language/index.js": "8a76e03253ec16d4773a582c3b06c8a0a3d15d7be415b646d21cd9fe4542d1b1",
+      "src/theme/NavbarItem/ComponentTypes.js": "61c2bbc404b84f11d07318c1b1bc3ed4ded3c13f865fca8dc895a1ebb4ff5b41",
+      "src/theme/NavbarItem/DropdownNavbarItem/index.js": "2d1ffe6c95adf5121613de3f5c063b5e3ecd07d8a4c4449bfd376d8e67c4a7e3",
+      "src/theme/NavbarItem/LocaleDropdownNavbarItem/index.js": "b5a7f2b2f8059a11ce8b5cd4856ca5115512857d141ec5442fd227ab5efaec40",
+      "src/theme/SearchBar/index.js": "e8019644c95ad5d0583baddb7a748dac8188c5b9aace0219dc79567a227b16ca",
+      "package-lock.json": "909ef8c713dea01fcbf943cfdb5c3b0f0d85846f624aba222b360073499db6fd",
+      "src/theme/SearchPage/index.js": "0df80ff89a16d9e020bbcf17bd40baa05d37c471e27cde192ca2601aa4754812",
+      "src/theme/Layout/index.js": "21d7133449ed47f8f89834fbee29e9870f44fecef7034c5c9e2d5888c29b2548"
+    },
+    "translation": "7c9b8cd51ca1645f1c0141ec5a34cf1fc07640b7d335fd28547674baad6d3016",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-blog/2026-12-31-documentation.md",
+    "sources": {
+      "blog/2026-12-31-documentation.md": "75945ab09e5f5eebf915dd09439103838c7d97735bc8372aa32651dbd4d247b6"
+    },
+    "translation": "83215b206f2ce8a420f8776554130d243ef9b921c5ec29b60bb1d209e36c809f",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/Introduction.mdx",
+    "sources": {
+      "docs/Introduction.mdx": "6fba8609fafd2cc4c298b851399fed8ac38a77bb13287959d331b95599ede7fc"
+    },
+    "translation": "a96c0d6905ea6aef423d563bd70ad7c0ea367547fb0fc1bd7f911bad83c2f081",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/automation.md",
+    "sources": {
+      "docs/automation.md": "da40fa95ae409f4273752c6874de49f89d0bd7077567bca2cbb9ab2174d0816b"
+    },
+    "translation": "ed561bcbcd811497f5c6582b9f3a863fd37ed54a1289af237fc8373f31cda6f0",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/blueprints/incident-notifications.md",
+    "sources": {
+      "docs/blueprints/incident-notifications.md": "6768ff01a94e5a0088bcbab2007af6cd0cd4e6e3b49ed54fb833946c2e062408"
+    },
+    "translation": "45b02798fa48b5c0df21333c33e91dd20e7168cbe5e525974bd4009013b5ef23",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/blueprints/race-control-notifications.md",
+    "sources": {
+      "docs/blueprints/race-control-notifications.md": "7ef1955dd3c43783221f4af31888cfc53f98586d3cf119b7884e7936e4431a4c"
+    },
+    "translation": "216a2db5cb26180a1cce8d69e8d321e3feb3be270a637ea9160325c0161064fa",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/blueprints/replay-sync.md",
+    "sources": {
+      "docs/blueprints/replay-sync.md": "a0d6e4221e4382137f59679375801c00a6933a0638c351420b780b55120afae6"
+    },
+    "translation": "9dcc32d01290245fb67a8b745e5715d35f5286d6247ab157cfe97235ab6f544b",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/blueprints/track-status-light.md",
+    "sources": {
+      "docs/blueprints/track-status-light.md": "8b31a152af97e9c79d6b9cc81fa78edf1e3cbe0bdf8e2fd12ebb9824b1d6e5d4"
+    },
+    "translation": "e1f6cc748994732e1ffb9daaf0c0b0a70dd3a3211886836c15440ed70651857c",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/comparisons.md",
+    "sources": {
+      "docs/cards/comparisons.md": "9def3d647c98a6184067cc74772d8665e6692f594d43d4c774e211ead8dfe9b1"
+    },
+    "translation": "12257ef8352d23939082f57c864c4fcede76238ba72075debf16ca38e3e13035",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/installation.md",
+    "sources": {
+      "docs/cards/installation.md": "41831a0c0e3ba4d04e6a54444e73f27c2c781046dca2e822f0117777df427091"
+    },
+    "translation": "015343156b5501cc18c137118e5ce72f1129c136355b9911bedfe3e5ed4014ad",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/lap-history.md",
+    "sources": {
+      "docs/cards/lap-history.md": "97cadda929b91a775d0c5614263d1112ee86cdb25cdcd3c57072ab1f14a07480"
+    },
+    "translation": "5b0d758a911ce97adfbeb5c6b4239e0814755e86d2ad47dcb645fc5f7ea064bf",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/layout.md",
+    "sources": {
+      "docs/cards/layout.md": "76288941b3ebdc525884507c0c6ab27d0b23d7e2755abe718f602b41ee0f411d"
+    },
+    "translation": "c7aca1231b149aa055c9d8fb7f8f5102d9b6e4cbad9706519408865e4ee65278",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/minisectors.md",
+    "sources": {
+      "docs/cards/minisectors.md": "ff7d540bed1de539106553a2528d87c3853b05448dbaefe4c471c42ffe9a2854"
+    },
+    "translation": "8c7698cd5c7bd6666383b1e6055c8d0f2df0adeee7a4aef1c2fdc9331b0e06b8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/modular-accessibility.md",
+    "sources": {
+      "docs/cards/modular-accessibility.md": "a5ed1fd54fc0371cb73d915154ff5df87b811415f787be5eb9dbe8034090293d"
+    },
+    "translation": "8620d9c2c5098cccbe3e734274ab8effcfc719aff5af0e6dcfb42e0970a967c5",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/modular-migration.md",
+    "sources": {
+      "docs/cards/modular-migration.md": "2566001784a91c2d0f95a2969b6adb8ac9d1be267667bdc0a1db688f24e86884"
+    },
+    "translation": "f6d328b858fa747186b5e4a4ac8fbeb6dc67b1ac358619a0b0cc9ed69339bbcb",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/modular-styling.md",
+    "sources": {
+      "docs/cards/modular-styling.md": "fe9d63f4224d561d7e7b3f420adeb5b0aac96ec26305a230f101245e402f22ea"
+    },
+    "translation": "888596a713b4a09080fc6683bf51aa53ab71b573259d9880bf4eaf7ef5cc8f72",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/modular.md",
+    "sources": {
+      "docs/cards/modular.md": "18a2436c6ea1708ad4f40889417cd56788787cb9d717032dafbf6e7c7af1c553"
+    },
+    "translation": "f8a59a340b390a32e898e5f0bf1f17f19a4ef302af4177b751ac9ab61b498201",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/overview.md",
+    "sources": {
+      "docs/cards/overview.md": "2546c6d30b1930a4179365ba84e02b0368ac2c79447a65619093c058bda62063"
+    },
+    "translation": "f6714f59129b2b364fe16e262c00f2b5c193401dc9e91a7b66104953270af233",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/pit-stops.md",
+    "sources": {
+      "docs/cards/pit-stops.md": "dcbcc85245cd5e51da319b8336391859ae06229b1aee949abbe0f5ea772c83d1"
+    },
+    "translation": "0e2626f2c5fc1c80da3a707a9b7069b23c9d7373fc9e58114f122cddfa86c940",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/results.md",
+    "sources": {
+      "docs/cards/results.md": "1f87cc7e65acdb10c6a30007bfe8d1044da679c2cc5f2831b396fb16218413eb"
+    },
+    "translation": "a1bb7a35e2c480bd28eea5a9879230339ed8d3cc2619e41c2403e340e841fa0b",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/session.md",
+    "sources": {
+      "docs/cards/session.md": "60cce9ac592c675fd364752cbc5cf228c9a0862446762e59abae5604fc34ab68"
+    },
+    "translation": "d72a8dd7dda918498e2db1a87600e78ca97a537aa5704d698b877c8326d8c205",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/shared-options.md",
+    "sources": {
+      "docs/cards/shared-options.md": "10545af16ebb04b2eac42a2564c334f65b10b8291602a7d0bdff362880830d28"
+    },
+    "translation": "aabdc293597f49456ea472fc1c6096bbb1d5afd06179bb7dc69961a8d7aaa9ff",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/team-radio.md",
+    "sources": {
+      "docs/cards/team-radio.md": "0eb927a7c2f1a69335b446934f5a1e9902b3a6049063effd410c3e05db800276"
+    },
+    "translation": "2e5c487deb88c30b5c28554923f09ae40c5f8f634ff2839e22a4f422a76fb319",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/timing.md",
+    "sources": {
+      "docs/cards/timing.md": "edc6aec631df147d3082433c2dfe3ae7c35fa264583bbcb6c43de89d6d6e517d"
+    },
+    "translation": "ed69f765ceacfd7006fa88592ec854ddee3501b665f5002ba4751af356ab0066",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/cards/weekend.md",
+    "sources": {
+      "docs/cards/weekend.md": "2d0d58186db15d5595a246f7d79b178926bd4e32eeb55f0857e16994fc87d38e"
+    },
+    "translation": "067182a47f88254799db8a389a1f54789d9a22e7a6750df0fba19ca627a32e53",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/documentation.md",
+    "sources": {
+      "docs/documentation.md": "203213abdc01c566547a0a99593b8643a2f733d375a4f8c49dbefa5988c32039"
+    },
+    "translation": "ab5423770d2645b54c4305d3e079ca0421ea134eb3f756aa0a8b254ff0091d11",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/championship-prediction-drivers.md",
+    "sources": {
+      "docs/entities/championship-prediction-drivers.md": "228388d51f9ba0fe56ca93577b846c8310c80a0e4033570879f4a55904c68b49"
+    },
+    "translation": "926a3f6fb61cd2a99c7fd76dc08a69b4a3cd442b5846e4e2f46ccf0a4b16030e",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/championship-prediction-teams.md",
+    "sources": {
+      "docs/entities/championship-prediction-teams.md": "1b9e3a9a7e15659c2ff1c5e2158d81a6e1e6a851008a536d74dad71c782665f5"
+    },
+    "translation": "6015e4fefa6c0683713404ac8222c648f9eb040ea92eda6ee6d3b31887b941b6",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/constructor-points-progression.md",
+    "sources": {
+      "docs/entities/constructor-points-progression.md": "35c78b1e9cecba4185024211b1c783f69acfb327a1653485a3e8efd9ac166aed"
+    },
+    "translation": "d21ca8b1f01cd2f82f10e1b6f8ca85b223cf2ff68559e547f9177d24709424cf",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/constructor-standings.md",
+    "sources": {
+      "docs/entities/constructor-standings.md": "243f7785f115a41afb7e31f4676cd433081e4913789f68346a1155d5b43c4040"
+    },
+    "translation": "24c4375cc16be25efa572a354701dfdd996e0874ab716fd975375ef90e22ad41",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/current-season.md",
+    "sources": {
+      "docs/entities/current-season.md": "853d714e3e47febd585f60474127209280916435a9ab3aa4129a599723e7dcd8"
+    },
+    "translation": "a915a97618b9233f32dff858d71046834d9597fc8264d253d24acb53cb5318a3",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/current-session.md",
+    "sources": {
+      "docs/entities/current-session.md": "6c9143d9a44df5827033caac89308dd76f8b06fbf2ddff95ffa1fe24601178ca"
+    },
+    "translation": "2319fe62fac129ed5f86c346559f26b540cbf54d426542564d8ba520cd8c4eab",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/current-tyres.md",
+    "sources": {
+      "docs/entities/current-tyres.md": "ded5ad51ae6c6e2bdad249f103ec89239dfd9d83d34fc65177c100574e864f25"
+    },
+    "translation": "6d263a5fb9bce618a5c9bb40044f8a6a7468ebe25f87fabcc57658fa8e78318c",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/diagnostics.md",
+    "sources": {
+      "docs/entities/diagnostics.md": "84c97320df550890eed3f6b7e362db11825ac5631e74b479b30187dfe21cd100"
+    },
+    "translation": "ceda9d4753d4e40554be15112f73ef6ef10c1936effde32d8c2ea52fbb3c5f06",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/driver-list.md",
+    "sources": {
+      "docs/entities/driver-list.md": "189ff391a242aa67a4595ea70bd2cdcb3421c0a5bd23a5fa50fecb8e5c9471bb"
+    },
+    "translation": "34ee22b8e64f81343d6c4f2cc59e2b4b4a7e77be56cc6621d1d5deb4a888cdee",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/driver-points-progression.md",
+    "sources": {
+      "docs/entities/driver-points-progression.md": "ab081c639c8eafdea55868a6b1c15078a6e78876204bb8e6a0bf0d60cc3aee8f"
+    },
+    "translation": "5c9a0a4f8981bb3ff71d944e85045f94b2c1dafd33d3d016b6200c468ba0d239",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/driver-positions.md",
+    "sources": {
+      "docs/entities/driver-positions.md": "70d2360e2ac008f57578edb85509bb63de6db4204d49cb030c8e00f61e461633"
+    },
+    "translation": "c3d9f90bcf04645ff2713ae9d75d59702ca31c4b093747a9ae09111b2165e912",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/driver-standings.md",
+    "sources": {
+      "docs/entities/driver-standings.md": "39ef45695261ca41ad2160e1c61ff86cee1af7e0f64b1559168764321e74ce90"
+    },
+    "translation": "1338fbbbb985092121b14daf08521ece71cbcd0f23478f596729d85831decf63",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/events.md",
+    "sources": {
+      "docs/entities/events.md": "398624b10c175f5fe85777a880950659ade695b51ace7edb1f944b736e82b488"
+    },
+    "translation": "e6492c8ae8080debb0856a025819d604a77c0e08c23839facbcebcd84278eb63",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/favorite-driver.md",
+    "sources": {
+      "docs/entities/favorite-driver.md": "4bec15a3e5d104cc5bdec6cc1d962c43a8fe0bb6e9ae8a8cea4c32dc875ea01b"
+    },
+    "translation": "b63885b3bf1221416cc7e10d475d797e454170e0338c4b49603b5face79b34a8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/fia-decision-documents.md",
+    "sources": {
+      "docs/entities/fia-decision-documents.md": "8ed17cc7f28d3d68215d6e923cd4b854425b1b926eacf02788b1f9b026311a38"
+    },
+    "translation": "6545b43f53269d8ab77e6ed83e77058711c565e3fa18924510aa547287cbb5af",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/formation-start.md",
+    "sources": {
+      "docs/entities/formation-start.md": "18a9d438aae6a8793b981039b1989babff3f75d8d926cc5013dace34c25ca945"
+    },
+    "translation": "1f0a63614d12810256300a3b2b60479376524528dba456e2601e30c499140b61",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/investigations.md",
+    "sources": {
+      "docs/entities/investigations.md": "77848387ade3848149312e40c9844c47edc8a5181a02be87e42d546f610707ac"
+    },
+    "translation": "5bcbfffb4c28d7d4d4b22c734a1d02a2731a4f535735707cd69b898194945461",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/lap-position-progression.md",
+    "sources": {
+      "docs/entities/lap-position-progression.md": "9a308ca7c6f0aa2e614a0c921f1e389d9ff1d1f8f3b5051a058078e28901aea8"
+    },
+    "translation": "0256dfcf3aa6b07a5e1038be60399f79d03553f4fa96758fc122250b253131c3",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/last-race-results.md",
+    "sources": {
+      "docs/entities/last-race-results.md": "c076b06a5d3c62d9504ea653886adb6dfc1d639072140b2e1f53e976138175b6"
+    },
+    "translation": "425ffc805a7bd769197ee8f3d90f8093ee1807da8d133601c8c307ee164e85f4",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/live_data.md",
+    "sources": {
+      "docs/entities/live_data.md": "3d169ca7c3b8e23d64a7a75414013ec5140e9fdbe3dd9d6868176eb23518ba85"
+    },
+    "translation": "675ffe2d8fb3503653c1f516b087783cedf93f38286325bc6aaada78a86c4045",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/marshal-flags.md",
+    "sources": {
+      "docs/entities/marshal-flags.md": "eb249c3dbc18a550344bbe6a6d6325679bc16906a4dbc214f42ac45da1769219"
+    },
+    "translation": "1b9e7c5f285d623749b18886be378be1b4111f1d7f0426ebed180743e566952b",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/next-race-weather.md",
+    "sources": {
+      "docs/entities/next-race-weather.md": "d21589334c00fbb11b47765bded66b7d895debabdf6b24fba54282c88e1809d1"
+    },
+    "translation": "df66b0fb299bb887da2af661193560df874f79b741232c1857ae8da958d2899b",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/next-race.md",
+    "sources": {
+      "docs/entities/next-race.md": "af5a181cb15466488dc84101bfc1604df823358bac5b172e3eca2976817039f9"
+    },
+    "translation": "95851b44ecd5ec755cc22bb1729cb6d8d96158e85b4388e48381a2d5f9044004",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/on-track-incident.md",
+    "sources": {
+      "docs/entities/on-track-incident.md": "d6a9c4ac4422803b8e65e86a4dc4f04267c4d4662b10d7218ab9f68b090f98a4"
+    },
+    "translation": "4e4f616ceb49756d6dfbe8467650763ecdc4e96773c3749b72c25477e01c64bd",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/overtake-mode.md",
+    "sources": {
+      "docs/entities/overtake-mode.md": "ce49c96e7eef9f87dc4889a145d0f616f22d1a9e8788c7511775663faf6dafa3"
+    },
+    "translation": "2354e286d153f05b287b89a4dcc14a41a55c24ab131573d88d33c4ac7427a7da",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/pit-stops.md",
+    "sources": {
+      "docs/entities/pit-stops.md": "1cde018aca3d3886e4da0af7bd3e264900caa94ddc6dcdb47940c836df4fb340"
+    },
+    "translation": "e06c9750ca12f0b12a06a1954487844138a5a3d2e1b3e80868057b85ad770c6b",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/possible-on-track-incident.md",
+    "sources": {
+      "docs/entities/possible-on-track-incident.md": "2f8f0c53fa4869219fc73f7d2d6b150db0853e4154fdcebe9474aeb0b87fa761"
+    },
+    "translation": "ebe66fafa7902b370e324678bad684d9ffcbcf9d0ccdfabb28bd2d48d673153e",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/race-control.md",
+    "sources": {
+      "docs/entities/race-control.md": "25eabda6c981d628683ce60205e639d27a3764eb6b3b0848e240ba1047b19c2f"
+    },
+    "translation": "3e382bf8ac8725ab16caddbc524c33d72b523a3eea365b51ee68c564cfb7d516",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/race-lap.md",
+    "sources": {
+      "docs/entities/race-lap.md": "8c0006c73066f7461a5006353abec9260392409f8029c9756df28b3d051c44aa"
+    },
+    "translation": "2011f55c28f0fba067286e129b50d24f1b9db7e372f69338117a640816868bd3",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/race-three-hour-limit.md",
+    "sources": {
+      "docs/entities/race-three-hour-limit.md": "3f1824e9350968112b6eabb9fdd2a848eed82d1c5495b089471cd466f14d24ff"
+    },
+    "translation": "25995d3f1c7f852a8d0d16673fb79011c22963996eb1e8a0584a3e240cf7a11f",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/race-week.md",
+    "sources": {
+      "docs/entities/race-week.md": "f6231be4aec911eeb3f37253f77fb2852a0a4e65a7ab58baec1bc8d177c7a6c6"
+    },
+    "translation": "209cbb0ab81143107e84d4bbc67f38b186781c954c71080c28239c98c6cd3570",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/safety-car.md",
+    "sources": {
+      "docs/entities/safety-car.md": "9c4a784f922b408bc7c3a29fe855c540d48abb51f6a45b56870d18de9216570a"
+    },
+    "translation": "0ef5bd8a7b67e716a6dd47ab5800e3bd386d9af2de1f452304e56e8ea090d5b3",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/season-calendar.md",
+    "sources": {
+      "docs/entities/season-calendar.md": "dbfe1be9b694cc36770bcda1a13198a5f11abb401c8ec5d06a3e8eb6f449b8f4"
+    },
+    "translation": "9155090634ab5fb09adbddd113efdd616448f6075c248e38a27d7634f9f51615",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/season-results.md",
+    "sources": {
+      "docs/entities/season-results.md": "5269260708b3fc7e2a1aca9e80f12e9080817d4c1908dc12ab296eb5185f3eec"
+    },
+    "translation": "4a2a11fe4fb4eb928ccd1f91c44ee8a1c829a1e30067cce9762ce2353246ec50",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/session-rain-risk.md",
+    "sources": {
+      "docs/entities/session-rain-risk.md": "da4adc353313c4bb9fd2ff27c675c6e2c131d6a495abaeae198b7446426dc898"
+    },
+    "translation": "94835268f9a4476d0f79397ad43c50322d2ddad307fe80236a3d2491ae814ef5",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/session-status.md",
+    "sources": {
+      "docs/entities/session-status.md": "1c4f12b50e799a3ebaf8e3305d19c4759594b5470af3f388f1992f95e515ceaf"
+    },
+    "translation": "9f2a8546323fd6100cd03075a1f205eb90f5bb8b17b6216442af0e6980336978",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/session-time-elapsed.md",
+    "sources": {
+      "docs/entities/session-time-elapsed.md": "b912d882730558f5facc26029fe64b0279248d402dd181a9e0dedd1dd3e15db0"
+    },
+    "translation": "63bb04cd4995719d01c7c1381dba462e196d075de55789350144c16f055d1f13",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/session-time-remaining.md",
+    "sources": {
+      "docs/entities/session-time-remaining.md": "2ce2a213ce02b6c916266fbcc0e8ee848bb532225119fbeda31d526bfdccae0d"
+    },
+    "translation": "86acf87fe4d474ec72fcb2aee1496cd41cc48abae5764be400714170cb0f909b",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/sprint-results.md",
+    "sources": {
+      "docs/entities/sprint-results.md": "1925ac449d003896e677bb2e0ed5e568f7413ab817bafc196cc6d6d663ec9cef"
+    },
+    "translation": "bb162b182f745f615e9792016a4d26e98d99124802e334d0aa1bac147de781e8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/starting-grid.md",
+    "sources": {
+      "docs/entities/starting-grid.md": "c08f60e9aff9446df8586617843a3526e9a0f2ec1b194ca256b7d71cd7104564"
+    },
+    "translation": "d9094250e029edfa80810a80b3aedd8b8b31e2d231d0d6e588ee5adb3996c4ff",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/static_data.md",
+    "sources": {
+      "docs/entities/static_data.md": "a982871ba98b892e8bb7449614e257195142aea6f1457bb9af25d32f586c241b"
+    },
+    "translation": "39452e418b55e7c986ac6080b19fae698eb0dc23f20b40b213db2c3ead3e972f",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/straight-mode.md",
+    "sources": {
+      "docs/entities/straight-mode.md": "163bcc18b9533c08957008f0fdc684d0d16007d4eb2eec39491ccf828fa6db18"
+    },
+    "translation": "7cb639fb9367dab4601934cbc139f5ba5c2a964f870f7bc7843f8ac6b19b26e8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/team-radio.md",
+    "sources": {
+      "docs/entities/team-radio.md": "71ff5e1584e43959ea2035c43a07453fc16c0b155f0a2d2b7ac8b113109f8a96"
+    },
+    "translation": "d70465adc79b6c10e498fe711734c4dfbadde79a54bda077e08cd19ea1d2d9c3",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/teammate-duels.md",
+    "sources": {
+      "docs/entities/teammate-duels.md": "553233d33cd47652ec4d04ba9ee12c80794ef5a84372bb00807572de72446762"
+    },
+    "translation": "81bbcc6d7ed1f0da82cdcfab0ad57d5f347163943f23fe4f6e52f8141f3e899d",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/top-three.md",
+    "sources": {
+      "docs/entities/top-three.md": "220df37c01b8151882c5a7bf59bced5f97856a67eb9a387c191390c777a21ae4"
+    },
+    "translation": "318f5feff0a65eb5e5256f1eb1d9c1c3120c83ff6832c84668fd5f6640ab80c6",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/track-limits.md",
+    "sources": {
+      "docs/entities/track-limits.md": "2ef282ba448e938194d9a0f3ed66da24a16670453d705da628c7e2fe9e291f32"
+    },
+    "translation": "7214b229be9f51681b5eec56dd5f991b2f5e0fe3c798996814a89ea5aad7712e",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/track-status.md",
+    "sources": {
+      "docs/entities/track-status.md": "96d40caab3a3dff9d6e6545790a60eb0e183c3ef119c57c939c95aadece67f7d"
+    },
+    "translation": "7487c10f6bbe3eaee57e6b6981a6bdae7207bd417e1ad2b87305a041bd736330",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/track-time.md",
+    "sources": {
+      "docs/entities/track-time.md": "01d621f178caee690de13989c8a6c2748bb6884c96536e57e0b57eb0087729d5"
+    },
+    "translation": "b9afc981acec532c232d586483bb4a5f9b22aa98f351926087a0bc216d37603a",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/track-weather.md",
+    "sources": {
+      "docs/entities/track-weather.md": "94dcc112b996fdd9380b274ddd157ba80342929b3e78967d91f3f0b5b275ccb5"
+    },
+    "translation": "8db76f4c51b84d0a6ca3d9c47bac67981c48dab5e21480f1861f3376a05bf6e8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/tyre-statistics.md",
+    "sources": {
+      "docs/entities/tyre-statistics.md": "5c9d29888a9dd93600dff493c283f62f8a45cd55a37c995fff1dd87a3d9b0583"
+    },
+    "translation": "3f9ebfed7bc67edbc4eb89618ea12173bb855cc9db7f1cd1a68a99c83c207873",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/entities/weather-summary.md",
+    "sources": {
+      "docs/entities/weather-summary.md": "92bfa9224f3a337b4f92b4d20ec9cefc4e68ec1244dbefcf377edf74b3e1072c"
+    },
+    "translation": "f8bdd8e5c4d4b293698a70875131d4ce1168efa30331141b834f01b1757076fc",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/example/custom-card-by.md",
+    "sources": {
+      "docs/example/custom-card-by.md": "c522d1a6785fcf25d79541b9daccc01282e216a0ad9ff6f5b78f4ed63e6ba03c"
+    },
+    "translation": "27b65595862484751ed7034b23ab666f0a9feb53154301a0e7fe31f19a4a1d31",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/example/custom-card.md",
+    "sources": {
+      "docs/example/custom-card.md": "6dfedc7e8745696fede1263c72bc366cf2e86c500e086bf2a3eabcdc551f7ca6"
+    },
+    "translation": "e922d7bfdd0701b1273577445499d146bcc95943c446719da63a9e4589b1f8e0",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/example/e-ink.md",
+    "sources": {
+      "docs/example/e-ink.md": "2131fd6d6989f4d6edbe99fbc960b83ab691f5db780fc59762b7e5d6c8cfa01b"
+    },
+    "translation": "4691c1b94d89df552eb12bb67b4df8afd817c4bfe9d2c98d89fca296b9f00e5d",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/example/overview.md",
+    "sources": {
+      "docs/example/overview.md": "c132c9935813cffcef6c63e840812a3d074d942d79496315d86d8a34686a10ec"
+    },
+    "translation": "1856ab8d58915f73712ab0ec73bed89489f9870e37e63747f745e65923bceaf7",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/card-data-and-sensors.md",
+    "sources": {
+      "docs/features/card-data-and-sensors.md": "22533b8d4d64531320d06935be843ba7e7429717c3f46db239f7c542ece2b100"
+    },
+    "translation": "69d2e1fcca1cb14c8a486639fd70021cba432b7c3477a6939616a7e4b95ecd37",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/context7.md",
+    "sources": {
+      "docs/features/context7.md": "42dd48a85852d61b2645f53c263bc37d928f238127cd37eaf50be5ddaa0b9e16"
+    },
+    "translation": "40e23cb1451a37412f2224c592be0c1a6f40f0a6ff592684909bbdc79af557d4",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/f1tv-access-evidence.md",
+    "sources": {
+      "docs/features/f1tv-access-evidence.md": "5bf46850157cf45e30984991e17ee4f9df8aa6ab0733e324fa56fdb4e6db65f5"
+    },
+    "translation": "fb3c36e754c5df198a74053155b627404c64128b31275fd0b9e46c5922a7e3be",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/f1tv-auth.md",
+    "sources": {
+      "docs/features/f1tv-auth.md": "b409414f1bae4096d28d26107a98d3d96c577e551527efaa19c05091a129bb52"
+    },
+    "translation": "972507ec1bd9e456f12b3669815169b8ec7d8884d2791008f3d620ede04a3b65",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/favorite-driver.md",
+    "sources": {
+      "docs/features/favorite-driver.md": "79fb3c595e084dfff6c70abba3294f0863bb5141c0a57d6ec3b7d92f71dc63f7"
+    },
+    "translation": "2d763860a12ecfead33a6f814a79cec132dba780ddf93b4f9b58079ab6ae4925",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/historical-results.md",
+    "sources": {
+      "docs/features/historical-results.md": "3fd555a98d409c31cfea229979e67c550d091881bba125f82273ff063255b159"
+    },
+    "translation": "2f2058005f6915bc6183ec61f5d01593c1669840bc3e45951cd6a63e3b040b03",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/incident-detection.md",
+    "sources": {
+      "docs/features/incident-detection.md": "34463e8d228dc72173b7373f6620f6041e6b3612c43cc7a3eb54921337567f72"
+    },
+    "translation": "68ae01fc6e45bc4ffd19e0db1850a47b5634c70b4b8be1ce8312a04e4225dad5",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/live-delay.md",
+    "sources": {
+      "docs/features/live-delay.md": "9b92a402d62ef89e314256bd86e8cce74e56f7f5ad81289c295a89485657ffaf"
+    },
+    "translation": "c87f4d3f920965e44c667d585ebd35ad7e0deb99bd51e14d5e8ac2c756283fa8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/live-timing.md",
+    "sources": {
+      "docs/features/live-timing.md": "5de84a009e0ee34c99000d12fca9c8442c7b6caf2bf612c69e1ea9a6be2a2291"
+    },
+    "translation": "29fff11b43b5062c1cc3d816cc57ef95ffafa50dde159d77446ab4ac98a28470",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/no-spoiler-mode.md",
+    "sources": {
+      "docs/features/no-spoiler-mode.md": "42608d21c478fee8c93a2c93f0284159ef2d31ede5659411b7526a4573a75986"
+    },
+    "translation": "8f44521884000eee49384a2adc5737cf6d42fa3cfdcb3d224b1096e8bfb5a7e1",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/overview.md",
+    "sources": {
+      "docs/features/overview.md": "e20f380cfb64f297d3147132e9fafdb992cc46382495a247921b31f6ba7419b8"
+    },
+    "translation": "ad58bf31d38094d6f4a5ab155ad26325c8d4c3a5484bb765230da21951d7a00a",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/replay-mode.md",
+    "sources": {
+      "docs/features/replay-mode.md": "db7d9b2fe2907c6901b81a817f1dc13353816ccaa3563828d2b876cee71f4162"
+    },
+    "translation": "1089bd5d40a23fc554b3357a9600e9d45454dca0a2914f87858e6d04f4d5a5d4",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/replay-seeking.md",
+    "sources": {
+      "docs/features/replay-seeking.md": "2a88005eb38a1238ad9d6f944f864e26eb94c45e099d0cd0215d3377149d8e7d"
+    },
+    "translation": "c27ee6cc6a0aa88e81f81ad79e94d73373d89e3be4324fa4fb4f3e6f1d1ef206",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/team-radio-transcription.md",
+    "sources": {
+      "docs/features/team-radio-transcription.md": "f4f39dc0cf9c7deba42769cf0de71bc53f0709a74f9d2294af0931df70a09807"
+    },
+    "translation": "187feca27473a71ab8633363f7c6548a35e532a7e61c1ddee9d152368d85a2ec",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/track-map-markings.md",
+    "sources": {
+      "docs/features/track-map-markings.md": "5fdd127f6f25409d2fa926383acad0e197fb4b0666919b98216e96df1887a6cc"
+    },
+    "translation": "7304478efa87d0e0b04dda578bd0276b91aea740de619eb683b805d9260ae1ce",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/track-map.md",
+    "sources": {
+      "docs/features/track-map.md": "f0dc0b4cc44ac5d5f667fe98883afd472c82ef97ce6040201c17c01a3f85b946"
+    },
+    "translation": "b6954bcfa3002d07bfa5537b89bb2c632859fb984c6d072af069cf5fc2ddc11d",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/weekend-analysis.md",
+    "sources": {
+      "docs/features/weekend-analysis.md": "386a36eb4a1baf9ce723e6a750aed757961dc4b69b3149850fab03eeabd6958b"
+    },
+    "translation": "c136c42ef22e8de31c3e3f8cc7630b128aa256c1803829eb3a07375497ffaf18",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/features/whats-new.md",
+    "sources": {
+      "docs/features/whats-new.md": "c59c85db67db94c2151b5bae152d59dc5b786ea38c6150a69edf260ed43922e1"
+    },
+    "translation": "d8a829a21719ce239eafafbc59eb3f1bf13744653bdcbd3f46ccefa42094c534",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/getting-started/add-integration.md",
+    "sources": {
+      "docs/getting-started/add-integration.md": "cc2f27933758457c744ff52a62abaf9551123667c70e0a18cfd27f4d4e1b4eab"
+    },
+    "translation": "8c1a5a92e930f2e1368e470c788293acad23fa501c7e98c485713b97bc49d5c8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/getting-started/first-dashboard.md",
+    "sources": {
+      "docs/getting-started/first-dashboard.md": "c06350ad0ce518df392f1bcc45161dad93d494932a5ffeeb14638b0ca98e7541"
+    },
+    "translation": "22a4980370132dd4a30e1e95fa213a1b661306bfa0b09daccd00915aef5e93bb",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/getting-started/installation.md",
+    "sources": {
+      "docs/getting-started/installation.md": "acd157233b3b0ccb6c7ad81bd7b604b4b5673c7a3566cbefadb47c34d328caa5"
+    },
+    "translation": "2a96610229db9b2ae0430cce987df50639021071759df681079437df32b6c379",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/getting-started/release-channels.md",
+    "sources": {
+      "docs/getting-started/release-channels.md": "f8bce9221c66bec7a3a7ac87ceadf8eb3391d4b799282e23143bd4cae78e68cf"
+    },
+    "translation": "e81fe40050a94525d6876086cd4455991a3253e750aa35b4a941647059fc7c06",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/getting-started/replay-mode.md",
+    "sources": {
+      "docs/getting-started/replay-mode.md": "53b4e8041fe83a6152d66e142d39bb4c3ad0ecb891f5bd4bf041de69f2e721a2"
+    },
+    "translation": "e217d85ab74afe74389cfb95802ebc9845601b864080c76ec40e1bd08e6d7861",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/getting-started/required-data-choice.md",
+    "sources": {
+      "docs/getting-started/required-data-choice.md": "c0d984cf6edcbf9527d311f763d8d6e52e2c9e92ecd21d7b49211049dd56de63"
+    },
+    "translation": "d5f190cfadf8ac01bccda1b9a1ba179f3a4cf01b9a17862de4d82fac03842b29",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/beta-tester.md",
+    "sources": {
+      "docs/help/beta-tester.md": "6f702bb0a483afbae601fd38f37acf0c912310d206462f62bb928cca5bb62e51"
+    },
+    "translation": "601a9323f065f8eeb2cd26aac4bbb1eec2b39d9eee471681b8bee88b41d891d4",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/contact.md",
+    "sources": {
+      "docs/help/contact.md": "b7ba9aafc8115bd9ad6610aa266cac073bdf0c30b034ea1390e5262784985828"
+    },
+    "translation": "c43790b97a7cc9a641f5581e297e074590e1f7cd536a7c8217926ad9dfa3552c",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/debug-logging.md",
+    "sources": {
+      "docs/help/debug-logging.md": "6b8a76f9ebcb07490a24841556546f1e52d820c1985bd8aedf49c3618c036bf9"
+    },
+    "translation": "48301908284ff436587f2357a8990c343ac8b97b2cab510271e3e8907b1db88b",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/developer-mode.md",
+    "sources": {
+      "docs/help/developer-mode.md": "f041976ee18a1fd7a69c150bc1fbf32cd765d25a30cdd999979f99bd636b0807"
+    },
+    "translation": "db5dd8a7596a6db615cc80918eb3e9bddf455e596c5a34049874283cc9755e79",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/f1tv-auth-setup.md",
+    "sources": {
+      "docs/help/f1tv-auth-setup.md": "6f040e4e04739b781f5689a6abaf7215683027ce5e01c97ceff44bf953a6696a"
+    },
+    "translation": "4261628a0f2f6293ce22e00ca88e19a2988fdf167eabaa639e20d64c6d7bd20c",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/f1tv-token-helper-privacy.md",
+    "sources": {
+      "docs/help/f1tv-token-helper-privacy.md": "3df7ad12df195e64c613d89b2b0441126b732d4f27fca00cdb22659c7f9479f1"
+    },
+    "translation": "c0bb60530fd2fe41790d04f8ddef55c9d7af0d92651a4235f9fdc46e089b0839",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/f1tv-token-helper.md",
+    "sources": {
+      "docs/help/f1tv-token-helper.md": "4db7aa091891705a8ce0daee7a5c97576991ac54284538b60984859cb69e8239"
+    },
+    "translation": "9a85a9f2dfc5d966692d66bc7b5c3ce7582075385cb7d56dc8ba2e4b477693be",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/faq.md",
+    "sources": {
+      "docs/help/faq.md": "60ba4b7f350dae13fce92814013f4cb3140bd0f4fb01277deb588dcc33c27c49"
+    },
+    "translation": "6749c84e5b21017711adf4a8ce5318ef15e5a3e2d42b705ed7a6ce4efba5eda4",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/issues.md",
+    "sources": {
+      "docs/help/issues.md": "320be5bb975e816d19394cd979d03e9a976b9370a86820837b36dbe2720304b1"
+    },
+    "translation": "494b374f5926ffe9bc38240775de5d5e09f2d333a9937b968a7eecda6512d3fd",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/overview.md",
+    "sources": {
+      "docs/help/overview.md": "2ed767e474ddcb57cd6672941c09356b092026ceeaa059e7f6c74c3a5067b094"
+    },
+    "translation": "eef9759297cb09b2e1b568eae46f87f33741560c5109508d221f07f629736368",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/help/translations.md",
+    "sources": {
+      "docs/help/translations.md": "c3b8a42204e796104b56a558953493efd0391de9c11372a77060f5c3854dc635"
+    },
+    "translation": "cf0ae8cf2a74fd9008fd91567d596c505395fb332759951436afc584539678d9",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/maintainers/dependency-and-source-policy.md",
+    "sources": {
+      "docs/maintainers/dependency-and-source-policy.md": "b2f866086c417d499b2c8c0a7fb310bbdaa6e7887e44fc37fcf19d3ea126a1f5"
+    },
+    "translation": "a7636a9b26a54f63ee1c6cf34fa07ef0373fcacd9bf83e63b41f65a2328c53fd",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/reference/actions.md",
+    "sources": {
+      "docs/reference/actions.md": "bf7de7d7eead503c1bee2c08b313686c3d2677e76087630dd2f282195f31490d"
+    },
+    "translation": "89943ce230058866651a417801aff36f41d3645fabcfd8dfb5a13d214b935a6e",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/reference/card-data-api.md",
+    "sources": {
+      "docs/reference/card-data-api.md": "5419136b3d0721518172d83a673f604c91bc0042a4b029c559dc9100215e57eb"
+    },
+    "translation": "abfd4ac5ce7839bad2307b79136f42be9f193c45604c9892f92ed9fc30b9f1f8",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/reference/device-triggers.md",
+    "sources": {
+      "docs/reference/device-triggers.md": "50ad074968139d5a62e956a8a75c92a0d7edc47cf087fe3932d4b6f67d65475e"
+    },
+    "translation": "6d3806fb4eae211f1b120710a86e7cfdf2c15fb841eb901586c11a7c1953716e",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/reference/live-delay-controls.md",
+    "sources": {
+      "docs/reference/live-delay-controls.md": "a54fd96394dbd95f122d8abceea95f8cae09d2c4a9c1bd4172e6565661bcbdf0"
+    },
+    "translation": "848313a1093805a4830332346feda7ba7b76e3c50141832a7d5af7ddf542ad30",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/reference/overview.md",
+    "sources": {
+      "docs/reference/overview.md": "2b9a9079f32d224a8c39860f212be8c4c0cd90ada7de00d8a58046c58f073822"
+    },
+    "translation": "e7f01d6dbaa545b1ae7675e714040025ee2b28eb4c1acd2e1b82a9e13de1ac65",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/reference/replay-controls.md",
+    "sources": {
+      "docs/reference/replay-controls.md": "7d39ea35c8350051120bbb73e8232ae0ff6c258bd3910ba5607aa25576abb196"
+    },
+    "translation": "d639a6cbd81b3d76ab28a6d87d03f262c258f07f43b35ff0a5762b52b50fd8ff",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/reference/values.md",
+    "sources": {
+      "docs/reference/values.md": "8936e57979c51bf3baae057f05c6f49885c3a4b55c25ae0215c1f59d7196515a"
+    },
+    "translation": "c136c204bb9b7fa221bb61e6ee0f17eba5738086d98a0b52622efd05a541050a",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current/support.md",
+    "sources": {
+      "docs/support.md": "aac123b67d291ee1221abc3a34640996ecd4faf2598cefd539faba58d1fe75b4"
+    },
+    "translation": "91f9d17ea8cce6ca7665efc6972b5c646d63c348455f1b36a095ddb1351445a4",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-theme-classic/navbar.json",
+    "sources": {
+      "docusaurus.config.js": "0a8e411363ba8fea880679b4379bb54177aecb76d9af67f372496307fe3abedc"
+    },
+    "translation": "f52aba873289246d1c22e451a95bfaea4ef22445c87f2647ed1895ff6a9fee1e",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-theme-classic/footer.json",
+    "sources": {
+      "docusaurus.config.js": "0a8e411363ba8fea880679b4379bb54177aecb76d9af67f372496307fe3abedc"
+    },
+    "translation": "954730cce5b23011068bb27682735581c7e718c68c46bf9e0868b4f6365dd9d0",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-blog/options.json",
+    "sources": {
+      "docusaurus.config.js": "0a8e411363ba8fea880679b4379bb54177aecb76d9af67f372496307fe3abedc"
+    },
+    "translation": "22cc6bd645222e95f61a3b8b644e4ecc0e6008a14f18fdffb6d34b7958b43f48",
+    "reviewed": true,
+    "source_branch": "local"
+  },
+  {
+    "target": "i18n/nl/docusaurus-plugin-content-docs/current.json",
+    "sources": {
+      "sidebars.js": "cb6435fff542bb2a36d8e53031f1825aa128af9549b3bb47d5ca1499d33c1e80"
+    },
+    "translation": "ea99e0e64d5f00a30f52277d466f753175083c96a18658fcf0096fc6a349f667",
+    "reviewed": true,
+    "source_branch": "local"
+  }
+]

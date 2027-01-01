@@ -1,0 +1,1849 @@
+{
+  "website.ef6691545d2c5523": {
+    "message": "Standaard"
+  },
+  "website.ca5f7f1d08c4e72c": {
+    "message": "entiteits-ID"
+  },
+  "website.bbf9d611e52d2c87": {
+    "message": "entiteits-ID's"
+  },
+  "website.ab403389d4230e90": {
+    "message": "Je ID's kunnen anders zijn"
+  },
+  "website.29366ff59789ad75": {
+    "message": "Alle onderwerpen"
+  },
+  "website.55a4d4564b77df91": {
+    "message": "Alle gegevensbronnen"
+  },
+  "website.15ce9f64e1e01b23": {
+    "message": "Schema en weer"
+  },
+  "website.81c5150c385ea40e": {
+    "message": "Sessie en baan"
+  },
+  "website.bf6ceb83a5bc999d": {
+    "message": "Coureurs en timing"
+  },
+  "website.76070922e65f97a9": {
+    "message": "Resultaten en kampioenschap"
+  },
+  "website.d18f8cce2035ca45": {
+    "message": "Officials en incidenten"
+  },
+  "website.35d1f692cbc1ba5d": {
+    "message": "Catalogus van entiteitsverwijzingen"
+  },
+  "website.71bc478833f1d9af": {
+    "message": "Zoek een entiteit of attribuut"
+  },
+  "website.50ec0ada854b761f": {
+    "message": "Probeer geel, weather, f1_pitstops…"
+  },
+  "website.7e61847d61d65d9e": {
+    "message": "Onderwerp"
+  },
+  "website.548c5b4d99727c76": {
+    "message": "Gegevensbron"
+  },
+  "website.28391d3bc64ec15c": {
+    "message": "van"
+  },
+  "website.7f427eee80d717de": {
+    "message": "entiteitsverwijzingen"
+  },
+  "website.7179ea0035fca783": {
+    "message": "Filters wissen"
+  },
+  "website.8fe063797f0000e3": {
+    "message": "Geen overeenkomende entiteiten. Probeer een kortere term of wis de filters."
+  },
+  "website.ab578d0ac13a7a09": {
+    "message": "Labels van gegevensbronnen zijn een vertrekpunt. Elke verwijzing behoudt zijn exacte sessievereisten, niet-beschikbare statussen en uitzonderingen."
+  },
+  "website.fullSizeImage": {
+    "message": "Volledige afbeelding openen: {alt} (nieuw tabblad)"
+  },
+  "website.5f01a6b6386c2fcc": {
+    "message": "Selecteer de afbeelding om deze op volledige grootte te openen."
+  },
+  "website.4937a9b2f203ef56": {
+    "message": "Catalogus van dashboardmodules"
+  },
+  "website.36f3a6809445ac78": {
+    "message": "Vind een module"
+  },
+  "website.ee91b502b65d71a4": {
+    "message": "Probeer radio, leaderboard, strategie…"
+  },
+  "website.dd57d9274ded468e": {
+    "message": "Modulethema"
+  },
+  "website.ae390de39ea17829": {
+    "message": "Alle modules"
+  },
+  "website.fbc6c1d4c3b6db8f": {
+    "message": "modules"
+  },
+  "website.072baafe66664875": {
+    "message": "Geen overeenkomende modules. Probeer een kortere term of wis de filters."
+  },
+  "website.2530c04512b78dcc": {
+    "message": "Probeer een voorbeeld"
+  },
+  "website.3b738f991e149173": {
+    "message": "Zelfde moment. Zelfde reactie."
+  },
+  "website.ddf9a7bee6a3528e": {
+    "message": "Een vlag verandert op het circuit. Je uitzending toont dat later. Live Delay houdt de Home Assistant-update vast voor het aantal seconden dat je kiest."
+  },
+  "website.416613ca24ba832d": {
+    "message": "Vertraging van de voorbeelduitzending"
+  },
+  "website.59f006d63bd009b7": {
+    "message": "seconden"
+  },
+  "website.dc89f2dafd27b0de": {
+    "message": "Op het circuit"
+  },
+  "website.57bd2108337e50be": {
+    "message": "Op je tv"
+  },
+  "website.e20650443c26cb34": {
+    "message": "Bij jou thuis"
+  },
+  "website.delayResult": {
+    "message": "Met een vertraging van {delay} seconden zie je de gebeurtenis op je tv en in Home Assistant op hetzelfde moment, {when}."
+  },
+  "website.delayZero": {
+    "message": "op het moment van de gebeurtenis op het circuit"
+  },
+  "website.delayAfter": {
+    "message": "{delay} seconden na de gebeurtenis op het circuit"
+  },
+  "website.640651f7a94f9d3b": {
+    "message": "Alleen ter illustratie. Dit meet je uitzending niet en wijzigt Home Assistant niet. Replay gebruikt zijn eigen afspeelbediening."
+  },
+  "website.d318a38e8d10caad": {
+    "message": "Stappen in een oogopslag"
+  },
+  "website.a4a24091f5de97ba": {
+    "message": "Vrije baan"
+  },
+  "website.5d3b4a7d3d3fd948": {
+    "message": "Normale raceomstandigheden"
+  },
+  "website.008dadf18b9551b0": {
+    "message": "Gele vlag"
+  },
+  "website.6d66365c4887e8b0": {
+    "message": "Waarschuwing of gevaar op de baan"
+  },
+  "website.98943f0922abeb98": {
+    "message": "Rode vlag"
+  },
+  "website.ca2fc686e1e0fecc": {
+    "message": "Sessie gestopt"
+  },
+  "website.cc558f51d4c27ede": {
+    "message": "Virtual Safety Car"
+  },
+  "website.537bb4b42e723fef": {
+    "message": "Virtual Safety Car ingezet"
+  },
+  "website.8c5ab4afd440ec9a": {
+    "message": "Safety Car"
+  },
+  "website.174173f3ce2645ed": {
+    "message": "Safety Car ingezet"
+  },
+  "website.color.green": {
+    "message": "groen"
+  },
+  "website.color.yellow": {
+    "message": "geel"
+  },
+  "website.color.red": {
+    "message": "rood"
+  },
+  "website.350efd2a56d344a2": {
+    "message": "Baanstatus → standaard blauwdruk-lichtkleur"
+  },
+  "website.cfec72df70a5888c": {
+    "message": "Standaard licht:"
+  },
+  "website.81ef7a91d3722a65": {
+    "message": "Dit zijn de standaard lichtkleuren van de blauwdruk. Je kunt ze aanpassen en kiezen voor constant licht, getimede knippering of herstelgedrag in de automatiseringsinstellingen."
+  },
+  "website.bc5384976f6da5b6": {
+    "message": "Van de baan naar je kamer"
+  },
+  "website.c32608000081dd5e": {
+    "message": "Gele vlag."
+  },
+  "website.831b322120bcd877": {
+    "message": "Geel licht."
+  },
+  "website.74591372bbd0813f": {
+    "message": "Wanneer de vlaggen veranderen, volgt je kamer. Zet baanstatus om in verlichting met Home Assistant, en gebruik Live Delay om het moment op je tv te laten overeenkomen."
+  },
+  "website.d30a482e84237907": {
+    "message": "Flagverlichting instellen"
+  },
+  "website.2430718bf4799eac": {
+    "message": "Demonstratie van vlagverlichting"
+  },
+  "website.bd7d7b25db3344e8": {
+    "message": "Gele vlag op tv met een lamp die geel oplicht"
+  },
+  "website.e998eb7a69472f46": {
+    "message": "Demonstratie pauzeren"
+  },
+  "website.903105dd66c2d747": {
+    "message": "Demonstratie afspelen"
+  },
+  "website.b077b59f5242c666": {
+    "message": "3 seconden · geen geluid"
+  },
+  "website.3a8af7ec20fdbc95": {
+    "message": "Een gele vlag op tv, een geel licht thuis. De demonstratie start pas wanneer je deze afspeelt."
+  },
+  "website.fc19ee544d63f5dd": {
+    "message": "Afspelen is niet beschikbaar."
+  },
+  "website.66c0cf153cde95f8": {
+    "message": "Open de originele geanimeerde demonstratie"
+  },
+  "website.3c03a6b38ab3a005": {
+    "message": "Volg een live sessie"
+  },
+  "website.f5f7d55d228f7b09": {
+    "message": "Mijn tv-vertraging afstemmen"
+  },
+  "website.d3a452acce83e3ec": {
+    "message": "Mijn lampen automatiseren"
+  },
+  "website.726b7a50e132cb0a": {
+    "message": "Vind een sensor of instelling"
+  },
+  "website.6dea8665461080f4": {
+    "message": "Mijn dashboard bouwen en aanpassen"
+  },
+  "website.00ad085d1fcaaf52": {
+    "message": "Hulp vinden bij ontbrekende gegevens"
+  },
+  "website.569ca49f4aaf7846": {
+    "message": "Installeren"
+  },
+  "website.c9d7e0bdb3727911": {
+    "message": "F1 Sensor toevoegen"
+  },
+  "website.2c3961ce15267ded": {
+    "message": "Bouw je eerste dashboard"
+  },
+  "website.d5789ce50b0d2093": {
+    "message": "Statuslichten volgen"
+  },
+  "website.438ef25b23cb9983": {
+    "message": "Breng de vlaggen in je kamer"
+  },
+  "website.247b2abc6b6e296b": {
+    "message": "Meldingen van Race Control"
+  },
+  "website.f57cc56dc08e0708": {
+    "message": "Kies welke berichten jou bereiken"
+  },
+  "website.670158ab60cd7190": {
+    "message": "Meldingen over incidenten"
+  },
+  "website.434c4b577388f450": {
+    "message": "Stel neutrale waarschuwingen op het circuit in"
+  },
+  "website.18d77cf08a3de7a9": {
+    "message": "Replay-synchronisatie"
+  },
+  "website.2b58c0d4602c3ecf": {
+    "message": "Coördineer je replaybediening"
+  },
+  "website.66af5839317cd743": {
+    "message": "Community-integratie"
+  },
+  "website.1b593e58d067e1cf": {
+    "message": "Formule 1 ontmoet Home Assistant"
+  },
+  "website.a3404a4409e591ea": {
+    "message": "Formule 1."
+  },
+  "website.dd37e2e3c01fa624": {
+    "message": "Bij jou thuis."
+  },
+  "website.d7d0e825de4c39ea": {
+    "message": "Volg de sessie op je dashboard en laat je lampen mee veranderen met de vlaggen."
+  },
+  "website.61e8d44ad423a4a0": {
+    "message": "Aan de slag"
+  },
+  "website.5a1d4d7fb569b23a": {
+    "message": "Documentatie bekijken"
+  },
+  "website.36a8bf09786144a4": {
+    "message": "Begin met publieke live timing."
+  },
+  "website.2900a19cf6a9b92b": {
+    "message": "F1TV-authenticatie is optioneel."
+  },
+  "website.0714f7e1c42414cd": {
+    "message": "Bekijk Meet F1 Sensor: Formula 1 in Home Assistant op YouTube"
+  },
+  "website.3fb1f20d466b9272": {
+    "message": "F1 thuis: Niklas Vilnersson naast een Formule 1-circuitkaart"
+  },
+  "website.6c020e9261f42fd1": {
+    "message": "Bekijk de introductie op YouTube"
+  },
+  "website.77a2c17416661bd5": {
+    "message": "Meer video's van Niklas Vilnersson"
+  },
+  "website.c3dd9fa677eb91ce": {
+    "message": "Begin in drie stappen"
+  },
+  "website.fb0d95c2d7d534e6": {
+    "message": "Wat wil je doen?"
+  },
+  "website.f5a322ee31a6b96a": {
+    "message": "De meeste gebruikers zouden de stabiele release moeten kiezen."
+  },
+  "website.de86ca7d5e5f0e52": {
+    "message": "Vergelijk releasekanalen"
+  },
+  "website.2aa9a71f04fe35af": {
+    "message": "voordat je een bètaversie of ontwikkelversie probeert."
+  },
+  "website.616eb476dcfbc9a2": {
+    "message": "Voor. Tijdens. Na."
+  },
+  "website.1deac5908edcf94a": {
+    "message": "Volg het hele weekend."
+  },
+  "website.7bddc48d8ee616ee": {
+    "message": "Handig tussen de races door."
+  },
+  "website.e73b1bed4c503d21": {
+    "message": "Klaar wanneer de lichten uitgaan."
+  },
+  "website.ed01aeb5a748dd6f": {
+    "message": "01 / PLANNEN"
+  },
+  "website.543950fff9bfa437": {
+    "message": "Weet wat er hierna komt."
+  },
+  "website.e51a9afb3a4060c9": {
+    "message": "Breng de racekalender, sessietijden, standen en baanweer samen in een dashboard dat je in één oogopslag kunt bekijken."
+  },
+  "website.e48f55ca8f85d391": {
+    "message": "Bekijk schema's en standen"
+  },
+  "website.0ed86b8815e8c539": {
+    "message": "02 / KIJKEN"
+  },
+  "website.a643f40595410392": {
+    "message": "Blijf de actie volgen."
+  },
+  "website.ebf9de6df3de3287": {
+    "message": "Volg de timing, banden, baanstatus en Race Control. Gebruik Live Delay om de beelden op je tv te synchroniseren en reacties in de pas te houden."
+  },
+  "website.47746fc5fb8142c9": {
+    "message": "Synchroniseer met je uitzending"
+  },
+  "website.1a8946552fd2324e": {
+    "message": "03 / OPNIEUW BEKIJKEN"
+  },
+  "website.44dcfaf80cc443ea": {
+    "message": "Kijk wanneer het jou uitkomt."
+  },
+  "website.ed0113e253dcafc9": {
+    "message": "Gebruik No Spoiler Mode om ondersteunde updates tegen te houden en volg daarna een voltooide sessie met Replay wanneer archiefgegevens beschikbaar zijn."
+  },
+  "website.5c893cac4c860871": {
+    "message": "Ontdek Replay Mode"
+  },
+  "website.a6e7cf29940fc5ce": {
+    "message": "Ga verder"
+  },
+  "website.266537eb866a7066": {
+    "message": "Track Map"
+  },
+  "website.29149b6be006ce93": {
+    "message": "No Spoiler Mode"
+  },
+  "website.71db7a95cc95a1be": {
+    "message": "Incidentendetectie"
+  },
+  "website.6c898dc607561ba2": {
+    "message": "Home Assistant-automatiseringen"
+  },
+  "website.4a9ca1d4b9063c1c": {
+    "message": "Reageer op vlaggen en berichten."
+  },
+  "website.0154ff307db0f11d": {
+    "message": "Zet baanvlaggen om in verlichting, ontvang meldingen over sessies of bouw je eigen ideeën met Home Assistant-entiteiten, gebeurtenissen en apparaattriggers."
+  },
+  "website.47360fe9ab4c38ad": {
+    "message": "Ontdek automatiseringen"
+  },
+  "website.96cf35f07fe71824": {
+    "message": "Begin met een blueprint"
+  },
+  "website.f6125e342663d0a3": {
+    "message": "Begrijp je gegevens"
+  },
+  "website.fef8930761a000de": {
+    "message": "Welke gegevens kan ik gebruiken?"
+  },
+  "website.fad1b6d8c486f9e1": {
+    "message": "Publieke live timing"
+  },
+  "website.2adc964c084749b1": {
+    "message": "Begin hier"
+  },
+  "website.746e98110c0839c5": {
+    "message": "Kerngegevens voor live timing, weer, Race Control, banden en bevestigde incidentmeldingen werken zonder F1TV-authenticatie tijdens ondersteunde sessies."
+  },
+  "website.f864979d5d51e247": {
+    "message": "Bekijk live-entiteiten"
+  },
+  "website.609a12a866b070f8": {
+    "message": "Optionele F1TV-authenticatie"
+  },
+  "website.cf86ee4283be9e06": {
+    "message": "Extra live functies"
+  },
+  "website.f17f45c017f60d3c": {
+    "message": "Voeg toegang toe voor functies zoals live Track Map, pitstops, teamradio en kampioenschapsvoorspelling wanneer de bron de gegevens levert."
+  },
+  "website.ec7bf63f4d3b2037": {
+    "message": "Begrijp optionele toegang"
+  },
+  "website.84e919d1a1eeae8c": {
+    "message": "Replay Mode"
+  },
+  "website.d70b7fdb72b20911": {
+    "message": "Voltooide sessies"
+  },
+  "website.27a68e2b63482e22": {
+    "message": "Volg historische sessies uit het archief. Beschikbare timing, kaart en andere gegevens zijn afhankelijk van wat die sessie bevat."
+  },
+  "website.60c1443bd3fa4c2d": {
+    "message": "Stel een replay in"
+  },
+  "website.59a9ff198e05516b": {
+    "message": "Bezig met het ontwikkelen of testen van de integratie?"
+  },
+  "website.6f7c506d045e506d": {
+    "message": "Ontwikkelaarsmodus"
+  },
+  "website.1f26d59c848c877c": {
+    "message": "maakt gebruik van lokale replay-dumps voor reproduceerbare tests. Het is een aparte workflow van het bekijken van een tv-replay."
+  },
+  "website.57a5a75f0b2d9e0a": {
+    "message": "Blijf op de hoogte"
+  },
+  "website.e2e3aa0ef8a0f924": {
+    "message": "Wat is er nieuw?"
+  },
+  "website.678feda8145c062b": {
+    "message": "Controleer wat er is veranderd voordat je je dashboard bijwerkt."
+  },
+  "website.4b718ee8b5f0b131": {
+    "message": "Bekijk wat er nieuw is"
+  },
+  "website.f3e014b0788256ab": {
+    "message": "Versies en releasekanalen"
+  },
+  "website.880ce3651c9f6f35": {
+    "message": "Gemaakt voor de community"
+  },
+  "website.3075f6afe9dba1b3": {
+    "message": "Bevalt je setup?"
+  },
+  "website.7d337b98d1360487": {
+    "message": "Deel je ideeën, stel een vraag of help mee aan de verdere ontwikkeling van het project."
+  },
+  "website.d67c05cd35c4d9ce": {
+    "message": "Steun het project"
+  },
+  "website.6eccaf2d65beb056": {
+    "message": "Doe mee aan de discussie"
+  },
+  "website.53c835c0d78fb33b": {
+    "message": "F1 Sensor is een onafhankelijk communityproject. Het is niet aangesloten bij Home Assistant of de Formule 1-bedrijven en wordt er niet door onderschreven. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX en gerelateerde merken zijn handelsmerken van Formula One Licensing B.V."
+  },
+  "website.177acf38cd45100a": {
+    "message": "Volgende race tussen sessies"
+  },
+  "website.dfd0a12e33bf2f30": {
+    "message": "Pitservice"
+  },
+  "website.751d1e3bd858cfe1": {
+    "message": "Focus op gebeurtenis in tijdlijn"
+  },
+  "website.2ea91f67fdfac23a": {
+    "message": "Open de nieuwe gids voor"
+  },
+  "website.7a5c4ab755d257be": {
+    "message": "Installeer F1 Sensor"
+  },
+  "website.778dc3d86a74869c": {
+    "message": "Kies je instellingen"
+  },
+  "website.68be45f197abd02e": {
+    "message": "Kijk live"
+  },
+  "website.93844848d8d03238": {
+    "message": "Schakel Live Timing in"
+  },
+  "website.269e99392cdbba9d": {
+    "message": "Synchroniseer met je tv met Live Delay"
+  },
+  "website.0c95431eb5ad576b": {
+    "message": "Volg auto's op de Track Map"
+  },
+  "website.87d42c412f55785f": {
+    "message": "Luister naar Team Radio"
+  },
+  "website.54b25b260517979b": {
+    "message": "Controleer welke functies F1TV nodig hebben"
+  },
+  "website.22e75bd847e0228b": {
+    "message": "Later bekijken"
+  },
+  "website.6c835d24e8fd63d6": {
+    "message": "Zet de modus Zonder spoilers aan"
+  },
+  "website.ea22b93f126af77b": {
+    "message": "Laad een sessie in Replay Mode"
+  },
+  "website.81fb71b660a48dbe": {
+    "message": "Synchroniseer een replay met een ronde"
+  },
+  "website.41d047cb5fd9b878": {
+    "message": "Vergelijk ronden en strategie"
+  },
+  "website.80eeb6d5af4c9c56": {
+    "message": "Vind vorige resultaten"
+  },
+  "website.2e0cd7e01420ba6a": {
+    "message": "Bouw een dashboard"
+  },
+  "website.2f311e68c3112f27": {
+    "message": "Kies een voorinstelling"
+  },
+  "website.bfd82f4b729c326b": {
+    "message": "Wijzig timingkolommen"
+  },
+  "website.fd91c9601b0b0550": {
+    "message": "Rangschik modules"
+  },
+  "website.2b66d08ab729960f": {
+    "message": "Vervang oudere kaarten"
+  },
+  "website.be837367bbd2e8ab": {
+    "message": "Automatiseer je huis"
+  },
+  "website.b6e2296915a0e662": {
+    "message": "Verander lichten met vlaggen op het circuit"
+  },
+  "website.e3c3e8f19cb85945": {
+    "message": "Ontvang meldingen van Race Control"
+  },
+  "website.462e7e55b1f0cd7c": {
+    "message": "Stel incidentmeldingen in"
+  },
+  "website.a89c050d433ea266": {
+    "message": "Pauzeer een herhaling met je tv"
+  },
+  "website.cc91ecb512420dff": {
+    "message": "Bouw je eigen automatisering"
+  },
+  "website.ab78edb3e5a542dc": {
+    "message": "Zoek een waarde op"
+  },
+  "website.3e22dadb51d0979d": {
+    "message": "Zoek een entiteits-ID of attribuut"
+  },
+  "website.d4623bb0dad2509a": {
+    "message": "Controleer vlag- en sessiestatussen"
+  },
+  "website.bbda24a9a7a17fc4": {
+    "message": "Blader door apparaat-triggers"
+  },
+  "website.1ce9e66d3725b9e2": {
+    "message": "Lees gebeurtenis-payloads"
+  },
+  "website.694c5cef485b6087": {
+    "message": "Vergelijk kaartgegevens en sensoren"
+  },
+  "website.7a0dcd5a607fedbc": {
+    "message": "Los een probleem op"
+  },
+  "website.eab319ad79f14977": {
+    "message": "Geen livegegevens"
+  },
+  "website.3cad4c2cfe4ce0a3": {
+    "message": "Kaart ontbreekt na een update"
+  },
+  "website.35fa9063eabb0186": {
+    "message": "F1TV-koppeling mislukt"
+  },
+  "website.6c662147b1195723": {
+    "message": "Herhalingssessie ontbreekt"
+  },
+  "website.fd64e81bf74ddf97": {
+    "message": "Krijg hulp"
+  },
+  "website.bf484b2b543c80e4": {
+    "message": "Documentatie per taak"
+  },
+  "website.077fb963921c6138": {
+    "message": "Stel F1 Sensor in Home Assistant in"
+  },
+  "website.b17ff3d64104a6c0": {
+    "message": "Al geïnstalleerd?"
+  },
+  "website.5694aaccf1d916a7": {
+    "message": "Werk F1 Sensor bij"
+  },
+  "website.7175517a370b5cd2": {
+    "message": "of"
+  },
+  "website.e885396deb540857": {
+    "message": "zie wat er nieuw is"
+  },
+  "website.d4b1ea5708dd5329": {
+    "message": "Overzicht"
+  },
+  "website.21cc305095786cd3": {
+    "message": "Planning"
+  },
+  "website.a551492c35db6b69": {
+    "message": "Toon de bijeenkomst, het circuit en de aftelklok, met optionele sessiestatus, voortgang van ronden en regenrisico voor de sessie."
+  },
+  "website.546decd75199c1f4": {
+    "message": "Schema en sessiecontext"
+  },
+  "website.f4830a1dae298044": {
+    "message": "Schema"
+  },
+  "website.17c81b7e6ac86083": {
+    "message": "Toon de sessietijden voor het weekend of het seizoen, en kies de tijd van Home Assistant, het circuit of UTC."
+  },
+  "website.34e9dde3134ccb8c": {
+    "message": "Gepubliceerd schema"
+  },
+  "website.a0bba63812466406": {
+    "message": "Weer"
+  },
+  "website.5e4baa9ea20153e2": {
+    "message": "Vergelijk de huidige omstandigheden, voorspellingen voor de race-start, metingen op het circuit en het gepubliceerde regenrisico van de sessie."
+  },
+  "website.9089a2b4487597cc": {
+    "message": "Voorspellingen en sessiemetingen verschillen"
+  },
+  "website.bfc88c901d26cb35": {
+    "message": "Neerslagradar (bèta)"
+  },
+  "website.3699b2794ae3d0c3": {
+    "message": "Speel recente neerslagkaarten en korte-termijnvoorspellingen rond een circuit af, met LibreWXR-radar, satellietschattingen en weermodellen."
+  },
+  "website.1a351fa0fec69cd5": {
+    "message": "Huidig weer; radardekking op de grond varieert"
+  },
+  "website.fc4e84255a41a3a2": {
+    "message": "Timing"
+  },
+  "website.6959b4159575d8dd": {
+    "message": "Sessie"
+  },
+  "website.8e963b3f2a610405": {
+    "message": "Vergelijk posities, ronden en sectoren, en open daarna coureurdetails of volg pushronden."
+  },
+  "website.e7924729faca8c6d": {
+    "message": "Sessie-timing"
+  },
+  "website.18c4ad5951df1257": {
+    "message": "Minisectoren"
+  },
+  "website.fe5bddf4ecbfd8f6": {
+    "message": "Volg statusblokken van de provider binnen S1, S2 en S3; dit zijn geen individuele minisector-tijden."
+  },
+  "website.e5478ece1cbb5d15": {
+    "message": "Status van de provider, niet de segmenttijden"
+  },
+  "website.97363a92e63cb551": {
+    "message": "Race Control"
+  },
+  "website.e102e09d74379699": {
+    "message": "Lees officiële berichten en filter op tekst, categorie of focus op coureur."
+  },
+  "website.0f92b5462f7ffb6a": {
+    "message": "Gepubliceerde Race Control-berichten"
+  },
+  "website.db68db4799e12c2d": {
+    "message": "Teamradio (experimenteel)"
+  },
+  "website.096a88114ec4b33d": {
+    "message": "Speel gepubliceerde radioclips af en transcribeer optioneel de nieuwste clip handmatig."
+  },
+  "website.2afc08cf26f434fc": {
+    "message": "Experimenteel geselecteerde clips"
+  },
+  "website.a693cdab364e9c19": {
+    "message": "Banden"
+  },
+  "website.362c54840d567418": {
+    "message": "Kies de actuele banden per coureur of bekijk compoundstatistieken, gebruik en beste vastgelegde runs."
+  },
+  "website.f2c6ddf4dc99ba62": {
+    "message": "Bandengegevens van de sessie"
+  },
+  "website.bbb1da6738a995c0": {
+    "message": "Pitstops"
+  },
+  "website.b08aed75f708276c": {
+    "message": "Volg gemelde pitbezoeken en beschikbare stoptijden, terwijl je aantallen en getimede records gescheiden houdt."
+  },
+  "website.08e49d428cdf0ec3": {
+    "message": "Aantallen en gedetailleerde tijden verschillen"
+  },
+  "website.bfe868931580fb3b": {
+    "message": "Incidenten"
+  },
+  "website.da9b138bb452ecb2": {
+    "message": "Toon onderzoeken door de wedstrijdleiding, straffen of overtredingen van de baanlimiet en samenvattingen."
+  },
+  "website.567d2e322d79e4f4": {
+    "message": "Onderzoeken en baanlimieten"
+  },
+  "website.219c4a6c86a716e9": {
+    "message": "Resultaten"
+  },
+  "website.9325fdc53d5f1008": {
+    "message": "Kies de nieuwste race-, race- of sprintklassementen, of de startgrid van het huidige weekend."
+  },
+  "website.7a02bf1fcda05b69": {
+    "message": "Klassement- en gridbronnen verschillen"
+  },
+  "website.630ea6d8470812ce": {
+    "message": "Duels met teamgenoten"
+  },
+  "website.7fd8eddf2f3446ac": {
+    "message": "Kies GP-statistieken, kwalificatie, sprintraces en uitvalbeurten voor elk teamgenootkoppel."
+  },
+  "website.0ae4c4038e9f2f7c": {
+    "message": "Gepubliceerde Grand Prix-, kwalificatie- of sprintresultaten"
+  },
+  "website.d8ff2e9ff32f6aaf": {
+    "message": "Teamstatistieken"
+  },
+  "website.1e4bed735f35ba67": {
+    "message": "Volg één team, vergelijk geselecteerde constructeurs of sorteer het volledige veld op punten, podiums, uitvalbeurten en meer."
+  },
+  "website.b4f9ab8482770571": {
+    "message": "Gepubliceerde resultaten voor het huidige seizoen"
+  },
+  "website.074cf451142b4ec4": {
+    "message": "Kampioenschap"
+  },
+  "website.9335ec4e48be1f32": {
+    "message": "Volg de standen van coureurs of teams, met voorspellingsvelden wanneer de bron die aanbiedt."
+  },
+  "website.3fcd89142d847707": {
+    "message": "Voorspellingsdekking is apart"
+  },
+  "website.b00891eca9ee22c4": {
+    "message": "Historisch archief"
+  },
+  "website.cc4bf4f6621970e7": {
+    "message": "Kies een jaar en evenement voor gepubliceerde classificaties, rondetijden of grafieken van rondeposities."
+  },
+  "website.8611de04e962f09f": {
+    "message": "Archiefdekking varieert"
+  },
+  "website.423567a3380edb7a": {
+    "message": "Seizoensverloop"
+  },
+  "website.d81d3ec24667f4b6": {
+    "message": "Toon cumulatieve punten, punten per ronde of overwinningen voor geselecteerde coureurs of teams."
+  },
+  "website.ee2b8c956538bfa2": {
+    "message": "Seizoenspunten en overwinningen"
+  },
+  "website.af9409b8fa9a1ceb": {
+    "message": "Grafiek van rondegeschiedenis"
+  },
+  "website.e70d8eb9050021ad": {
+    "message": "Analyse"
+  },
+  "website.ac1a2591eeb4e124": {
+    "message": "Vergelijk waargenomen rondetijden of veranderingen tussen ronden voor geselecteerde coureurs en rondesegmenten."
+  },
+  "website.3479ce845999037e": {
+    "message": "Waargenomen sessieronden"
+  },
+  "website.388b5b874026eaa3": {
+    "message": "Sessietijdlijn"
+  },
+  "website.47fd5dd740fa6119": {
+    "message": "Blader door waargenomen sessiegebeurtenissen, filter categorieën en zoek in hun tekst."
+  },
+  "website.9d021b7b7b213916": {
+    "message": "Waargenomen gebeurtenissen en interpretaties"
+  },
+  "website.9cdde9e2158a3872": {
+    "message": "Strategieanalyse"
+  },
+  "website.bc8164a84569e22b": {
+    "message": "Vergelijk stints, compounds en tempo van teamgenoten, met filters voor schone samples en bewijsscores."
+  },
+  "website.e6b93c68dbd06175": {
+    "message": "Schone samples en schattingen"
+  },
+  "website.b942b5896c1d2df8": {
+    "message": "Gevechten en positiewisselingen"
+  },
+  "website.089ccea0d04e6fe9": {
+    "message": "Bekijk actieve gevechten, hun geschiedenis of gedetecteerde positiewisselingen en ondersteunend bewijs."
+  },
+  "website.da6115abbda1141a": {
+    "message": "Een positiewisseling bewijst geen inhaalactie"
+  },
+  "website.2c365bb4427d8dcf": {
+    "message": "Kaart van het circuit"
+  },
+  "website.f3263022579872d4": {
+    "message": "Plaats beschikbare autostanden op een kaart van het circuit met labels en optionele circuitmarkeringen."
+  },
+  "website.682dd70ffc564d72": {
+    "message": "Bruikbare positiedata vereist"
+  },
+  "website.c8dae6371b33b8d6": {
+    "message": "Terugspelen"
+  },
+  "website.107023654fe47e48": {
+    "message": "Selecteer en laad een afgeronde sessie en bedien daarna het afspelen, de positie en synchronisatie."
+  },
+  "website.f89e68929c4e159e": {
+    "message": "Gepubliceerd sessiearchief"
+  },
+  "website.46032ede59d99982": {
+    "message": "Terugspoel-telemetrie"
+  },
+  "website.8ecc74c7f5b20ba4": {
+    "message": "Vergelijk opgenomen telemetrie voor geselecteerde coureur/rondes-combinaties uit een geladen terugspoelsessie."
+  },
+  "website.2a4fed39ba5e9e73": {
+    "message": "Bruikbare samples in een geladen terugspoelsessie"
+  },
+  "website.c481a2c9fa717570": {
+    "message": "FIA-documenten"
+  },
+  "website.97d54911a8a3d47f": {
+    "message": "Officials"
+  },
+  "website.b62ea20a2a7ee639": {
+    "message": "Lijst gepubliceerde FIA-documenten, zoek titels of toon het nieuwste document."
+  },
+  "website.9e93c0f579b80b57": {
+    "message": "Gepubliceerde documenten"
+  },
+  "website.e1bb42dd8af0d303": {
+    "message": "Kampioenschapvoorspelling (coureurs)"
+  },
+  "website.c6a834fe5323f73c": {
+    "message": "Bekijk hoe de stand in het rijderskampioenschap kan veranderen als de huidige volgorde behouden blijft."
+  },
+  "website.4accd2cef147c53d": {
+    "message": "F1TV-authenticatie / terugspoeling"
+  },
+  "website.5769a2206deca8c8": {
+    "message": "Kampioenschapvoorspelling voor constructeurs"
+  },
+  "website.90afca99954f6e65": {
+    "message": "Huidige coureursstand"
+  },
+  "website.da4fcbcdb7730c19": {
+    "message": "Beschikbaarheid van account en live feed"
+  },
+  "website.385c99cc3595de8b": {
+    "message": "Kampioenschapvoorspelling (teams)"
+  },
+  "website.7092a1a2ced762ad": {
+    "message": "Vergelijk de verwachte constructeurspunten met de gepubliceerde stand tijdens een race."
+  },
+  "website.0c32b6cb94eaf5cf": {
+    "message": "Voorspelling van het rijderskampioenschap"
+  },
+  "website.23d791d4328288f2": {
+    "message": "Huidige stand in het constructeurskampioenschap"
+  },
+  "website.f40203e0511e33c0": {
+    "message": "Puntenontwikkeling van constructeurs"
+  },
+  "website.9ae888733d3073f7": {
+    "message": "Breng de punten en overwinningen van elke constructeur per ronde in kaart, inclusief sprin tpunten."
+  },
+  "website.627fcf80617331a0": {
+    "message": "Seizoensgegevens"
+  },
+  "website.e630d3e6782a425b": {
+    "message": "Punten van de coureur per ronde"
+  },
+  "website.63c0e7490479acb5": {
+    "message": "Dashboard voor seizoensprogressie"
+  },
+  "website.8ec67960b564fa62": {
+    "message": "Stand in het constructeurskampioenschap"
+  },
+  "website.a02fde8228113c08": {
+    "message": "Vind de leidende constructeur en vergelijk punten en overwinningen in de gepubliceerde stand."
+  },
+  "website.37e65b426670414b": {
+    "message": "Stand in het rijderskampioenschap"
+  },
+  "website.f0122057f7229c52": {
+    "message": "Punten van de constructeurs per ronde"
+  },
+  "website.9fe71af9cde59b04": {
+    "message": "Huidig seizoen"
+  },
+  "website.9a0aea44556d5653": {
+    "message": "Zoek het seizoensschema op, inclusief rondes, circuits en sessiedata."
+  },
+  "website.2ed1c48fd76aadfa": {
+    "message": "Native kalender en kalenderautomatiseringen"
+  },
+  "website.57542078b446c3f4": {
+    "message": "Tijden van volgende race en sessies"
+  },
+  "website.386c79325aa5aa22": {
+    "message": "Huidige sessie"
+  },
+  "website.45807db23498fcfd": {
+    "message": "Identificeer de trainings-, kwalificatie-, sprint- of racesessie die F1 Sensor volgt."
+  },
+  "website.18bf15dcdcfbc405": {
+    "message": "Publiek live / replay"
+  },
+  "website.1cc4af359f0c285b": {
+    "message": "Levenscyclus van de sessie"
+  },
+  "website.a0bcaeafcb6a85cb": {
+    "message": "Sessieklok"
+  },
+  "website.26ec59dc0446ed55": {
+    "message": "Huidige banden"
+  },
+  "website.d2cbc416e0d64cfb": {
+    "message": "Controleer per coureur de compound, de leeftijd van de band en de beschikbare stintgeschiedenis."
+  },
+  "website.847ed54bb2593b3d": {
+    "message": "Statistieken voor bandprestaties"
+  },
+  "website.413a9b514a0b93dd": {
+    "message": "Analyse en strategie van het weekend"
+  },
+  "website.8b37c57ea2a232b0": {
+    "message": "Coureurslijst"
+  },
+  "website.ff875e828a1afa40": {
+    "message": "Koppel een racenummer aan een coureur, team, kleur of portretfoto."
+  },
+  "website.d510c51700bb6a75": {
+    "message": "Volg je favoriete coureur"
+  },
+  "website.34f4d577c3f332f8": {
+    "message": "Huidige rijderstiming"
+  },
+  "website.a6385c8a34d16dc2": {
+    "message": "Puntenprogressie van de coureur"
+  },
+  "website.cb98520be38bb1f1": {
+    "message": "Breng de punten en overwinningen van een coureur per ronde in kaart, inclusief sprinpunten."
+  },
+  "website.23064da6f3000f60": {
+    "message": "Posities van coureurs"
+  },
+  "website.192ecb239ce4f011": {
+    "message": "Vergelijk posities, onderlinge verschillen, rondetijden en sector­tijden van het hele veld."
+  },
+  "website.ffa17c6690e3495b": {
+    "message": "Sensor voor favoriete coureur"
+  },
+  "website.ea5b9113c1b62c6d": {
+    "message": "Huidige banden"
+  },
+  "website.780dd10eb6ef5e90": {
+    "message": "Startopstelling"
+  },
+  "website.897a3662eabbb5f9": {
+    "message": "Coureursstand"
+  },
+  "website.450d151ea017ee49": {
+    "message": "Bekijk de kampioenschapsleider en de gepubliceerde punten en overwinningen van elke coureur."
+  },
+  "website.704744f9ca804f97": {
+    "message": "Constructeursstand"
+  },
+  "website.bbd5497a8b384e1f": {
+    "message": "Automatische kaartgegevens en optionele sensoren"
+  },
+  "website.127b8331d5d7657d": {
+    "message": "Favoriete coureur"
+  },
+  "website.7607708436859ae1": {
+    "message": "Selecteer één coureur en volg diens timing, positie en status in Home Assistant."
+  },
+  "website.5ac1e49cb72b35ef": {
+    "message": "Kies en gebruik je favoriete driver"
+  },
+  "website.73a6bef61ecdca37": {
+    "message": "Triggers voor rijderstoestel"
+  },
+  "website.78da3e4a4888df15": {
+    "message": "Favoriete driver gebeurtenisgegevens"
+  },
+  "website.161c50b242fc6830": {
+    "message": "FIA-beslissingsdocumenten"
+  },
+  "website.fd37dbd436ad0fc5": {
+    "message": "Vind de nieuwste FIA-beslissing en open gepubliceerde documenten voor het weekend."
+  },
+  "website.c8561e4fbecb5563": {
+    "message": "Onderzoeken en openstaande straffen"
+  },
+  "website.b00a7abf6ebadb0e": {
+    "message": "Officials-apparaattriggers"
+  },
+  "website.012e0fa7dd7454c9": {
+    "message": "Startopstelling"
+  },
+  "website.412d66daf5b3a8a7": {
+    "message": "Start een automatisering wanneer het startsignaal voor de startopstelling beschikbaar komt in live timing of replay."
+  },
+  "website.68e7fc9d68c4cc22": {
+    "message": "Triggers voor sessieapparaten"
+  },
+  "website.21476f00fdcfab75": {
+    "message": "Onderzoeken"
+  },
+  "website.7e5b8bfcf5e90cc5": {
+    "message": "Controleer welke incidenten de stewards onderzoeken en welke straffen nog openstaan."
+  },
+  "website.6c1ee6138160773f": {
+    "message": "Overtredingen van tracklimieten"
+  },
+  "website.f28fdfb5ada65514": {
+    "message": "Officiële FIA-documenten"
+  },
+  "website.3e8b3c270d68353d": {
+    "message": "Officiële berichten van Race Control"
+  },
+  "website.05e0a2efc21a0eab": {
+    "message": "Progressie van positie per ronde"
+  },
+  "website.cc5b659438115588": {
+    "message": "Vind voltooide sessies en controleer of positiegegevens per ronde kunnen worden geladen."
+  },
+  "website.52510705b1cb7dd4": {
+    "message": "Historisch archief en positiegrafiek per ronde"
+  },
+  "website.ac1b43db5009abe1": {
+    "message": "Raceklassering"
+  },
+  "website.6566deef20cd871e": {
+    "message": "Laatste race-resultaten"
+  },
+  "website.efa895d223cf1c0d": {
+    "message": "Vind de winnaar en klassering van de laatst gepubliceerde Grand Prix."
+  },
+  "website.b0cb3f814c829455": {
+    "message": "Alle seizoensresultaten"
+  },
+  "website.565eba9e989254f9": {
+    "message": "Sprintklassering"
+  },
+  "website.6534914d7fbfe6ed": {
+    "message": "Blader door historische resultaten"
+  },
+  "website.0a16c112d82c2c3f": {
+    "message": "Marshalvlaggen afspelen"
+  },
+  "website.27b8ae07b8daeea8": {
+    "message": "Volg lokale gele en dubbele gele vlaggen per sector in ondersteunde opnames."
+  },
+  "website.984340f859ebd64b": {
+    "message": "Alleen replay"
+  },
+  "website.c26cc7332e00740a": {
+    "message": "Replaybediening"
+  },
+  "website.f4d4ca7d36ff9259": {
+    "message": "Kaartdekking volgen"
+  },
+  "website.a2b6ec783b9b65e2": {
+    "message": "Weer voor volgende race"
+  },
+  "website.e732b58825a2f75a": {
+    "message": "Gebruik de weerkaart van Home Assistant om de omstandigheden en voorspellingen voor het volgende circuit te controleren."
+  },
+  "website.075c7457cf4778c7": {
+    "message": "Voorspellingen"
+  },
+  "website.cf22cb05f445883a": {
+    "message": "Compacte voorspellingssensor"
+  },
+  "website.7f972f0c0bddb2f3": {
+    "message": "Live metingen langs het circuit"
+  },
+  "website.26f1fbcdcf453db4": {
+    "message": "Dashboardmodules"
+  },
+  "website.9601cfc7fa9f64ce": {
+    "message": "Volgende race"
+  },
+  "website.e9777cb476d53a74": {
+    "message": "Tel af naar de volgende Grand Prix en bekijk de tijden voor de vrije training, kwalificatie en sprintrace."
+  },
+  "website.7c6f7df09a8c6e63": {
+    "message": "Kies de juiste schema-entiteit"
+  },
+  "website.3805fa21ce474c99": {
+    "message": "Aftellen naar de raceweek"
+  },
+  "website.edf6877596feaa1a": {
+    "message": "Je eerste dashboard"
+  },
+  "website.fd0e24fd343c32d7": {
+    "message": "Incident op de baan"
+  },
+  "website.ec78d2d455a1c14c": {
+    "message": "Controleer of de tijdwaarneming wijst op een vermoedelijke stilgevallen auto of een incident met bevestigd bewijs."
+  },
+  "website.ac5141117a06d4bc": {
+    "message": "Mogelijke incidenten en kandidaten"
+  },
+  "website.5b8c9d107ae2f688": {
+    "message": "Gedrag van incidentdetectie"
+  },
+  "website.c5508759e0169a71": {
+    "message": "Blauwdruk voor incidentmeldingen"
+  },
+  "website.df0668d19c2a64c9": {
+    "message": "Inhaalmode"
+  },
+  "website.5229da989f784f66": {
+    "message": "Controleer of Inhaalmode overal op het circuit is toegestaan tijdens een live sessie of replay."
+  },
+  "website.f18963c4561c9432": {
+    "message": "Rechten voor rechte stukken-modus"
+  },
+  "website.3c0aedb17a46a63d": {
+    "message": "Pitstops"
+  },
+  "website.eceeafe256d4034c": {
+    "message": "Vergelijk gemelde pitbezoeken met de beschikbare stilstand- en pitlanetijden."
+  },
+  "website.0f5fe79fadabdb47": {
+    "message": "Banden die momenteel zijn gemonteerd"
+  },
+  "website.e0cac5c7206ca276": {
+    "message": "Beschikbaarheid van account en feed"
+  },
+  "website.600589472d272f9b": {
+    "message": "Mogelijk incident op de baan"
+  },
+  "website.bd62a74ff5422137": {
+    "message": "Neem zowel vroege kandidaten als bevestigde incident-signalen op in een dashboardindicator."
+  },
+  "website.06bb601bad3abefe": {
+    "message": "Indicator voor bevestigd incident"
+  },
+  "website.042c8ec7f90aa4ce": {
+    "message": "Fasen en betrouwbaarheid van incidentgebeurtenissen"
+  },
+  "website.16e7815d6dc36336": {
+    "message": "Conservatieve standaardmeldingen"
+  },
+  "website.ff4f02da9663f0c2": {
+    "message": "Lees het nieuwste officiële bericht over vlaggen, incidenten of sessiewijzigingen."
+  },
+  "website.64e55ab4eca6e175": {
+    "message": "Reageer op elk Race Control-bericht"
+  },
+  "website.b1cb3f73d9ff9762": {
+    "message": "Blauwdruk voor Race Control-meldingen"
+  },
+  "website.789581df42da4745": {
+    "message": "Onderzoeken en straffen"
+  },
+  "website.b63c29452cf70c16": {
+    "message": "Race ronde"
+  },
+  "website.214525ba1813853a": {
+    "message": "Toon de huidige ronde en raceafstand op een dashboard."
+  },
+  "website.ccfc70ad81a1f56d": {
+    "message": "Rijders-tijden en voltooide ronden"
+  },
+  "website.14b06b414a50e389": {
+    "message": "Sessietimer en racevoortgang"
+  },
+  "website.48ac016b81b2433b": {
+    "message": "Race tijdslimiet van drie uur"
+  },
+  "website.cef181f3038c057e": {
+    "message": "Volg de resterende tijd tot drie uur na de vastgelegde race-start."
+  },
+  "website.27cf13034b93e26c": {
+    "message": "Verstreken sessietimer"
+  },
+  "website.e492e68d58a57b68": {
+    "message": "Resterende sessietijd"
+  },
+  "website.4f3db33e47b33388": {
+    "message": "Rondevoortgang van de race"
+  },
+  "website.d201f94078746387": {
+    "message": "Raceweek"
+  },
+  "website.870d77446653d744": {
+    "message": "Toon raceweek-bediening alleen wanneer de volgende Grand Prix in de geconfigureerde week valt."
+  },
+  "website.a5e6a2f2d9a8787e": {
+    "message": "Volgende race en geschatte starttijden"
+  },
+  "website.34c8d77a1bb5b294": {
+    "message": "Apparaattriggers voor raceweek"
+  },
+  "website.b39d01a6b30f8f9a": {
+    "message": "Reageer wanneer er een Safety Car of Virtual Safety Car actief is."
+  },
+  "website.2001fae056a0f623": {
+    "message": "Baanstatus en vlaggen"
+  },
+  "website.e2b97b30944d47b0": {
+    "message": "Laat lichten de baanvlaggen volgen"
+  },
+  "website.edff397aedde5b94": {
+    "message": "Seizoenskalender"
+  },
+  "website.02ad6c40826697c0": {
+    "message": "Toon sessies met gepubliceerde starttijden in de Home Assistant-kalender."
+  },
+  "website.2aa9c9b7376cf718": {
+    "message": "Seizoensgegevens voor sjablonen"
+  },
+  "website.938f76b33b8740f5": {
+    "message": "Tijdstempels van de volgende race"
+  },
+  "website.550ae405c6d8ab12": {
+    "message": "Automatiseringsrecepten"
+  },
+  "website.5734ac47a3d518d2": {
+    "message": "Seizoensresultaten"
+  },
+  "website.37bf2e5a55ae23b5": {
+    "message": "Zoek raceklasseringen op van eerdere rondes van het huidige seizoen."
+  },
+  "website.1ee90bd6f4dd1039": {
+    "message": "Meest recente race"
+  },
+  "website.04eba28ec1d55ea0": {
+    "message": "Regenrisico voor sessie"
+  },
+  "website.50463e4cb0b513b8": {
+    "message": "Controleer het regenrisico dat Race Control voor de huidige sessie heeft gepubliceerd."
+  },
+  "website.7e32b57bb8900ae4": {
+    "message": "Oorspronkelijke berichten van Race Control"
+  },
+  "website.f317a532db18d22a": {
+    "message": "Waarnemingen van het weer op het circuit"
+  },
+  "website.12e7047b168a4a57": {
+    "message": "Voorspelling van de weerprovider"
+  },
+  "website.30e08bdeea992a84": {
+    "message": "Sessiestatus"
+  },
+  "website.1f00cdb4415517e9": {
+    "message": "Activeer een automatisering wanneer een sessie begint, wordt gepauzeerd of eindigt."
+  },
+  "website.40e1871d4ffb2afd": {
+    "message": "Label van huidige sessie"
+  },
+  "website.e85457207684849a": {
+    "message": "Sessiefasen uitgelegd"
+  },
+  "website.ffb9d2a901fc8cfc": {
+    "message": "Verstreken sessietijd"
+  },
+  "website.d122f83b49e2da58": {
+    "message": "Toon de verstreken tijd op de sessieklok."
+  },
+  "website.864927fe11e01252": {
+    "message": "Resterende tijd"
+  },
+  "website.c31858e9de1bd1cf": {
+    "message": "Drie-uurslimiet van de race"
+  },
+  "website.44a69dfee3a61ab0": {
+    "message": "Resterende sessietijd"
+  },
+  "website.8512f32d8eb1200f": {
+    "message": "Controleer hoeveel tijd er nog over is op de sessieklok."
+  },
+  "website.1ba05dfcd8a26a8c": {
+    "message": "Verstreken tijd en bronkwaliteit"
+  },
+  "website.60ca331520388040": {
+    "message": "Sprintresultaten"
+  },
+  "website.f90b0f3f482ddba8": {
+    "message": "Vind gepubliceerde sprintklasseringen voor het huidige seizoen."
+  },
+  "website.67e638991b6a9c03": {
+    "message": "Race-resultaten"
+  },
+  "website.eb033978bd9c7354": {
+    "message": "Controleer of de startvolgorde voor de volgende sprint of Grand Prix voorlopig of bevestigd is."
+  },
+  "website.971af755e6bcd01a": {
+    "message": "Huidige weekendgrid"
+  },
+  "website.73aea66e558fa41b": {
+    "message": "Rechte lijn-modus"
+  },
+  "website.1ab4999f7e349fd4": {
+    "message": "Controleer of actieve aerodynamica is toegestaan in de aangewezen zones van de Rechte lijn-modus."
+  },
+  "website.d981a43170ad3687": {
+    "message": "Inhaalmodus ingeschakeld"
+  },
+  "website.9e40e80aa358fdb7": {
+    "message": "Definities van statuswaarden"
+  },
+  "website.e814a6fa9d9a9168": {
+    "message": "Teamradio"
+  },
+  "website.bbd824293e25f1c8": {
+    "message": "Vind de laatst gepubliceerde radioclip en recente berichten voor de geselecteerde sessie."
+  },
+  "website.1dcc2bcd3b9961bf": {
+    "message": "Stel de Teamradio-module in"
+  },
+  "website.a92ac2de08a6e557": {
+    "message": "Transcribeer een teamradioclip"
+  },
+  "website.56a7352cd1ea483f": {
+    "message": "Bekijk welke teamgenoot in elke Grand Prix voor eindigde en welke rondes meetelden."
+  },
+  "website.a6f86d99af240fa2": {
+    "message": "Gepubliceerde Grand Prix-resultaten"
+  },
+  "website.33e03bbf26f03f28": {
+    "message": "Dashboardmodule Duels met teamgenoten"
+  },
+  "website.1fa20729c60b0ce8": {
+    "message": "Seizoensresultaten"
+  },
+  "website.2f3762be2a552262": {
+    "message": "Top drie"
+  },
+  "website.467b943f11909b31": {
+    "message": "Volg de rijders op de eerste, tweede en derde plaats met drie afzonderlijke sensoren."
+  },
+  "website.f75bd7c5147fe137": {
+    "message": "Timing voor elke rijder"
+  },
+  "website.a32789d2b53dc704": {
+    "message": "Huidige sessie"
+  },
+  "website.dcce18898f20c4bc": {
+    "message": "Baanlimieten"
+  },
+  "website.cac96b5b5afde5f9": {
+    "message": "Controleer verwijderde ronden, waarschuwingen en straffen voor elke rijder."
+  },
+  "website.c3743cb43b944590": {
+    "message": "Baanstatus"
+  },
+  "website.60f0e9002e69d001": {
+    "message": "Gebruik baanvlaggen en Safety Car-statussen om je lichten te sturen of een automatisering te activeren."
+  },
+  "website.f90f31a69b22ef3f": {
+    "message": "Waarden van baanvlaggen"
+  },
+  "website.e44e40fc3237af83": {
+    "message": "Indicator voor Safety Car"
+  },
+  "website.25ae51bb195a970e": {
+    "message": "Baan tijd"
+  },
+  "website.9dba9624ec17f1b6": {
+    "message": "Toon de lokale tijd op het circuit van de volgende Grand Prix."
+  },
+  "website.e2b89b9c415bb3be": {
+    "message": "Seizoenskalender"
+  },
+  "website.a5c2799d1cd8ef39": {
+    "message": "Baanweer"
+  },
+  "website.7f926e8156af8d0d": {
+    "message": "Controleer tijdens een sessie de gemeten baan- en luchttemperaturen, neerslag en wind."
+  },
+  "website.5865045873ba6eed": {
+    "message": "Circuitvoorspellingen"
+  },
+  "website.381eb2cfd66011ad": {
+    "message": "Compacte voorspellingskenmerken"
+  },
+  "website.328b3a2d24411374": {
+    "message": "Bandenstatistieken"
+  },
+  "website.bb7398b75940fcb2": {
+    "message": "Vergelijk bandensamenstellingen op gebruik en geregistreerde prestaties."
+  },
+  "website.151724e1dcd8b3f5": {
+    "message": "Weersamenvatting"
+  },
+  "website.301d9a2c9ba578fd": {
+    "message": "Lees de huidige omstandigheden en de voorspelling voor de race-start in een sjabloon of standaardkaart."
+  },
+  "website.6e42e66a0d395a15": {
+    "message": "Native weer-entiteit en voorspellingen"
+  },
+  "theme.ErrorPageContent.title": {
+    "message": "Deze pagina is gecrasht.",
+    "description": "The title of the fallback page when the page crashed"
+  },
+  "theme.BackToTopButton.buttonAriaLabel": {
+    "message": "Scroll naar boven",
+    "description": "The ARIA label for the back to top button"
+  },
+  "theme.blog.archive.title": {
+    "message": "Archief",
+    "description": "The page & hero title of the blog archive page"
+  },
+  "theme.blog.archive.description": {
+    "message": "Archief",
+    "description": "The page & hero description of the blog archive page"
+  },
+  "theme.blog.paginator.navAriaLabel": {
+    "message": "Paginanavigatie blog",
+    "description": "The ARIA label for the blog pagination"
+  },
+  "theme.blog.paginator.newerEntries": {
+    "message": "Nieuwere items",
+    "description": "The label used to navigate to the newer blog posts page (previous page)"
+  },
+  "theme.blog.paginator.olderEntries": {
+    "message": "Oudere items",
+    "description": "The label used to navigate to the older blog posts page (next page)"
+  },
+  "theme.blog.post.paginator.navAriaLabel": {
+    "message": "Paginanavigatie blog",
+    "description": "The ARIA label for the blog posts pagination"
+  },
+  "theme.blog.post.paginator.newerPost": {
+    "message": "Nieuwer bericht",
+    "description": "The blog post button label to navigate to the newer/previous post"
+  },
+  "theme.blog.post.paginator.olderPost": {
+    "message": "Ouder bericht",
+    "description": "The blog post button label to navigate to the older/next post"
+  },
+  "theme.tags.tagsPageLink": {
+    "message": "Laat alle tags zien",
+    "description": "The label of the link targeting the tag list page"
+  },
+  "theme.colorToggle.ariaLabel.mode.system": {
+    "message": "systeemmodus",
+    "description": "The name for the system color mode"
+  },
+  "theme.colorToggle.ariaLabel.mode.light": {
+    "message": "lichte modus",
+    "description": "The name for the light color mode"
+  },
+  "theme.colorToggle.ariaLabel.mode.dark": {
+    "message": "donkere modus",
+    "description": "The name for the dark color mode"
+  },
+  "theme.colorToggle.ariaLabel": {
+    "message": "Schakel tussen donkere en lichte modus (momenteel {mode})",
+    "description": "The ARIA label for the color mode toggle"
+  },
+  "theme.docs.breadcrumbs.navAriaLabel": {
+    "message": "Broodkruimels",
+    "description": "The ARIA label for the breadcrumbs"
+  },
+  "theme.docs.paginator.navAriaLabel": {
+    "message": "Documentatie pagina",
+    "description": "The ARIA label for the docs pagination"
+  },
+  "theme.docs.paginator.previous": {
+    "message": "Vorige",
+    "description": "The label used to navigate to the previous doc"
+  },
+  "theme.docs.paginator.next": {
+    "message": "Volgende",
+    "description": "The label used to navigate to the next doc"
+  },
+  "theme.docs.tagDocListPageTitle.nDocsTagged": {
+    "message": "Een artikel getagd|{count} artikelen getagd",
+    "description": "Pluralized label for \"{count} docs tagged\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.docs.tagDocListPageTitle": {
+    "message": "{nDocsTagged} met \"{tagName}\"",
+    "description": "The title of the page for a docs tag"
+  },
+  "theme.docs.versionBadge.label": {
+    "message": "Versie: {versionLabel}"
+  },
+  "theme.docs.versions.unreleasedVersionLabel": {
+    "message": "Dit is nog niet uitgegeven documentatie voor {siteTitle}, versie {versionLabel}",
+    "description": "The label used to tell the user that he's browsing an unreleased doc version"
+  },
+  "theme.docs.versions.unmaintainedVersionLabel": {
+    "message": "Dit is de documentatie voor {siteTitle} {versionLabel}, welke niet langer actief wordt onderhouden.",
+    "description": "The label used to tell the user that he's browsing an unmaintained doc version"
+  },
+  "theme.docs.versions.latestVersionSuggestionLabel": {
+    "message": "Voor de huidige documentatie, zie de {latestVersionLink} ({versionLabel}).",
+    "description": "The label used to tell the user to check the latest version"
+  },
+  "theme.docs.versions.latestVersionLinkLabel": {
+    "message": "laatste versie",
+    "description": "The label used for the latest version suggestion link label"
+  },
+  "theme.common.editThisPage": {
+    "message": "Bewerk deze pagina",
+    "description": "The link label to edit the current page"
+  },
+  "theme.common.headingLinkTitle": {
+    "message": "Rechtstreekse link naar {heading}",
+    "description": "Title for link to heading"
+  },
+  "theme.lastUpdated.atDate": {
+    "message": " op {date}",
+    "description": "The words used to describe on which date a page has been last updated"
+  },
+  "theme.lastUpdated.byUser": {
+    "message": " door {user}",
+    "description": "The words used to describe by who the page has been last updated"
+  },
+  "theme.lastUpdated.lastUpdatedAtBy": {
+    "message": "Laatst bijgewerkt{atDate}{byUser}",
+    "description": "The sentence used to display when a page has been last updated, and by who"
+  },
+  "theme.navbar.mobileVersionsDropdown.label": {
+    "message": "Versies",
+    "description": "The label for the navbar versions dropdown on mobile view"
+  },
+  "theme.NotFound.title": {
+    "message": "Pagina niet gevonden",
+    "description": "The title of the 404 page"
+  },
+  "theme.tags.tagsListLabel": {
+    "message": "Tags:",
+    "description": "The label alongside a tag list"
+  },
+  "theme.admonition.caution": {
+    "message": "pas op",
+    "description": "The default label used for the Caution admonition (:::caution)"
+  },
+  "theme.admonition.danger": {
+    "message": "gevaar",
+    "description": "The default label used for the Danger admonition (:::danger)"
+  },
+  "theme.admonition.info": {
+    "message": "info",
+    "description": "The default label used for the Info admonition (:::info)"
+  },
+  "theme.admonition.note": {
+    "message": "notitie",
+    "description": "The default label used for the Note admonition (:::note)"
+  },
+  "theme.admonition.tip": {
+    "message": "tip",
+    "description": "The default label used for the Tip admonition (:::tip)"
+  },
+  "theme.admonition.warning": {
+    "message": "waarschuwing",
+    "description": "The default label used for the Warning admonition (:::warning)"
+  },
+  "theme.AnnouncementBar.closeButtonAriaLabel": {
+    "message": "Sluiten",
+    "description": "The ARIA label for close button of announcement bar"
+  },
+  "theme.blog.sidebar.navAriaLabel": {
+    "message": "Navigatie recente blogitems",
+    "description": "The ARIA label for recent posts in the blog sidebar"
+  },
+  "theme.DocSidebarItem.expandCategoryAriaLabel": {
+    "message": "Categorie zijbalk uitklappen '{label}'",
+    "description": "The ARIA label to expand the sidebar category"
+  },
+  "theme.DocSidebarItem.collapseCategoryAriaLabel": {
+    "message": "Categorie zijbalk inklappen '{label}'",
+    "description": "The ARIA label to collapse the sidebar category"
+  },
+  "theme.IconExternalLink.ariaLabel": {
+    "message": "(opent in een nieuw tabblad)",
+    "description": "The ARIA label for the external link icon"
+  },
+  "theme.NavBar.navAriaLabel": {
+    "message": "Main",
+    "description": "The ARIA label for the main navigation"
+  },
+  "theme.navbar.mobileLanguageDropdown.label": {
+    "message": "Talen",
+    "description": "The label for the mobile language switcher dropdown"
+  },
+  "theme.NotFound.p1": {
+    "message": "We kunnen niet vinden waar je naar op zoek bent.",
+    "description": "The first paragraph of the 404 page"
+  },
+  "theme.NotFound.p2": {
+    "message": "Neem contact op met de eigenaar van de website die naar de originele URL heeft geleid en laat weten dat de link niet meer werkt.",
+    "description": "The 2nd paragraph of the 404 page"
+  },
+  "theme.TOCCollapsible.toggleButtonLabel": {
+    "message": "Op deze pagina",
+    "description": "The label used by the button on the collapsible TOC component"
+  },
+  "theme.blog.post.readMore": {
+    "message": "Lees meer",
+    "description": "The label used in blog post item excerpts to link to full blog posts"
+  },
+  "theme.blog.post.readMoreLabel": {
+    "message": "Lees meer over {title}",
+    "description": "The ARIA label for the link to full blog posts from excerpts"
+  },
+  "theme.blog.post.readingTime.plurals": {
+    "message": "Een minuut leestijd|{readingTime} minuten leestijd",
+    "description": "Pluralized label for \"{readingTime} min read\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.CodeBlock.copy": {
+    "message": "Kopieer",
+    "description": "The copy button label on code blocks"
+  },
+  "theme.CodeBlock.copied": {
+    "message": "Gekopieerd",
+    "description": "The copied button label on code blocks"
+  },
+  "theme.CodeBlock.copyButtonAriaLabel": {
+    "message": "Kopieer code naar klembord",
+    "description": "The ARIA label for copy code blocks button"
+  },
+  "theme.CodeBlock.wordWrapToggle": {
+    "message": "Tekstterugloop in-/uitschakelen",
+    "description": "The title attribute for toggle word wrapping button of code block lines"
+  },
+  "theme.docs.breadcrumbs.home": {
+    "message": "Homepagina",
+    "description": "The ARIA label for the home page in the breadcrumbs"
+  },
+  "theme.docs.sidebar.collapseButtonTitle": {
+    "message": "Zijbalk inklappen",
+    "description": "The title attribute for collapse button of doc sidebar"
+  },
+  "theme.docs.sidebar.collapseButtonAriaLabel": {
+    "message": "Zijbalk inklappen",
+    "description": "The title attribute for collapse button of doc sidebar"
+  },
+  "theme.docs.sidebar.navAriaLabel": {
+    "message": "Docs zijbalk",
+    "description": "The ARIA label for the sidebar navigation"
+  },
+  "theme.docs.sidebar.closeSidebarButtonAriaLabel": {
+    "message": "Sluit navigatiebalk",
+    "description": "The ARIA label for close button of mobile sidebar"
+  },
+  "theme.navbar.mobileSidebarSecondaryMenu.backButtonLabel": {
+    "message": "← Terug naar het hoofdmenu",
+    "description": "The label of the back button to return to main menu, inside the mobile navbar sidebar secondary menu (notably used to display the docs sidebar)"
+  },
+  "theme.docs.sidebar.toggleSidebarButtonAriaLabel": {
+    "message": "Navigatiebalk schakelen",
+    "description": "The ARIA label for hamburger menu button of mobile navigation"
+  },
+  "theme.navbar.mobileDropdown.collapseButton.expandAriaLabel": {
+    "message": "Menu uitklappen",
+    "description": "The ARIA label of the button to expand the mobile dropdown navbar item"
+  },
+  "theme.navbar.mobileDropdown.collapseButton.collapseAriaLabel": {
+    "message": "Menu inklappen",
+    "description": "The ARIA label of the button to collapse the mobile dropdown navbar item"
+  },
+  "theme.docs.sidebar.expandButtonTitle": {
+    "message": "Zijbalk uitklappen",
+    "description": "The ARIA label and title attribute for expand button of doc sidebar"
+  },
+  "theme.docs.sidebar.expandButtonAriaLabel": {
+    "message": "Zijbalk uitklappen",
+    "description": "The ARIA label and title attribute for expand button of doc sidebar"
+  },
+  "theme.SearchBar.noResultsText": {
+    "message": "Geen resultaten"
+  },
+  "theme.SearchBar.seeAllOutsideContext": {
+    "message": "Alle resultaten buiten “{context}” bekijken"
+  },
+  "theme.SearchBar.searchInContext": {
+    "message": "Alle resultaten binnen “{context}” bekijken"
+  },
+  "theme.SearchBar.seeAll": {
+    "message": "Alle resultaten bekijken"
+  },
+  "theme.SearchBar.label": {
+    "message": "Zoeken",
+    "description": "The ARIA label and placeholder for search button"
+  },
+  "theme.SearchPage.existingResultsTitle": {
+    "message": "Zoekresultaten voor “{query}”",
+    "description": "The search page title for non-empty query"
+  },
+  "theme.SearchPage.emptyResultsTitle": {
+    "message": "Zoek in de documentatie",
+    "description": "The search page title for empty query"
+  },
+  "theme.SearchPage.searchContext.everywhere": {
+    "message": "Overal"
+  },
+  "theme.SearchPage.documentsFound.plurals": {
+    "message": "1 document gevonden|{count} documenten gevonden",
+    "description": "Pluralized label for \"{count} documents found\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.SearchPage.noResultsText": {
+    "message": "Geen documenten gevonden",
+    "description": "The paragraph for empty search result"
+  },
+  "theme.blog.post.plurals": {
+    "message": "Een bericht|{count} berichten",
+    "description": "Pluralized label for \"{count} posts\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.blog.tagTitle": {
+    "message": "{nPosts} getagd met \"{tagName}\"",
+    "description": "The title of the page for a blog tag"
+  },
+  "theme.blog.author.pageTitle": {
+    "message": "{authorName} - {nPosts}",
+    "description": "The title of the page for a blog author"
+  },
+  "theme.blog.authorsList.pageTitle": {
+    "message": "Auteurs",
+    "description": "The title of the authors page"
+  },
+  "theme.blog.authorsList.viewAll": {
+    "message": "Bekijk alle auteurs",
+    "description": "The label of the link targeting the blog authors page"
+  },
+  "theme.blog.author.noPosts": {
+    "message": "Deze auteur heeft nog geen berichten geschreven.",
+    "description": "The text for authors with 0 blog post"
+  },
+  "theme.contentVisibility.unlistedBanner.title": {
+    "message": "Verborgen pagina",
+    "description": "The unlisted content banner title"
+  },
+  "theme.contentVisibility.unlistedBanner.message": {
+    "message": "Deze pagina is verborgen. Zoekmachines indexeren deze niet en alleen gebruikers met een directe link kunnen deze openen.",
+    "description": "The unlisted content banner message"
+  },
+  "theme.contentVisibility.draftBanner.title": {
+    "message": "Conceptpagina",
+    "description": "The draft content banner title"
+  },
+  "theme.contentVisibility.draftBanner.message": {
+    "message": "Deze conceptpagina is alleen zichtbaar in de ontwikkelomgeving en wordt niet gepubliceerd.",
+    "description": "The draft content banner message"
+  },
+  "theme.docs.DocCard.categoryDescription.plurals": {
+    "message": "1 artikel|{count} artikelen",
+    "description": "The default description for a category card in the generated index about how many items this category includes"
+  },
+  "theme.ErrorPageContent.tryAgain": {
+    "message": "Probeer opnieuw",
+    "description": "The label of the button to try again rendering when the React error boundary captures an error"
+  },
+  "theme.common.skipToMainContent": {
+    "message": "Ga naar hoofdinhoud",
+    "description": "The skip to content label used for accessibility, allowing to rapidly navigate to main content with keyboard tab/enter navigation"
+  },
+  "theme.tags.tagsPageTitle": {
+    "message": "Tags",
+    "description": "The title of the tag list page"
+  },
+  "website.openSearch": {
+    "message": "Zoeken openen"
+  },
+  "website.searchShortcut": {
+    "message": "Zoeken (⌘/Ctrl K)"
+  },
+  "website.searchTitle": {
+    "message": "Zoeken in F1 Sensor"
+  },
+  "website.closeSearch": {
+    "message": "Zoeken sluiten"
+  },
+  "website.quickLinks": {
+    "message": "Snelkoppelingen"
+  },
+  "website.installLink": {
+    "message": "F1 Sensor installeren"
+  },
+  "website.browseLink": {
+    "message": "Documentatie bekijken"
+  },
+  "website.dashboardLink": {
+    "message": "Je dashboard samenstellen"
+  },
+  "website.helpLink": {
+    "message": "Hulp krijgen"
+  },
+  "website.searchFooter": {
+    "message": "Zoek in de documentatie · Druk op Esc om te sluiten"
+  },
+  "website.githubStars": {
+    "message": "GitHub-sterren"
+  },
+  "website.githubLabel": {
+    "message": "F1 Sensor op GitHub · {count} sterren"
+  },
+  "website.betaNotice": {
+    "message": "Bètadocumentatie · Geldt voor het bètakanaal en kan gedrag beschrijven dat in de stabiele versie ontbreekt."
+  },
+  "website.previewNotice": {
+    "message": "Voorbeeldversie van de documentatie · Bevat wijzigingen die nog niet in een bèta of stabiele versie zijn uitgebracht."
+  },
+  "website.viewStable": {
+    "message": "Bekijk de stabiele documentatie"
+  },
+  "website.stableLabel": {
+    "message": "Stabiel"
+  },
+  "website.languageMenu": {
+    "message": "Taal"
+  },
+  "website.translation.notice": {
+    "message": "Deze pagina is met AI uit het Engels vertaald en kan fouten bevatten."
+  },
+  "website.translation.original": {
+    "message": "Lees het Engelse origineel"
+  },
+  "website.translation.report": {
+    "message": "Meld een vertaalfout"
+  }
+}

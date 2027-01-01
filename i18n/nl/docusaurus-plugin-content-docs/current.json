@@ -1,0 +1,66 @@
+{
+  "version.label": {
+    "message": "Huidig",
+    "description": "The label for version current"
+  },
+  "sidebar.docs.category.Get started": {
+    "message": "Aan de slag",
+    "description": "The label for category 'Get started' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Live and replay": {
+    "message": "Live en replay",
+    "description": "The label for category 'Live and replay' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Dashboards": {
+    "message": "Dashboards",
+    "description": "The label for category 'Dashboards' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Modules": {
+    "message": "Modules",
+    "description": "The label for category 'Modules' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Automations": {
+    "message": "Automatiseringen",
+    "description": "The label for category 'Automations' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Reference": {
+    "message": "Naslag",
+    "description": "The label for category 'Reference' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Schedule and weather": {
+    "message": "Schema en weer",
+    "description": "The label for category 'Schedule and weather' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Session and track": {
+    "message": "Sessie en circuit",
+    "description": "The label for category 'Session and track' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Drivers and timing": {
+    "message": "Coureurs en timing",
+    "description": "The label for category 'Drivers and timing' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Results and championship": {
+    "message": "Uitslagen en kampioenschap",
+    "description": "The label for category 'Results and championship' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Officials and incidents": {
+    "message": "Wedstrijdleiding en incidenten",
+    "description": "The label for category 'Officials and incidents' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Help and troubleshooting": {
+    "message": "Hulp en probleemoplossing",
+    "description": "The label for category 'Help and troubleshooting' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Community": {
+    "message": "Community",
+    "description": "The label for category 'Community' in sidebar 'docs'"
+  },
+  "sidebar.docs.category.Advanced and sources": {
+    "message": "Geavanceerd en bronnen",
+    "description": "The label for category 'Advanced and sources' in sidebar 'docs'"
+  },
+  "sidebar.docs.doc.Documentation": {
+    "message": "Documentatie",
+    "description": "The label for the doc item 'Documentation' in sidebar 'docs', linking to the doc documentation"
+  }
+}
