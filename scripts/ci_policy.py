@@ -26,7 +26,6 @@ JOBS = (
 )
 RUNTIME = {"lint", "backend", "frontend", "translations", "validation", "package"}
 SHARED_POLICY = {
-    "scripts/ci_policy.py",
     "scripts/ci_reuse.py",
     "scripts/verification.py",
     "scripts/verify_dev.py",
@@ -40,6 +39,10 @@ SHARED_POLICY = {
     ".github/workflows/ci.yml",
     ".github/workflows/development.yml",
     ".github/workflows/release-pipeline.yml",
+}
+CI_POLICY = {
+    "scripts/ci_policy.py",
+    "ci_tests/test_ci_policy.py",
 }
 AUDIT_POLICY = {
     "quality/npm-audit-policy.json",
@@ -606,6 +609,10 @@ def select_jobs(
             selected.add("automation")
         if path in NPM_INPUTS and npm_only:
             selected.update(NPM_CHECKS)
+        elif path in CI_POLICY:
+            # The policy is exercised by its unit tests and automation checks;
+            # it does not change the integration runtime or browser surface.
+            selected.update(("lint", "automation"))
         elif (
             path in SHARED_POLICY
             or path.startswith("requirements/")
